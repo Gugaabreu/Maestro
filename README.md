@@ -164,7 +164,7 @@ Os oito módulos já estruturados em `backend/src/main/java/espm/qsoftaigovernan
 
 | Módulo | Responsabilidade e implementação atual |
 | --- | --- |
-| `identidade` | Ciclo JWT, refresh/logout, administrador global, bloqueio de login, isolamento empresarial e RBAC de `PLATFORM_ADMIN`, `TENANT_USER` e `MANAGER` implementados. |
+| `identidade` | Ciclo JWT, refresh/logout, administrador global, bloqueio de login, isolamento empresarial e RBAC de `PLATFORM_ADMIN`, `COLLABORATOR` e `MANAGER` implementados. |
 | `organizacao` | Empresas, departamentos, colaboradores e projetos mapeados em JPA; exemplo estrutural de consulta. |
 | `ingestao` | Estrutura e normalizadores da base tratada; importação recorrente, lotes e rastreabilidade pendentes. |
 | `gatewayia` | Porta independente de fornecedor e adapter da OpenAI implementados; endpoint público e avaliação de risco/custo pendentes. |
@@ -397,7 +397,7 @@ A senha deve possuir entre 12 e 72 bytes UTF-8. Essa conta recebe o papel
 `PLATFORM_ADMIN`, sem vínculo com empresa, e servirá ao cadastro administrativo
 de empresas em endpoint próprio de uma task posterior.
 
-Contas corporativas são criadas com o papel `TENANT_USER` e podem ser promovidas a
+Contas corporativas são criadas com o papel `COLLABORATOR` e podem ser promovidas a
 `MANAGER` por um `PLATFORM_ADMIN`. O gerente consulta somente funcionários e consumos
 de IA de seu departamento; sua lotação atual é conferida no banco a cada acesso.
 Por padrão, cinco falhas em

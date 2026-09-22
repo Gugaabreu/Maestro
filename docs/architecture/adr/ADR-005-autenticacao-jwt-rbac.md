@@ -42,11 +42,13 @@ A autorização utilizará RBAC, inicialmente com os papéis:
 * `DIRECTOR`;
 * `ADMIN`.
 
-No incremento SUI-279, os nomes técnicos disponíveis são `PLATFORM_ADMIN`,
-`TENANT_USER` e `MANAGER`. `PLATFORM_ADMIN` administra o cadastro organizacional;
-`TENANT_USER` opera os fluxos corporativos já publicados; e `MANAGER` possui leitura
-restrita aos funcionários e consumos de IA do seu departamento. Os perfis de diretor
-e colaborador com visão individual continuam como evolução posterior do produto.
+No incremento SUI-279, os nomes técnicos iniciais eram `PLATFORM_ADMIN`,
+`TENANT_USER` e `MANAGER`. A partir da migration V18, `COLLABORATOR` substitui
+`TENANT_USER` como nome canônico do usuário corporativo comum. Tokens antigos com
+`TENANT_USER` continuam aceitos somente durante a transição. `PLATFORM_ADMIN`
+administra o cadastro organizacional; `COLLABORATOR` opera os fluxos corporativos
+publicados; e `MANAGER` possui leitura restrita aos funcionários e consumos de IA
+do seu departamento. O perfil de diretor continua como evolução posterior do produto.
 
 O vínculo gerencial não é confiado somente ao JWT. Empresa, departamento atual e
 situação ativa são consultados no banco em cada operação gerencial, de modo que uma

@@ -75,7 +75,7 @@ class MetadadoUsoIaPersistenceTests {
         jdbcTemplate.update("""
                 INSERT INTO auth_users (
                     user_id, company_id, email_normalized, password_hash, active, access_role
-                ) VALUES (?, ?, 'metadata@example.com', 'hash-controlado', TRUE, 'TENANT_USER')
+                ) VALUES (?, ?, 'metadata@example.com', 'hash-controlado', TRUE, 'COLLABORATOR')
                 """, USUARIO, TENANT);
     }
 

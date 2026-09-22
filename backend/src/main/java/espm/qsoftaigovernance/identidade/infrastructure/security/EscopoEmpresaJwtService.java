@@ -42,11 +42,11 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
                 ? java.util.Optional.<UsuarioAdministracaoRepository.Usuario>empty()
                 : usuarios.consultar(empresaAutenticada, jwt.getSubject());
         if (papeis == null
-                || !papeis.contains(PapelAcesso.TENANT_USER.name())
+                || papeis.stream().noneMatch(EscopoEmpresaJwtService::papelDeColaborador)
                 || empresaAutenticada == null
                 || !empresaAutenticada.equals(empresaId)
                 || usuarioAtual.filter(usuario -> usuario.ativo()
-                        && usuario.perfil() == PapelAcesso.TENANT_USER).isEmpty()) {
+                        && perfilDeColaborador(usuario.perfil())).isEmpty()) {
             throw negar(jwt, new AcessoEmpresaNegadoException(), "tenant-scope");
         }
     }
@@ -132,5 +132,14 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
             }
         }
         return true;
+    }
+
+    private static boolean papelDeColaborador(String papel) {
+        return PapelAcesso.COLLABORATOR.name().equals(papel)
+                || PapelAcesso.TENANT_USER.name().equals(papel);
+    }
+
+    private static boolean perfilDeColaborador(PapelAcesso perfil) {
+        return perfil == PapelAcesso.COLLABORATOR || perfil == PapelAcesso.TENANT_USER;
     }
 }

@@ -92,7 +92,7 @@ class CadastroOrganizacionalIntegridadeTests {
         assertThat(usuario.at("/empresa/id").asString()).isEqualTo(empresaId(1));
         assertThat(usuario.at("/departamento/id").asString()).isEqualTo(departamentoId(1));
         assertThat(usuario.at("/cargo/id").asString()).isEqualTo(cargoId(1));
-        assertThat(usuario.get("perfil").asString()).isEqualTo("TENANT_USER");
+        assertThat(usuario.get("perfil").asString()).isEqualTo("COLLABORATOR");
 
         assertThat(contar(
                 "SELECT COUNT(*) FROM employees WHERE employee_id = ? AND company_id = ? "
@@ -567,7 +567,7 @@ class CadastroOrganizacionalIntegridadeTests {
                 .put("centroCusto", "CC-ENG")
                 .put("email", email)
                 .put("senha", SENHA_USUARIO)
-                .put("perfil", "TENANT_USER")
+                .put("perfil", "COLLABORATOR")
                 .put("ativo", true);
     }
 
