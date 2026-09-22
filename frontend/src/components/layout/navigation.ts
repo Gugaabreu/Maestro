@@ -62,6 +62,7 @@ export const adminNavigationSections: AdminNavigationSection[] = [
       { label: 'Uso e adoção', icon: ChartNoAxesCombined, disabled: true },
       { label: 'Produtividade', icon: Gauge, disabled: true },
       { label: 'Custos e ROI', icon: BarChart3, disabled: true },
+      { label: 'Alertas FinOps', icon: TriangleAlert, to: '/admin/alertas-finops' },
       { label: 'Riscos e conformidade', icon: TriangleAlert, disabled: true },
     ],
   },
