@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { LayoutDashboard } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { Sidebar } from './Sidebar';
 
@@ -17,6 +17,24 @@ function SidebarHarness() {
         onClose={() => setOpen(false)}
       />
     </MemoryRouter>
+  );
+}
+
+function NavigationHarness() {
+  const location = useLocation();
+  return (
+    <>
+      <Sidebar
+        items={[
+          { label: 'Visão geral', icon: LayoutDashboard, to: '/admin/dashboard' },
+          { label: 'Pessoas e acessos', icon: LayoutDashboard, to: '/admin/pessoas' },
+          { label: 'Em breve', icon: LayoutDashboard, disabled: true },
+        ]}
+        isMobileOpen={false}
+        onClose={() => undefined}
+      />
+      <output data-testid="current-path">{location.pathname}</output>
+    </>
   );
 }
 
@@ -37,5 +55,16 @@ describe('Sidebar mobile', () => {
 
     expect(screen.queryByRole('dialog', { name: 'Menu principal' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it('destaca a tela atual e atualiza a navegação ao selecionar um item disponível', () => {
+    render(<MemoryRouter initialEntries={['/admin/pessoas']}><NavigationHarness /></MemoryRouter>);
+
+    const dashboardLink = screen.getByRole('link', { name: 'Visão geral' });
+    expect(screen.getByRole('link', { name: 'Pessoas e acessos' })).toHaveClass('border-maestro-orange');
+    expect(screen.getByText('Em breve')).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(dashboardLink);
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/admin/dashboard');
   });
 });
