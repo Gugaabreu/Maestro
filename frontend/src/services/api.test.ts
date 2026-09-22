@@ -120,7 +120,7 @@ describe('apiRequest', () => {
 
   it('renova a sessão uma vez após 401 e repete a requisição com o novo token', async () => {
     const payload = btoa(JSON.stringify({
-      sub: 'EMP-1', company_id: 'COMP-1', roles: ['TENANT_USER'],
+      sub: 'EMP-1', company_id: 'COMP-1', roles: ['COLLABORATOR'],
       exp: Math.floor(Date.now() / 1000) + 300,
     })).replace(/=+$/, '');
     const accessToken = `e30.${payload}.assinatura`;

@@ -92,7 +92,7 @@ class CadastroUsuarioRbacBddTests {
         var corpo = json.readTree(resposta.body());
         assertThat(corpo.get("id").asString()).isEqualTo(usuarioId("U1"));
         assertThat(corpo.get("email").asString()).isEqualTo(email("usuario"));
-        assertThat(corpo.get("perfil").asString()).isEqualTo("TENANT_USER");
+        assertThat(corpo.get("perfil").asString()).isEqualTo("COLLABORATOR");
         assertThat(corpo.at("/empresa/id").asString()).isEqualTo(empresaId());
         assertThat(corpo.at("/departamento/id").asString()).isEqualTo(departamentoId());
         assertThat(corpo.at("/cargo/id").asString()).isEqualTo(cargoId());
@@ -105,7 +105,7 @@ class CadastroUsuarioRbacBddTests {
                 WHERE user_id = ? AND company_id = ?
                 """, usuarioId("U1"), empresaId());
         assertThat(cadastro.get("email_normalized")).isEqualTo(email("usuario"));
-        assertThat(cadastro.get("access_role")).isEqualTo("TENANT_USER");
+        assertThat(cadastro.get("access_role")).isEqualTo("COLLABORATOR");
         assertThat(cadastro.get("active")).isEqualTo(true);
         assertThat((String) cadastro.get("password_hash"))
                 .startsWith("$2").doesNotContain(SENHA_USUARIO);
@@ -153,7 +153,7 @@ class CadastroUsuarioRbacBddTests {
     }
 
     @Test
-    @DisplayName("Dado um TENANT_USER, quando tenta cadastrar outro usuário, então retorna 403 e não persiste")
+    @DisplayName("Dado um COLLABORATOR, quando tenta cadastrar outro usuário, então retorna 403 e não persiste")
     void negaCadastroParaPerfilSemPermissaoSemPersistir() throws Exception {
         assertThat(enviarCadastro(
                 usuarioPayload(usuarioId("AUTOR"), email("autor")), tokenAdmin
@@ -209,7 +209,7 @@ class CadastroUsuarioRbacBddTests {
                 .put("nomeCompleto", "Pessoa de Teste")
                 .put("email", email)
                 .put("senha", SENHA_USUARIO)
-                .put("perfil", "TENANT_USER")
+                .put("perfil", "COLLABORATOR")
                 .put("ativo", true);
     }
 

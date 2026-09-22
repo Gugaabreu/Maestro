@@ -74,9 +74,29 @@ describe('LoginForm', () => {
     });
   });
 
-  it('direciona TENANT_USER ao dashboard de colaborador no MVP', async () => {
+  it('direciona COLLABORATOR ao dashboard de colaborador', async () => {
     const accessToken = createToken({
       sub: 'EMP-001',
+      company_id: 'COMP-001',
+      roles: ['COLLABORATOR'],
+      exp: Math.floor(Date.now() / 1000) + 300,
+    });
+    vi.spyOn(authModule, 'login').mockResolvedValue(sessionResponse(accessToken));
+
+    renderLogin();
+    preencherEEnviarLogin();
+
+    expect(await screen.findByRole('heading', { name: 'Dashboard do colaborador' })).toBeInTheDocument();
+    expect(useAuthStore.getState().user).toMatchObject({
+      id: 'EMP-001',
+      role: 'COLLABORATOR',
+      company: { id: 'COMP-001' },
+    });
+  });
+
+  it('mantém compatibilidade temporária com token TENANT_USER já emitido', async () => {
+    const accessToken = createToken({
+      sub: 'EMP-LEGADO',
       company_id: 'COMP-001',
       roles: ['TENANT_USER'],
       exp: Math.floor(Date.now() / 1000) + 300,
@@ -88,7 +108,7 @@ describe('LoginForm', () => {
 
     expect(await screen.findByRole('heading', { name: 'Dashboard do colaborador' })).toBeInTheDocument();
     expect(useAuthStore.getState().user).toMatchObject({
-      id: 'EMP-001',
+      id: 'EMP-LEGADO',
       role: 'COLLABORATOR',
       company: { id: 'COMP-001' },
     });

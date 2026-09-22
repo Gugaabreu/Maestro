@@ -126,7 +126,7 @@ class AutenticacaoEndpointTests {
         assertThat(jwt.getIssuer().toString()).isEqualTo("https://qsoft.local");
         assertThat(jwt.getClaimAsString("company_id")).isEqualTo(empresaId());
         assertThat(jwt.getClaimAsString("token_use")).isEqualTo("access");
-        assertThat(jwt.getClaimAsStringList("roles")).containsExactly("TENANT_USER");
+        assertThat(jwt.getClaimAsStringList("roles")).containsExactly("COLLABORATOR");
 
         var hashPersistido = jdbcTemplate.queryForObject(
                 "SELECT token_hash FROM refresh_tokens WHERE user_id = ?", String.class, usuarioId());
@@ -328,7 +328,7 @@ class AutenticacaoEndpointTests {
                 .expiresAt(agora.minus(Duration.ofMinutes(2)))
                 .claim("company_id", empresaId())
                 .claim("token_use", "access")
-                .claim("roles", List.of("TENANT_USER"))
+                .claim("roles", List.of("COLLABORATOR"))
                 .build();
         var expirado = jwtEncoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
@@ -355,7 +355,7 @@ class AutenticacaoEndpointTests {
                         .issuedAt(agora).expiresAt(agora.plusSeconds(60))
                         .claim("company_id", empresaId())
                         .claim("token_use", "refresh")
-                        .claim("roles", List.of("TENANT_USER"))
+                        .claim("roles", List.of("COLLABORATOR"))
                         .build()
         )).getTokenValue();
         var semEmpresa = jwtEncoder.encode(JwtEncoderParameters.from(
@@ -364,7 +364,7 @@ class AutenticacaoEndpointTests {
                         .issuer("https://qsoft.local").subject(usuarioId())
                         .issuedAt(agora).expiresAt(agora.plusSeconds(60))
                         .claim("token_use", "access")
-                        .claim("roles", List.of("TENANT_USER"))
+                        .claim("roles", List.of("COLLABORATOR"))
                         .build()
         )).getTokenValue();
 
