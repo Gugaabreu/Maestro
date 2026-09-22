@@ -1,0 +1,54 @@
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '../store/authStore';
+import type { AuthenticatedUser } from '../types/auth';
+import { AppRoutes } from './AppRoutes';
+
+vi.mock('../pages/Login', () => ({ Login: () => <h1>Login</h1> }));
+vi.mock('../pages/Profile', () => ({ Profile: () => <h1>Meu perfil</h1> }));
+vi.mock('../pages/admin/AdminDashboard', () => ({ AdminDashboard: () => <h1>Dashboard administrativo</h1> }));
+vi.mock('../pages/admin/PeopleAccessPage', () => ({ PeopleAccessPage: () => <h1>Pessoas e acessos</h1> }));
+vi.mock('../pages/admin/DepartmentsPage', () => ({ DepartmentsPage: () => <h1>Departamentos</h1> }));
+vi.mock('../pages/manager/ManagerDashboard', () => ({ ManagerDashboard: () => <h1>Dashboard do gestor</h1> }));
+vi.mock('../pages/collaborator/CollaboratorDashboard', () => ({ CollaboratorDashboard: () => <h1>Dashboard do colaborador</h1> }));
+
+function user(role: AuthenticatedUser['role']): AuthenticatedUser {
+  return {
+    id: 'EMP-001', name: 'Pessoa Teste', role,
+    company: { id: 'COMP-001', name: 'Empresa Teste' },
+  };
+}
+
+function renderRoutes(initialPath: string) {
+  render(<MemoryRouter initialEntries={[initialPath]}><AppRoutes /></MemoryRouter>);
+}
+
+describe('AppRoutes', () => {
+  beforeEach(() => {
+    useAuthStore.setState({ token: null, user: null, initialized: true });
+  });
+
+  it('direciona uma URL inválida e acesso sem sessão para o login', async () => {
+    renderRoutes('/rota-inexistente');
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument();
+  });
+
+  it('não permite abrir uma rota protegida sem uma sessão válida', async () => {
+    renderRoutes('/meu-perfil');
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument();
+  });
+
+  it('encaminha a entrada genérica do dashboard para a tela do papel autenticado', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('MANAGER') });
+    renderRoutes('/dashboard');
+    expect(await screen.findByRole('heading', { name: 'Dashboard do gestor' })).toBeInTheDocument();
+  });
+
+  it('impede acesso cruzado entre papéis e preserva a navegação no dashboard permitido', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('COLLABORATOR') });
+    renderRoutes('/admin/pessoas');
+    expect(await screen.findByRole('heading', { name: 'Dashboard do colaborador' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Pessoas e acessos' })).not.toBeInTheDocument();
+  });
+});
