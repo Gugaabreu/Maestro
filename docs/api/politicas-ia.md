@@ -49,7 +49,7 @@ antes do provedor e gera alerta persistido com tenant, usuário, política, inst
 categoria e descrição segura da regra.
 
 O alerta não armazena prompt, resposta, JWT, token ou chave de API. A consulta e a
-resolução dos alertas pertencem à SUI-347.
+resolução estão documentadas em [Consulta e resolução de alertas FinOps](alertas-finops.md).
 
 Para custo por chamada, a estimativa usa os preços de entrada e saída do catálogo,
 uma aproximação de um token a cada quatro caracteres da entrada e o máximo de tokens
