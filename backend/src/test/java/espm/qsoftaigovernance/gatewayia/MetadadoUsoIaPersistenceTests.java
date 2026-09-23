@@ -224,7 +224,8 @@ class MetadadoUsoIaPersistenceTests {
         return new GerarRespostaIaService(
                 new ProvedorControlado(),
                 metadados,
-                Clock.fixed(AGORA, ZoneOffset.UTC)
+                Clock.fixed(AGORA, ZoneOffset.UTC),
+                (empresa, ferramenta, modeloId, provedor, modelo) -> { }
         );
     }
 

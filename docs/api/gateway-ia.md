@@ -5,13 +5,47 @@
 O módulo `gatewayia` oferece uma porta independente de fornecedor e uma implementação
 real da [Responses API da OpenAI](https://developers.openai.com/api/reference/resources/responses/methods/create).
 A ferramenta `OpenAI API` e o modelo `gpt-4o-mini` constam na base sintética do projeto.
-Para o MVP, a OpenAI é o provedor técnico global da plataforma; a lista
-`approved_ai_tools.csv` continuará sendo aplicada posteriormente como regra de uso por
-empresa, sem alterar a escolha do adapter desta entrega.
+Antes de qualquer chamada externa, o Gateway consulta o catálogo persistido da empresa.
+Somente uma combinação provedor/modelo com status `AUTORIZADO` prossegue; modelo
+`BLOQUEADO` ou `INATIVO` é negado, e modelo inexistente é informado separadamente.
 
 Esta entrega implementa o adapter de saída e a persistência segura dos metadados de uso.
-Endpoint público, seleção da ferramenta por empresa e o motor de avaliação prévia de
-risco/custo pertencem a tarefas posteriores do gateway.
+O endpoint público de geração e o motor de avaliação prévia de risco pertencem a tarefas
+posteriores do gateway.
+
+## Catálogo autorizado por empresa
+
+O catálogo usa a rota base `/api/v1/empresas/{empresaId}/catalogo-modelos`:
+
+| Método e rota | Perfis | Resultado |
+| --- | --- | --- |
+| `GET /` | `PLATFORM_ADMIN`, `MANAGER`, `COLLABORATOR` | Lista do tenant autorizado. |
+| `GET /{ferramentaId}/{modeloId}` | `PLATFORM_ADMIN`, `MANAGER`, `COLLABORATOR` | Item do tenant autorizado. |
+| `POST /` | `PLATFORM_ADMIN` | Inclui ferramenta/modelo e status. |
+| `PUT /{ferramentaId}/{modeloId}` | `PLATFORM_ADMIN` | Altera o status imediatamente. |
+
+`MANAGER` e `COLLABORATOR` consultam exclusivamente o próprio tenant. O catálogo é uma
+política da empresa inteira, portanto a consulta do gerente não é limitada ao seu
+departamento. `TENANT_ADMIN` e `TENANT_USER` não recebem acesso a essas rotas.
+
+O corpo do `POST` contém `ferramentaId`, `modeloId` e `status`; o `PUT` contém `status`.
+Os estados aceitos são `AUTORIZADO`, `BLOQUEADO` e `INATIVO`. A resposta informa
+provedor, identificadores, nome/família do modelo, preços de entrada e saída e a unidade
+`USD_POR_MIL_TOKENS`. Os indicadores `precoEntradaDisponivel`,
+`precoSaidaDisponivel` e `orientacaoCustoDisponivel` tornam explícita a ausência de preço;
+valor ausente permanece `null` e nunca é apresentado como zero.
+
+Não há cache: cada geração consulta `authorized_ai_models`, então um `PUT` passa a valer
+na chamada seguinte. Modelo conhecido porém não autorizado produz negativa; modelo que
+não pertence ao catálogo produz não encontrado. Ambos são interrompidos antes de
+`ProvedorIa.gerar` e registrados como metadado `BLOQUEADA`.
+
+A V20 converte as aprovações históricas de `approved_ai_tools` em autorizações iniciais
+para os modelos conhecidos da ferramenta. A partir dessa migração,
+`authorized_ai_models` é a fonte operacional do Gateway; as tabelas anteriores permanecem
+como contrato do conjunto de dados legado. A validação recebe `ferramentaId`, `modeloId`,
+provedor e identificador externo do modelo, evitando que modelos homônimos de ferramentas
+diferentes compartilhem autorização.
 
 ## Contrato interno
 
@@ -24,6 +58,8 @@ Entrada (`SolicitacaoIa`):
 | Campo | Tipo/unidade | Regra |
 | --- | --- | --- |
 | `modelo` | texto | Opcional; ausente usa o modelo configurado. |
+| `ferramentaId` | identificador interno | Obrigatório nas chamadas autorizadas pelo catálogo. |
+| `modeloId` | identificador interno | Obrigatório nas chamadas autorizadas pelo catálogo. |
 | `entrada` | texto | Obrigatória, não vazia e limitada por configuração (50.000 caracteres por padrão). |
 | `maximoTokensSaida` | tokens | Inteiro positivo, limitado a 4.096 por padrão. |
 
