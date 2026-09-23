@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -49,7 +50,7 @@ public class CatalogoModelosJdbcService implements CatalogoModelosUseCase {
                     INSERT INTO authorized_ai_models
                         (company_id, ai_tool_id, model_id, authorization_status, updated_at)
                     VALUES (?, ?, ?, ?, ?)
-                    """, empresaId, ferramentaId, modeloId, status.name(), clock.instant());
+                    """, empresaId, ferramentaId, modeloId, status.name(), Timestamp.from(clock.instant()));
         } catch (org.springframework.dao.DuplicateKeyException exception) {
             throw new ModeloCatalogoDuplicadoException();
         } catch (DataIntegrityViolationException exception) {
@@ -65,7 +66,7 @@ public class CatalogoModelosJdbcService implements CatalogoModelosUseCase {
         var alterados = jdbc.update("""
                 UPDATE authorized_ai_models SET authorization_status = ?, updated_at = ?
                 WHERE company_id = ? AND ai_tool_id = ? AND model_id = ?
-                """, status.name(), clock.instant(), empresaId, ferramentaId, modeloId);
+                """, status.name(), Timestamp.from(clock.instant()), empresaId, ferramentaId, modeloId);
         if (alterados == 0) {
             throw new ModeloCatalogoNaoEncontradoException();
         }
