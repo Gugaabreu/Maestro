@@ -129,7 +129,7 @@ class PostgreSqlSchemaIT {
                 SELECT COUNT(*)
                 FROM flyway_schema_history
                 WHERE version IN (
-                    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'
+                    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22'
                 )
                   AND success = TRUE
                 """, Integer.class);
@@ -160,8 +160,24 @@ class PostgreSqlSchemaIT {
                 "fk_ai_governance_policies_company", "fk_ai_governance_policies_model",
                 "fk_ai_governance_alerts_user", "fk_ai_governance_alerts_policy"
         );
-        assertThat(migrationsAplicadas).isEqualTo(21);
+        assertThat(migrationsAplicadas).isEqualTo(22);
         assertThat(colunasOpcionais).isEqualTo(5);
+
+        var colunasAlertasV22 = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'ai_governance_alerts'
+                  AND column_name IN ('severity', 'department_id', 'alert_status', 'acknowledged_at', 'acknowledged_by',
+                                      'resolved_at', 'resolved_by', 'resolution_note')
+                """, Integer.class);
+        var restricoesAlertasV22 = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.table_constraints
+                WHERE constraint_schema = 'public' AND table_name = 'ai_governance_alerts'
+                  AND constraint_name IN ('ck_ai_governance_alerts_severity',
+                                          'ck_ai_governance_alerts_status', 'fk_ai_governance_alerts_department',
+                                          'ck_ai_governance_alerts_acknowledgement')
+                """, Integer.class);
+        assertThat(colunasAlertasV22).isEqualTo(8);
+        assertThat(restricoesAlertasV22).isEqualTo(4);
         assertThat(entityManagerFactory.getMetamodel().getEntities())
                 .extracting(entidade -> entidade.getJavaType().getSimpleName())
                 .contains("EmpresaJpaEntity", "DepartamentoJpaEntity", "CargoJpaEntity",
