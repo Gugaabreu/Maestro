@@ -23,6 +23,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,6 +65,8 @@ class ImportacaoEndpointTests {
     private String prefixo;
     private String tokenA;
     private String tokenB;
+    private String tokenAdminA;
+    private String tokenAdminB;
 
     @BeforeEach
     void preparar() throws Exception {
@@ -97,9 +101,21 @@ class ImportacaoEndpointTests {
                     INSERT INTO auth_users (user_id, company_id, email_normalized, password_hash, active)
                     VALUES (?, ?, ?, ?, TRUE)
                     """, id("E" + grupo), id("C" + grupo), email(grupo), passwordEncoder.encode(SENHA));
+            jdbc.update("""
+                    INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                                           hire_date, cost_center, active)
+                    VALUES (?, ?, ?, 'Administrador', 'Sênior', DATE '2026-01-01', 'CC-1', TRUE)
+                    """, id("ADMIN-" + grupo), id("C" + grupo), id("D" + grupo));
+            jdbc.update("""
+                    INSERT INTO auth_users (
+                        user_id, company_id, email_normalized, password_hash, access_role, active
+                    ) VALUES (?, ?, ?, ?, 'TENANT_ADMIN', TRUE)
+                    """, id("ADMIN-" + grupo), id("C" + grupo), emailAdmin(grupo), passwordEncoder.encode(SENHA));
         }
         tokenA = autenticar("A");
         tokenB = autenticar("B");
+        tokenAdminA = autenticarEmail(emailAdmin("A"));
+        tokenAdminB = autenticarEmail(emailAdmin("B"));
     }
 
     @AfterEach
@@ -108,13 +124,14 @@ class ImportacaoEndpointTests {
         jdbc.update("DELETE FROM import_batches WHERE company_id IN (?, ?)", id("CA"), id("CB"));
         jdbc.update("DELETE FROM ai_usage_logs WHERE company_id IN (?, ?)", id("CA"), id("CB"));
         for (var grupo : new String[]{"A", "B"}) {
-            jdbc.update("DELETE FROM authentication_login_events WHERE email_normalized = ?", email(grupo));
-            jdbc.update("DELETE FROM refresh_tokens WHERE user_id = ?", id("E" + grupo));
-            jdbc.update("DELETE FROM auth_users WHERE user_id = ?", id("E" + grupo));
+            jdbc.update("DELETE FROM authentication_login_events WHERE company_id = ?", id("C" + grupo));
+            jdbc.update("DELETE FROM refresh_tokens WHERE user_id IN (?, ?)",
+                    id("E" + grupo), id("ADMIN-" + grupo));
+            jdbc.update("DELETE FROM auth_users WHERE company_id = ?", id("C" + grupo));
             jdbc.update("DELETE FROM ai_models WHERE model_id = ?", id("M" + grupo));
             jdbc.update("DELETE FROM ai_tools WHERE ai_tool_id = ?", id("T" + grupo));
             jdbc.update("DELETE FROM projects WHERE project_id = ?", id("P" + grupo));
-            jdbc.update("DELETE FROM employees WHERE employee_id = ?", id("E" + grupo));
+            jdbc.update("DELETE FROM employees WHERE company_id = ?", id("C" + grupo));
             jdbc.update("DELETE FROM departments WHERE department_id = ?", id("D" + grupo));
             jdbc.update("DELETE FROM companies WHERE company_id = ?", id("C" + grupo));
         }
@@ -172,6 +189,91 @@ class ImportacaoEndpointTests {
         assertQueReconcilia(relatorio);
         assertErro(acao(loteId, "confirmacao", id("CA"), tokenA), 422);
         assertThat(quantidadeFinal()).isOne();
+    }
+
+    @Test
+    void homologaCicloE2EDosDezesseteCsvsComTenantIdempotenciaErrosERelatorio() throws Exception {
+        var lotes = new LinkedHashMap<String, String>();
+        for (var arquivo : arquivosE2e().entrySet()) {
+            var resposta = upload(arquivo.getValue(), arquivo.getKey(), id("CA"), tokenA);
+            assertThat(resposta.statusCode()).as(arquivo.getKey()).isEqualTo(201);
+            var lote = json.readTree(resposta.body());
+            assertThat(lote.get("nomeArquivo").asString()).isEqualTo(arquivo.getKey());
+            assertThat(lote.get("status").asString()).isEqualTo("PRONTO");
+            assertThat(lote.get("linhasValidas").asInt()).isOne();
+            assertThat(lote.get("empresaId").asString()).isEqualTo(id("CA"));
+            var loteId = lote.get("id").asString();
+            lotes.put(arquivo.getKey(), loteId);
+            var preview = json.readTree(get("/" + loteId + "/preview", id("CA"), tokenA).body());
+            assertThat(preview.get("linhas")).as(arquivo.getKey()).singleElement()
+                    .satisfies(linha -> assertThat(linha.get("valida").asBoolean()).isTrue());
+        }
+
+        assertThat(lotes).hasSize(17);
+        for (var lote : lotes.entrySet()) {
+            if (!lote.getKey().equals("ai_usage_logs.csv")) {
+                var rejeicao = acao(lote.getValue(), "confirmacao", id("CA"), tokenA);
+                assertErro(rejeicao, 422);
+                assertThat(json.readTree(rejeicao.body()).get("detail").asString())
+                        .contains("disponível", "persistência");
+            }
+        }
+
+        var loteConsumo = lotes.get("ai_usage_logs.csv");
+        assertThat(acao(loteConsumo, "confirmacao", id("CA"), tokenA).statusCode()).isEqualTo(200);
+        assertThat(quantidadeFinal()).isOne();
+
+        var reenvio = upload(arquivosE2e().get("ai_usage_logs.csv"),
+                "ai_usage_logs.csv", id("CA"), tokenA);
+        assertThat(reenvio.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(reenvio.body()).get("status").asString()).isEqualTo("DUPLICADO");
+        assertThat(quantidadeFinal()).isOne();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM import_batch_rows linha
+                JOIN import_batches lote ON lote.batch_id = linha.batch_id
+                WHERE lote.company_id = ?
+                """, Integer.class, id("CA"))).isEqualTo(17);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ai_billing WHERE company_id = ?", Integer.class, id("CA"))).isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM security_events WHERE company_id = ?", Integer.class, id("CA"))).isZero();
+
+        var referenciaInvalida = arquivosE2e().get("ai_usage_logs.csv")
+                .replace(id("EA"), id("FUNCIONARIO-INEXISTENTE"));
+        var loteInvalido = json.readTree(upload(referenciaInvalida,
+                "ai_usage_logs.csv", id("CA"), tokenA).body());
+        assertThat(loteInvalido.get("status").asString()).isEqualTo("COM_ERROS");
+        var previewInvalido = json.readTree(get("/" + loteInvalido.get("id").asString()
+                + "/preview", id("CA"), tokenA).body());
+        assertThat(previewInvalido.get("linhas").get(0).get("erro").asString())
+                .contains("employee_id", "não existe");
+        assertErro(acao(loteInvalido.get("id").asString(), "confirmacao", id("CA"), tokenA), 422);
+        assertThat(quantidadeFinal()).isOne();
+
+        var esquemaInvalido = upload("company_id,nome\n" + id("CA") + ",Empresa\n",
+                "companies.csv", id("CA"), tokenA);
+        assertErro(esquemaInvalido, 400);
+        assertThat(quantidadeFinal()).isOne();
+
+        assertErro(get("/" + loteConsumo, id("CB"), tokenA), 403);
+        assertErro(get("/" + loteConsumo, id("CB"), tokenB), 404);
+
+        var relatorio = json.readTree(relatorio(id("CA"), tokenA).body());
+        assertThat(relatorio.get("tentativas").asLong()).isEqualTo(20);
+        assertQueReconcilia(relatorio);
+    }
+
+    @Test
+    void administradorDoTenantConsultaImportacoesSemReceberPermissaoDeUploadOuCrossTenant() throws Exception {
+        var lote = json.readTree(upload(csv(id("U-ADMIN"), id("CA")), id("CA"), tokenA).body());
+
+        assertThat(get("/tentativas", id("CA"), tokenAdminA).statusCode()).isEqualTo(200);
+        assertThat(get("/" + lote.get("id").asString(), id("CA"), tokenAdminA).statusCode()).isEqualTo(200);
+        assertErro(get("/tentativas", id("CB"), tokenAdminA), 403);
+        assertErro(get("/tentativas", id("CA"), tokenAdminB), 403);
+        assertThat(upload(csv(id("U-ADMIN-NEGADO"), id("CA")), id("CA"), tokenAdminA).statusCode())
+                .isEqualTo(403);
+        assertThat(quantidadeFinal()).isZero();
     }
 
     @Test
@@ -664,6 +766,50 @@ class ImportacaoEndpointTests {
         return upload(csv, "ai_usage_logs.csv", empresaId, token);
     }
 
+    private Map<String, String> arquivosE2e() {
+        var empresa = id("CA");
+        var departamento = id("DA");
+        var colaborador = id("EA");
+        var ferramenta = id("TA");
+        var modelo = id("MA");
+        var projeto = id("PA");
+        var arquivos = new LinkedHashMap<String, String>();
+        arquivos.put("companies.csv", "company_id,company_name,industry,company_size,employee_count\n"
+                + empresa + ",Empresa,Tecnologia,Pequena,10\n");
+        arquivos.put("departments.csv", "department_id,company_id,department_name\n"
+                + departamento + "," + empresa + ",Engenharia\n");
+        arquivos.put("employees.csv", "employee_id,company_id,department_id,job_role,seniority,hire_date,cost_center,active\n"
+                + colaborador + "," + empresa + "," + departamento + ",Desenvolvedor,Pleno,2026-01-01,CC-1,true\n");
+        arquivos.put("ai_tools.csv", "ai_tool_id,tool_name,provider,tool_category,licensing_type\n"
+                + ferramenta + ",Ferramenta,Provedor,Assistente,Consumo\n");
+        arquivos.put("ai_models.csv", "model_id,ai_tool_id,model_name,model_family,input_price_usd_per_1k_tokens,output_price_usd_per_1k_tokens\n"
+                + modelo + "," + ferramenta + ",Modelo,GPT,0.01,0.02\n");
+        arquivos.put("ai_usage_logs.csv", CABECALHO + "\n" + linhaCsv(id("E2E-U1"), empresa) + "\n");
+        arquivos.put("ai_billing.csv", "billing_id,company_id,billing_month,provider,ai_tool_id,model_id,cost_center,usage_quantity,total_cost,currency\nB1,"
+                + empresa + ",2026-01,Provedor," + ferramenta + "," + modelo + ",CC-1,100,20.5,USD\n");
+        arquivos.put("ai_budgets.csv", "company_id,cost_center,year,month,budget_amount\n"
+                + empresa + ",CC-1,2026,1,1000\n");
+        arquivos.put("ai_licenses.csv", "company_id,employee_id,ai_tool_id,license_type,assigned_date,expiration_date,license_status\n"
+                + empresa + "," + colaborador + "," + ferramenta + ",Enterprise,2026-01-01,,Ativa\n");
+        arquivos.put("training_records.csv", "training_id,employee_id,company_id,course_name,course_category,enrollment_date,completion_date,completion_status,score,duration_hours\nTR1,"
+                + colaborador + "," + empresa + ",Curso,IA,2026-01-01,,Em Andamento,,10.5\n");
+        arquivos.put("approved_ai_tools.csv", "company_id,ai_tool_id,approval_status,approval_date,allowed_departments\n"
+                + empresa + "," + ferramenta + ",Aprovado,2026-01-01," + departamento + "\n");
+        arquivos.put("security_events.csv", "event_id,company_id,employee_id,timestamp,ai_tool_id,event_type,severity,policy_id,action_taken\nS1,"
+                + empresa + "," + colaborador + ",2026-01-01 10:00:00," + ferramenta + ",Bloqueio,Alta,P1,Bloqueado\n");
+        arquivos.put("projects.csv", "project_id,company_id,project_name,project_type,start_date,status\n"
+                + projeto + "," + empresa + ",Projeto,Cliente,2026-01-01,Ativo\n");
+        arquivos.put("pull_requests.csv", "pull_request_id,project_id,employee_id,created_at,merged_at,status,files_changed,additions,deletions,review_count\nPR1,"
+                + projeto + "," + colaborador + ",2026-01-01 10:00:00,,Aberto,1,2,3,\n");
+        arquivos.put("issues.csv", "issue_id,project_id,employee_id,issue_type,priority,created_at,closed_at,status\nI1,"
+                + projeto + "," + colaborador + ",Bug,Alta,2026-01-01 10:00:00,,Aberto\n");
+        arquivos.put("builds.csv", "build_id,project_id,timestamp,status,duration,tests_executed,tests_failed\nBU1,"
+                + projeto + ",2026-01-01 10:00:00,Sucesso,10,5,0\n");
+        arquivos.put("deployments.csv", "deployment_id,project_id,timestamp,environment,status\nDEP1,"
+                + projeto + ",2026-01-01 10:00:00,Producao,Sucesso\n");
+        return Map.copyOf(arquivos);
+    }
+
     private HttpResponse<String> upload(String csv, String nomeArquivo, String empresaId, String token)
             throws Exception {
         return upload(csv, nomeArquivo, empresaId, token, null);
@@ -728,7 +874,11 @@ class ImportacaoEndpointTests {
     }
 
     private String autenticar(String grupo) throws Exception {
-        var payload = json.createObjectNode().put("email", email(grupo)).put("password", SENHA);
+        return autenticarEmail(email(grupo));
+    }
+
+    private String autenticarEmail(String email) throws Exception {
+        var payload = json.createObjectNode().put("email", email).put("password", SENHA);
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + porta + "/api/login"))
                 .timeout(Duration.ofSeconds(10)).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build();
@@ -753,6 +903,10 @@ class ImportacaoEndpointTests {
 
     private String email(String grupo) {
         return prefixo.toLowerCase() + grupo.toLowerCase() + "@example.com";
+    }
+
+    private String emailAdmin(String grupo) {
+        return prefixo.toLowerCase() + "-admin-" + grupo.toLowerCase() + "@example.com";
     }
 
     private String id(String sufixo) {
