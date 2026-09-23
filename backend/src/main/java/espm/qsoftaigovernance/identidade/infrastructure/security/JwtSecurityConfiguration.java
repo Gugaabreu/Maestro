@@ -80,6 +80,8 @@ public class JwtSecurityConfiguration {
                         .hasRole(PapelAcesso.PLATFORM_ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/admin/authentication-events")
                         .hasRole(PapelAcesso.PLATFORM_ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/api/v1/importacoes/**")
+                        .hasAnyRole(PapelAcesso.TENANT_ADMIN.name(), PapelAcesso.TENANT_USER.name())
                         .requestMatchers("/api/v1/importacoes/**", "/api/v1/consumos-ia/**")
                         .hasRole(PapelAcesso.TENANT_USER.name())
                         .anyRequest().denyAll()
