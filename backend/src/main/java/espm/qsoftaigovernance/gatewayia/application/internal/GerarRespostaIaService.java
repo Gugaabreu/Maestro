@@ -2,11 +2,14 @@ package espm.qsoftaigovernance.gatewayia.application.internal;
 
 import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
 import espm.qsoftaigovernance.gatewayia.application.AutorizadorModeloIa;
+import espm.qsoftaigovernance.gatewayia.application.AvaliadorPoliticasIa;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException;
 import espm.qsoftaigovernance.gatewayia.application.GerarRespostaIaUseCase;
 import espm.qsoftaigovernance.gatewayia.application.RegistrarBloqueioIaUseCase;
+import espm.qsoftaigovernance.gatewayia.application.RegistradorAlertaGovernanca;
 import espm.qsoftaigovernance.gatewayia.application.ModeloCatalogoNaoEncontradoException;
 import espm.qsoftaigovernance.gatewayia.application.ModeloNaoAutorizadoException;
+import espm.qsoftaigovernance.gatewayia.application.PoliticaVioladaException;
 import espm.qsoftaigovernance.gatewayia.application.spi.MetadadoUsoIaRepository;
 import espm.qsoftaigovernance.gatewayia.application.spi.ProvedorIa;
 import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa;
@@ -15,6 +18,7 @@ import espm.qsoftaigovernance.gatewayia.domain.RespostaIa;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.Resultado;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -31,17 +35,31 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
     private final MetadadoUsoIaRepository metadados;
     private final Clock clock;
     private final AutorizadorModeloIa autorizador;
+    private final AvaliadorPoliticasIa avaliadorPoliticas;
+    private final RegistradorAlertaGovernanca alertas;
 
+    @Autowired
     public GerarRespostaIaService(
             ProvedorIa provedor,
             MetadadoUsoIaRepository metadados,
             Clock clock,
-            AutorizadorModeloIa autorizador
+            AutorizadorModeloIa autorizador,
+            AvaliadorPoliticasIa avaliadorPoliticas,
+            RegistradorAlertaGovernanca alertas
     ) {
         this.provedor = Objects.requireNonNull(provedor, "O provedor de IA é obrigatório");
         this.metadados = Objects.requireNonNull(metadados, "O repositório de metadados é obrigatório");
         this.clock = Objects.requireNonNull(clock, "O relógio é obrigatório");
         this.autorizador = Objects.requireNonNull(autorizador, "O autorizador de modelos é obrigatório");
+        this.avaliadorPoliticas = Objects.requireNonNull(avaliadorPoliticas, "O avaliador de políticas é obrigatório");
+        this.alertas = Objects.requireNonNull(alertas, "O registrador de alertas é obrigatório");
+    }
+
+    /** Construtor mantido para testes unitários que não exercitam políticas persistidas. */
+    public GerarRespostaIaService(ProvedorIa provedor, MetadadoUsoIaRepository metadados,
+                                  Clock clock, AutorizadorModeloIa autorizador) {
+        this(provedor, metadados, clock, autorizador, (contexto, solicitacao) -> { },
+                (contexto, solicitacao) -> { });
     }
 
     @Override
@@ -54,6 +72,17 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                     contexto.tenantId(), solicitacao.ferramentaId(), solicitacao.modeloId(),
                     identificacao.provedor(), identificacao.modelo());
         } catch (ModeloNaoAutorizadoException | ModeloCatalogoNaoEncontradoException exception) {
+            try {
+                alertas.registrarModeloNaoAutorizado(contexto, solicitacao);
+                registrarBloqueio(contexto, identificacao.provedor(), identificacao.modelo());
+            } catch (RuntimeException auditoriaIndisponivel) {
+                exception.addSuppressed(auditoriaIndisponivel);
+            }
+            throw exception;
+        }
+        try {
+            avaliadorPoliticas.avaliar(contexto, solicitacao);
+        } catch (PoliticaVioladaException exception) {
             try {
                 registrarBloqueio(contexto, identificacao.provedor(), identificacao.modelo());
             } catch (RuntimeException auditoriaIndisponivel) {
