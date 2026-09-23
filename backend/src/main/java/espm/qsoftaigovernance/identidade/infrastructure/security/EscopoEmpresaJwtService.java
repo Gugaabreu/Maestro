@@ -42,12 +42,14 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         var usuarioAtual = empresaAutenticada == null
                 ? java.util.Optional.<UsuarioAdministracaoRepository.Usuario>empty()
                 : usuarios.consultar(empresaAutenticada, jwt.getSubject());
+        var perfilPermitido = usuarioAtual.filter(usuario -> usuario.ativo()
+                && (usuario.perfil() == PapelAcesso.TENANT_USER
+                || usuario.perfil() == PapelAcesso.TENANT_ADMIN));
         if (papeis == null
-                || !papeis.contains(PapelAcesso.TENANT_USER.name())
                 || empresaAutenticada == null
                 || !empresaAutenticada.equals(empresaId)
-                || usuarioAtual.filter(usuario -> usuario.ativo()
-                        && usuario.perfil() == PapelAcesso.TENANT_USER).isEmpty()) {
+                || perfilPermitido.isEmpty()
+                || !papeis.contains(perfilPermitido.get().perfil().name())) {
             throw negar(jwt, new AcessoEmpresaNegadoException(), "tenant-scope");
         }
     }

@@ -324,6 +324,7 @@
                                 <include>**/ConsumoIaPostgreSqlIT.java</include>
                                 <include>**/ConsumoIaEndpointPostgreSqlIT.java</include>
                                 <include>**/RbacMultiTenantPostgreSqlIT.java</include>
+                                <include>**/ImportacaoPostgreSqlIT.java</include>
                             </includes>
                         </configuration>
                         <executions>
