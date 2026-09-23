@@ -3,6 +3,7 @@ package espm.qsoftaigovernance.database;
 import jakarta.persistence.EntityManagerFactory;
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase;
 import espm.qsoftaigovernance.ingestao.infrastructure.HistoricoImportacaoJdbcService;
+import espm.qsoftaigovernance.gatewayia.application.CatalogoModelosUseCase;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.flywaydb.core.api.MigrationVersion;
@@ -49,6 +50,9 @@ class PostgreSqlSchemaIT {
     @Autowired
     private EstruturaOrganizacionalUseCase estruturaOrganizacional;
 
+    @Autowired
+    private CatalogoModelosUseCase catalogoModelos;
+
     @Value("${spring.datasource.url}")
     private String url;
 
@@ -57,6 +61,40 @@ class PostgreSqlSchemaIT {
 
     @Value("${spring.datasource.password}")
     private String senha;
+
+    @Test
+    @Transactional
+    void persisteEValidaCatalogoOperacionalNoPostgreSql() {
+        var sufixo = UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        var empresaId = "PG-CAT-" + sufixo;
+        var ferramentaId = "PG-TOOL-" + sufixo;
+        var modeloId = "PG-MODEL-" + sufixo;
+        jdbcTemplate.update("""
+                INSERT INTO companies (company_id, company_name, industry, company_size, employee_count)
+                VALUES (?, ?, 'Tecnologia', 'Pequena', 1)
+                """, empresaId, "Empresa catálogo " + sufixo);
+        jdbcTemplate.update("""
+                INSERT INTO ai_tools (ai_tool_id, tool_name, provider, tool_category, licensing_type)
+                VALUES (?, ?, 'openai', 'Assistente', 'Corporativa')
+                """, ferramentaId, "Ferramenta catálogo " + sufixo);
+        jdbcTemplate.update("""
+                INSERT INTO ai_models (model_id, ai_tool_id, model_name, model_family,
+                    input_price_usd_per_1k_tokens, output_price_usd_per_1k_tokens)
+                VALUES (?, ?, ?, 'GPT', 0.001, 0.002)
+                """, modeloId, ferramentaId, "modelo-" + sufixo);
+
+        var criado = catalogoModelos.cadastrar(
+                empresaId, ferramentaId, modeloId, CatalogoModelosUseCase.Status.AUTORIZADO);
+        assertThat(criado.status()).isEqualTo(CatalogoModelosUseCase.Status.AUTORIZADO);
+        catalogoModelos.exigirAutorizado(
+                empresaId, ferramentaId, modeloId, "OPENAI", "modelo-" + sufixo);
+
+        catalogoModelos.atualizar(
+                empresaId, ferramentaId, modeloId, CatalogoModelosUseCase.Status.BLOQUEADO);
+        assertThatThrownBy(() -> catalogoModelos.exigirAutorizado(
+                empresaId, ferramentaId, modeloId, "openai", "modelo-" + sufixo))
+                .isInstanceOf(espm.qsoftaigovernance.gatewayia.application.ModeloNaoAutorizadoException.class);
+    }
 
     @Test
     void aplicaMigrationEValidaEsquemaFisicoNoPostgreSql() throws SQLException {
@@ -71,7 +109,8 @@ class PostgreSqlSchemaIT {
                 WHERE table_schema = 'public'
                   AND table_type = 'BASE TABLE'
                   AND table_name IN ('companies', 'departments', 'job_roles', 'employees', 'auth_users',
-                      'import_batches', 'import_file_idempotency', 'import_attempt_history')
+                      'import_batches', 'import_file_idempotency', 'import_attempt_history',
+                      'authorized_ai_models')
                 """, (resultado, linha) -> resultado.getString(1));
 
         var chavesEstrangeirasObrigatorias = jdbcTemplate.query("""
@@ -80,14 +119,15 @@ class PostgreSqlSchemaIT {
                 WHERE constraint_schema = 'public'
                   AND constraint_type = 'FOREIGN KEY'
                   AND constraint_name IN ('fk_employees_company', 'fk_employees_department',
-                      'fk_employees_job_role', 'fk_auth_users_employee')
+                      'fk_employees_job_role', 'fk_auth_users_employee',
+                      'fk_authorized_ai_models_company', 'fk_authorized_ai_models_model')
                 """, (resultado, linha) -> resultado.getString(1));
 
         var migrationsAplicadas = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM flyway_schema_history
                 WHERE version IN (
-                    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19'
+                    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'
                 )
                   AND success = TRUE
                 """, Integer.class);
@@ -108,13 +148,15 @@ class PostgreSqlSchemaIT {
 
         assertThat(tabelasObrigatorias).containsExactlyInAnyOrder(
                 "companies", "departments", "job_roles", "employees", "auth_users",
-                "import_batches", "import_file_idempotency", "import_attempt_history"
+                "import_batches", "import_file_idempotency", "import_attempt_history",
+                "authorized_ai_models"
         );
         assertThat(chavesEstrangeirasObrigatorias).containsExactlyInAnyOrder(
                 "fk_employees_company", "fk_employees_department",
-                "fk_employees_job_role", "fk_auth_users_employee"
+                "fk_employees_job_role", "fk_auth_users_employee",
+                "fk_authorized_ai_models_company", "fk_authorized_ai_models_model"
         );
-        assertThat(migrationsAplicadas).isEqualTo(19);
+        assertThat(migrationsAplicadas).isEqualTo(20);
         assertThat(colunasOpcionais).isEqualTo(5);
         assertThat(entityManagerFactory.getMetamodel().getEntities())
                 .extracting(entidade -> entidade.getJavaType().getSimpleName())
@@ -639,6 +681,38 @@ class PostgreSqlSchemaIT {
 
     private static String novoSchemaLegado() {
         return "sui329_legacy_" + UUID.randomUUID().toString().replace("-", "");
+    }
+
+    @Test
+    void v20ConverteAprovacoesLegadasEmCatalogoDeModelos() {
+        var schema = novoSchemaLegado();
+        try {
+            migrarSchemaLegado(schema, "19");
+            var jdbc = jdbcLegado(schema);
+            jdbc.update("""
+                    INSERT INTO companies VALUES ('LEG-C-CAT', 'Empresa catálogo', 'Tecnologia', 'Pequena', 1)
+                    """);
+            jdbc.update("""
+                    INSERT INTO ai_tools VALUES ('LEG-T-CAT', 'Ferramenta catálogo', 'openai', 'Assistente', 'Corporativa')
+                    """);
+            jdbc.update("""
+                    INSERT INTO ai_models (model_id, ai_tool_id, model_name, model_family)
+                    VALUES ('LEG-M-CAT', 'LEG-T-CAT', 'modelo-legado', 'GPT')
+                    """);
+            jdbc.update("""
+                    INSERT INTO approved_ai_tools (company_id, ai_tool_id, approval_status, approval_date)
+                    VALUES ('LEG-C-CAT', 'LEG-T-CAT', 'Aprovado', CURRENT_DATE)
+                    """);
+
+            migrarSchemaLegado(schema, "20");
+
+            assertThat(jdbc.queryForObject("""
+                    SELECT authorization_status FROM authorized_ai_models
+                    WHERE company_id = 'LEG-C-CAT' AND ai_tool_id = 'LEG-T-CAT' AND model_id = 'LEG-M-CAT'
+                    """, String.class)).isEqualTo("AUTORIZADO");
+        } finally {
+            removerSchemaLegado(schema);
+        }
     }
 
     private JdbcTemplate jdbcLegado(String schema) {

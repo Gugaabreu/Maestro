@@ -56,6 +56,14 @@ public class JwtSecurityConfiguration {
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .requestMatchers("/api/v1/me/**").authenticated()
                         .requestMatchers(HttpMethod.GET,
+                                "/api/v1/empresas/*/catalogo-modelos",
+                                "/api/v1/empresas/*/catalogo-modelos/**")
+                        .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.MANAGER.name(),
+                                PapelAcesso.COLLABORATOR.name())
+                        .requestMatchers("/api/v1/empresas/*/catalogo-modelos/**",
+                                "/api/v1/empresas/*/catalogo-modelos")
+                        .hasRole(PapelAcesso.PLATFORM_ADMIN.name())
+                        .requestMatchers(HttpMethod.GET,
                                 "/api/v1/empresas/*/departamentos/*/funcionarios",
                                 "/api/v1/empresas/*/departamentos/*/funcionarios/*",
                                 "/api/v1/empresas/*/departamentos/*/funcionarios/*/consumos-ia")
