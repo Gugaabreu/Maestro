@@ -53,6 +53,41 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     @Override
+    public void exigirConsultaCatalogo(String empresaId) {
+        if (!possuiFormatoDeIdentificador(empresaId)) {
+            return;
+        }
+        var jwt = token();
+        var papeis = jwt.getClaimAsStringList("roles");
+        if (papeis != null && papeis.contains(PapelAcesso.PLATFORM_ADMIN.name())) {
+            return;
+        }
+        var empresaAutenticada = jwt.getClaimAsString("company_id");
+        var usuarioAtual = empresaAutenticada == null
+                ? java.util.Optional.<UsuarioAdministracaoRepository.Usuario>empty()
+                : usuarios.consultar(empresaAutenticada, jwt.getSubject());
+        var perfilPermitido = usuarioAtual.filter(usuario -> usuario.ativo()
+                && (usuario.perfil() == PapelAcesso.MANAGER
+                || usuario.perfil() == PapelAcesso.COLLABORATOR));
+        if (papeis == null || empresaAutenticada == null || !empresaAutenticada.equals(empresaId)
+                || perfilPermitido.isEmpty() || !papeis.contains(perfilPermitido.get().perfil().name())) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "catalog-tenant-scope");
+        }
+    }
+
+    @Override
+    public void exigirAdministracaoCatalogo(String empresaId) {
+        if (!possuiFormatoDeIdentificador(empresaId)) {
+            return;
+        }
+        var jwt = token();
+        var papeis = jwt.getClaimAsStringList("roles");
+        if (papeis == null || !papeis.contains(PapelAcesso.PLATFORM_ADMIN.name())) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "catalog-admin-scope");
+        }
+    }
+
+    @Override
     public void exigirGerencia(String empresaId, String departamentoId) {
         var jwt = token();
         var papeis = jwt.getClaimAsStringList("roles");

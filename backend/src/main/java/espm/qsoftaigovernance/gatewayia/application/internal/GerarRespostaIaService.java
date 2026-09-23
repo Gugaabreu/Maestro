@@ -1,9 +1,12 @@
 package espm.qsoftaigovernance.gatewayia.application.internal;
 
 import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
+import espm.qsoftaigovernance.gatewayia.application.AutorizadorModeloIa;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException;
 import espm.qsoftaigovernance.gatewayia.application.GerarRespostaIaUseCase;
 import espm.qsoftaigovernance.gatewayia.application.RegistrarBloqueioIaUseCase;
+import espm.qsoftaigovernance.gatewayia.application.ModeloCatalogoNaoEncontradoException;
+import espm.qsoftaigovernance.gatewayia.application.ModeloNaoAutorizadoException;
 import espm.qsoftaigovernance.gatewayia.application.spi.MetadadoUsoIaRepository;
 import espm.qsoftaigovernance.gatewayia.application.spi.ProvedorIa;
 import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa;
@@ -27,11 +30,18 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
     private final ProvedorIa provedor;
     private final MetadadoUsoIaRepository metadados;
     private final Clock clock;
+    private final AutorizadorModeloIa autorizador;
 
-    public GerarRespostaIaService(ProvedorIa provedor, MetadadoUsoIaRepository metadados, Clock clock) {
+    public GerarRespostaIaService(
+            ProvedorIa provedor,
+            MetadadoUsoIaRepository metadados,
+            Clock clock,
+            AutorizadorModeloIa autorizador
+    ) {
         this.provedor = Objects.requireNonNull(provedor, "O provedor de IA é obrigatório");
         this.metadados = Objects.requireNonNull(metadados, "O repositório de metadados é obrigatório");
         this.clock = Objects.requireNonNull(clock, "O relógio é obrigatório");
+        this.autorizador = Objects.requireNonNull(autorizador, "O autorizador de modelos é obrigatório");
     }
 
     @Override
@@ -39,6 +49,18 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
         Objects.requireNonNull(contexto, "O contexto de uso é obrigatório");
         Objects.requireNonNull(solicitacao, "A solicitação de IA é obrigatória");
         var identificacao = provedor.identificar(solicitacao);
+        try {
+            autorizador.exigirAutorizado(
+                    contexto.tenantId(), solicitacao.ferramentaId(), solicitacao.modeloId(),
+                    identificacao.provedor(), identificacao.modelo());
+        } catch (ModeloNaoAutorizadoException | ModeloCatalogoNaoEncontradoException exception) {
+            try {
+                registrarBloqueio(contexto, identificacao.provedor(), identificacao.modelo());
+            } catch (RuntimeException auditoriaIndisponivel) {
+                exception.addSuppressed(auditoriaIndisponivel);
+            }
+            throw exception;
+        }
         var inicioNanos = System.nanoTime();
 
         try {

@@ -382,7 +382,8 @@ class OpenAiResponsesAdapterTests {
                 duracaoCircuitoAberto
         );
         servico = new GerarRespostaIaService(
-                new OpenAiResponsesAdapter(properties), metadado -> { }, Clock.systemUTC());
+                new OpenAiResponsesAdapter(properties), metadado -> { }, Clock.systemUTC(),
+                (empresa, ferramenta, modeloId, provedor, modelo) -> { });
     }
 
     private static String respostaConcluida(String id) {
