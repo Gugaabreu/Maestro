@@ -38,11 +38,21 @@ public class AlertaGovernancaJdbcService implements RegistradorAlertaGovernanca 
     private void registrar(ContextoUsoIa contexto, String politicaId, String categoria, String regra,
                            SolicitacaoIa solicitacao) {
         jdbc.update("""
-                INSERT INTO ai_governance_alerts (alert_id, company_id, user_id, policy_id,
-                    occurred_at, category, rule_description, ai_tool_id, model_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO ai_governance_alerts (alert_id, company_id, department_id, user_id, policy_id,
+                    occurred_at, category, severity, alert_status, rule_description, ai_tool_id, model_id)
+                SELECT ?, ?, e.department_id, ?, ?, ?, ?, ?, 'ABERTO', ?, ?, ?
+                FROM employees e WHERE e.company_id = ? AND e.employee_id = ?
                 """, UUID.randomUUID(), contexto.tenantId(), contexto.usuarioId(), politicaId,
-                Timestamp.from(clock.instant()), categoria, regra,
-                solicitacao.ferramentaId(), solicitacao.modeloId());
+                Timestamp.from(clock.instant()), categoria, severidade(categoria), regra,
+                solicitacao.ferramentaId(), solicitacao.modeloId(), contexto.tenantId(), contexto.usuarioId());
+    }
+
+    private static String severidade(String categoria) {
+        return switch (categoria) {
+            case "LIMITE_TOKENS" -> "MEDIA";
+            case "LIMITE_CUSTO", "MODELO_NAO_AUTORIZADO" -> "ALTA";
+            case "RISCO_BLOQUEADO" -> "CRITICA";
+            default -> throw new IllegalArgumentException("Categoria de alerta desconhecida");
+        };
     }
 }

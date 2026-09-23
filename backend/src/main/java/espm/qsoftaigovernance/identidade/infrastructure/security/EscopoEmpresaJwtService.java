@@ -93,6 +93,34 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     @Override
+    public ContextoAlertas exigirAcessoAlertas(String empresaId) {
+        var jwt = token();
+        var papeis = jwt.getClaimAsStringList("roles");
+        if (papeis != null && papeis.contains(PapelAcesso.PLATFORM_ADMIN.name())) {
+            return new ContextoAlertas(jwt.getSubject(), null);
+        }
+        var empresaAutenticada = jwt.getClaimAsString("company_id");
+        var usuarioAtual = empresaAutenticada == null
+                ? java.util.Optional.<UsuarioAdministracaoRepository.Usuario>empty()
+                : usuarios.consultar(empresaAutenticada, jwt.getSubject());
+        if (!possuiFormatoDeIdentificador(empresaId)
+                || papeis == null
+                || !papeis.contains(PapelAcesso.MANAGER.name())
+                || empresaAutenticada == null
+                || !empresaAutenticada.equals(empresaId)
+                || usuarioAtual.filter(usuario -> usuario.ativo()
+                        && usuario.perfil() == PapelAcesso.MANAGER).isEmpty()) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "finops-alert-tenant-scope");
+        }
+        var gerente = gerencia.consultar(empresaId, jwt.getSubject())
+                .filter(item -> item.funcionario().ativo())
+                .orElseThrow(() -> negar(
+                        jwt, new AcessoEmpresaNegadoException(), "finops-alert-manager-scope"
+                ));
+        return new ContextoAlertas(jwt.getSubject(), gerente.funcionario().departamento().id());
+    }
+
+    @Override
     public void exigirGerencia(String empresaId, String departamentoId) {
         var jwt = token();
         var papeis = jwt.getClaimAsStringList("roles");
