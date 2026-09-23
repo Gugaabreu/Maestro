@@ -8,6 +8,11 @@ import { useAuthStore } from '../store/authStore';
 import { refreshSession } from './session';
 
 const apiBaseUrl = import.meta.env.VITE_API_URL ?? '';
+const traceIdHeader = 'X-Trace-Id';
+
+function createTraceId() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -86,6 +91,10 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
+  if (!headers.has(traceIdHeader)) {
+    headers.set(traceIdHeader, createTraceId());
+  }
+
   let response: Response;
 
   try {
@@ -128,7 +137,13 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (response.status === 401 && authenticated && retryOnUnauthorized) {
     try {
       await refreshSession();
-      return apiRequest<T>(path, { ...options, retryOnUnauthorized: false });
+      const retryHeaders = new Headers(headers);
+      retryHeaders.delete('Authorization');
+      return apiRequest<T>(path, {
+        ...options,
+        headers: retryHeaders,
+        retryOnUnauthorized: false,
+      });
     } catch {
       throw new ApiError(getErrorMessage(response.status, payload), response.status, payload);
     }

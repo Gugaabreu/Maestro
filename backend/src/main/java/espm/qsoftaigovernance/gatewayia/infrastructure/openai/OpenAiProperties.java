@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.gatewayia.infrastructure.openai;
 
+import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.net.URI;
@@ -23,10 +24,7 @@ public record OpenAiProperties(
     public OpenAiProperties {
         validarBaseUrl(baseUrl);
         apiKey = apiKey == null ? "" : apiKey.strip();
-        if (modelo == null || modelo.isBlank()) {
-            throw new IllegalArgumentException("O modelo padrão da OpenAI é obrigatório");
-        }
-        modelo = modelo.strip();
+        modelo = SolicitacaoIa.normalizarModeloObrigatorio(modelo);
         if (timeout == null || timeout.isZero() || timeout.isNegative()) {
             throw new IllegalArgumentException("O timeout da OpenAI deve ser positivo");
         }
