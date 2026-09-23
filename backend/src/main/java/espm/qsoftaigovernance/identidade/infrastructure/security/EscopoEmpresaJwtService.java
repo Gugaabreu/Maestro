@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.identidade.infrastructure.security;
 
+import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.AuditarAutorizacaoUseCase;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
@@ -116,21 +117,6 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     private static boolean possuiFormatoDeIdentificador(String valor) {
-        if (valor == null || valor.isBlank() || valor.length() > 64) {
-            return false;
-        }
-        for (var indice = 0; indice < valor.length(); indice++) {
-            var atual = valor.charAt(indice);
-            if (atual == '\0' || Character.isLowSurrogate(atual)) {
-                return false;
-            }
-            if (Character.isHighSurrogate(atual)) {
-                if (indice + 1 >= valor.length() || !Character.isLowSurrogate(valor.charAt(indice + 1))) {
-                    return false;
-                }
-                indice++;
-            }
-        }
-        return true;
+        return FormatoIdentificador.valido(valor, 64);
     }
 }

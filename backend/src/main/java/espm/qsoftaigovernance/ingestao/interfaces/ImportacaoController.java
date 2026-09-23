@@ -1,9 +1,14 @@
 package espm.qsoftaigovernance.ingestao.interfaces;
 
+import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase;
 import espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase.AnalisarArquivoCommand;
+import espm.qsoftaigovernance.ingestao.application.HistoricoImportacaoUseCase;
 import espm.qsoftaigovernance.ingestao.application.ImportacaoException;
+import espm.qsoftaigovernance.ingestao.application.internal.RegistrarTentativaImportacaoService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
+import java.time.Instant;
 
 import static espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase.StatusLote.DUPLICADO;
 import static espm.qsoftaigovernance.ingestao.application.ImportacaoException.Tipo.REQUISICAO_INVALIDA;
@@ -30,10 +36,16 @@ public class ImportacaoController {
 
     private final FluxoImportacaoUseCase fluxo;
     private final EscopoEmpresaUseCase escopoEmpresa;
+    private final HistoricoImportacaoUseCase historico;
+    private final RegistrarTentativaImportacaoService registrarTentativa;
 
-    public ImportacaoController(FluxoImportacaoUseCase fluxo, EscopoEmpresaUseCase escopoEmpresa) {
+    public ImportacaoController(FluxoImportacaoUseCase fluxo, EscopoEmpresaUseCase escopoEmpresa,
+                                HistoricoImportacaoUseCase historico,
+                                RegistrarTentativaImportacaoService registrarTentativa) {
         this.fluxo = fluxo;
         this.escopoEmpresa = escopoEmpresa;
+        this.historico = historico;
+        this.registrarTentativa = registrarTentativa;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -41,13 +53,34 @@ public class ImportacaoController {
             @RequestParam("empresaId") String empresaId,
             @RequestParam(value = "loteAnteriorId", required = false) String loteAnteriorId,
             @RequestPart("arquivo") MultipartFile arquivo,
-            JwtAuthenticationToken autenticacao
+            JwtAuthenticationToken autenticacao,
+            HttpServletRequest requisicao,
+            HttpServletResponse resposta
     ) {
         escopoEmpresa.exigirAcesso(empresaId);
-        var lote = fluxo.analisar(new AnalisarArquivoCommand(
-                empresaId, autenticacao.getToken().getSubject(), arquivo.getOriginalFilename(), conteudo(arquivo),
-                loteAnteriorId
-        ));
+        var tentativaId = (String) requisicao.getAttribute(TentativaImportacaoFilter.ATRIBUTO_ID);
+        if (tentativaId == null) {
+            tentativaId = historico.iniciar(empresaId, autenticacao.getToken().getSubject(),
+                    arquivo.getOriginalFilename());
+        }
+        resposta.setHeader("X-Import-Attempt-Id", tentativaId);
+        FluxoImportacaoUseCase.Lote lote;
+        try {
+            historico.identificarArquivo(tentativaId, arquivo.getOriginalFilename());
+            var comando = new AnalisarArquivoCommand(
+                    empresaId, autenticacao.getToken().getSubject(), arquivo.getOriginalFilename(), conteudo(arquivo),
+                    loteAnteriorId
+            );
+            // Espera qualquer heartbeat em curso antes de abrir a transação que bloqueará a tentativa.
+            historico.pararAcompanhamento(tentativaId);
+            lote = registrarTentativa.analisar(tentativaId, comando);
+        } catch (ImportacaoException exception) {
+            historico.falhar(tentativaId, exception.tipo().name());
+            throw exception;
+        } catch (RuntimeException exception) {
+            historico.falhar(tentativaId, "ERRO_INTERNO");
+            throw exception;
+        }
         if (lote.status() == DUPLICADO) {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ImportacaoHttpDto.lote(lote));
         }
@@ -74,8 +107,9 @@ public class ImportacaoController {
             @PathVariable String loteId, @RequestParam String empresaId
     ) {
         escopoEmpresa.exigirAcesso(empresaId);
+        var lote = fluxo.confirmar(empresaId, loteId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(ImportacaoHttpDto.lote(fluxo.confirmar(empresaId, loteId)));
+                .body(ImportacaoHttpDto.lote(lote));
     }
 
     @PostMapping(value = "/{loteId}/cancelamento", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -83,8 +117,9 @@ public class ImportacaoController {
             @PathVariable String loteId, @RequestParam String empresaId
     ) {
         escopoEmpresa.exigirAcesso(empresaId);
+        var lote = fluxo.cancelar(empresaId, loteId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(ImportacaoHttpDto.lote(fluxo.cancelar(empresaId, loteId)));
+                .body(ImportacaoHttpDto.lote(lote));
     }
 
     @GetMapping(value = "/{loteId}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -105,6 +140,36 @@ public class ImportacaoController {
         escopoEmpresa.exigirAcesso(empresaId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ImportacaoHttpDto.pagina(fluxo.consultarHistorico(empresaId, pagina, tamanho)));
+    }
+
+    @GetMapping(value = "/tentativas", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<HistoricoImportacaoUseCase.PaginaTentativas> tentativas(
+            @RequestParam String empresaId,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "20") int tamanho
+    ) {
+        validarEmpresaId(empresaId);
+        escopoEmpresa.exigirAcesso(empresaId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(historico.consultar(empresaId, pagina, tamanho));
+    }
+
+    @GetMapping(value = "/relatorio", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<HistoricoImportacaoUseCase.Relatorio> relatorio(
+            @RequestParam String empresaId,
+            @RequestParam Instant inicio,
+            @RequestParam Instant fim
+    ) {
+        validarEmpresaId(empresaId);
+        escopoEmpresa.exigirAcesso(empresaId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(historico.relatorio(empresaId, inicio, fim));
+    }
+
+    private static void validarEmpresaId(String empresaId) {
+        if (!FormatoIdentificador.valido(empresaId, 64)) {
+            throw new ImportacaoException(REQUISICAO_INVALIDA, "O parâmetro empresaId é inválido.");
+        }
     }
 
     private static byte[] conteudo(MultipartFile arquivo) {

@@ -2,6 +2,7 @@ package espm.qsoftaigovernance.database;
 
 import jakarta.persistence.EntityManagerFactory;
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase;
+import espm.qsoftaigovernance.ingestao.infrastructure.HistoricoImportacaoJdbcService;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.flywaydb.core.api.MigrationVersion;
@@ -17,9 +18,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -62,7 +71,7 @@ class PostgreSqlSchemaIT {
                 WHERE table_schema = 'public'
                   AND table_type = 'BASE TABLE'
                   AND table_name IN ('companies', 'departments', 'job_roles', 'employees', 'auth_users',
-                      'import_batches', 'import_file_idempotency')
+                      'import_batches', 'import_file_idempotency', 'import_attempt_history')
                 """, (resultado, linha) -> resultado.getString(1));
 
         var chavesEstrangeirasObrigatorias = jdbcTemplate.query("""
@@ -78,7 +87,7 @@ class PostgreSqlSchemaIT {
                 SELECT COUNT(*)
                 FROM flyway_schema_history
                 WHERE version IN (
-                    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16'
+                    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19'
                 )
                   AND success = TRUE
                 """, Integer.class);
@@ -99,13 +108,13 @@ class PostgreSqlSchemaIT {
 
         assertThat(tabelasObrigatorias).containsExactlyInAnyOrder(
                 "companies", "departments", "job_roles", "employees", "auth_users",
-                "import_batches", "import_file_idempotency"
+                "import_batches", "import_file_idempotency", "import_attempt_history"
         );
         assertThat(chavesEstrangeirasObrigatorias).containsExactlyInAnyOrder(
                 "fk_employees_company", "fk_employees_department",
                 "fk_employees_job_role", "fk_auth_users_employee"
         );
-        assertThat(migrationsAplicadas).isEqualTo(16);
+        assertThat(migrationsAplicadas).isEqualTo(19);
         assertThat(colunasOpcionais).isEqualTo(5);
         assertThat(entityManagerFactory.getMetamodel().getEntities())
                 .extracting(entidade -> entidade.getJavaType().getSimpleName())
@@ -366,6 +375,264 @@ class PostgreSqlSchemaIT {
                       AND column_name = 'department_name_normalized'
                     """, Integer.class, schema)).isZero();
         } finally {
+            removerSchemaLegado(schema);
+        }
+    }
+
+    @Test
+    void aplicaV19AposBackfillV18SobreLotesV17Populados() {
+        var schema = novoSchemaLegado();
+        try {
+            migrarSchemaLegado(schema, "17");
+            var jdbc = jdbcLegado(schema);
+            for (var sufixo : new String[]{"A", "B"}) {
+                jdbc.update("""
+                        INSERT INTO companies (company_id, company_name, industry, company_size, employee_count)
+                        VALUES (?, ?, 'Tecnologia', 'Pequena', 1)
+                        """, "LEG-C-" + sufixo, "Empresa " + sufixo);
+                jdbc.update("""
+                        INSERT INTO departments (department_id, company_id, department_name,
+                                                 department_name_normalized)
+                        VALUES (?, ?, 'Engenharia', 'engenharia')
+                        """, "LEG-D-" + sufixo, "LEG-C-" + sufixo);
+                jdbc.update("""
+                        INSERT INTO employees (employee_id, company_id, department_id, job_role,
+                                               seniority, hire_date, active)
+                        VALUES (?, ?, ?, 'QA', 'Pleno', DATE '2026-01-01', TRUE)
+                        """, "LEG-U-" + sufixo, "LEG-C-" + sufixo, "LEG-D-" + sufixo);
+                jdbc.update("""
+                        INSERT INTO auth_users (user_id, company_id, email_normalized, password_hash,
+                                                access_role, active)
+                        VALUES (?, ?, ?, 'hash-teste', 'TENANT_USER', TRUE)
+                        """, "LEG-U-" + sufixo, "LEG-C-" + sufixo,
+                        "leg-" + sufixo.toLowerCase(Locale.ROOT) + "@example.com");
+            }
+            jdbc.update("""
+                    INSERT INTO import_batches (batch_id, company_id, created_by_user_id,
+                        source_file_name, source_sha256, file_type, schema_version, processing_version,
+                        status, total_rows, valid_rows, invalid_rows, created_at)
+                    VALUES ('LEG-OLD', 'LEG-C-A', 'LEG-U-A', 'ai_usage_logs.csv',
+                        ?, 'AI_USAGE_LOGS', 'v1', 1, 'COM_ERROS', 2, 1, 1, CURRENT_TIMESTAMP)
+                    """, "a".repeat(64));
+            jdbc.update("""
+                    INSERT INTO import_batches (batch_id, company_id, created_by_user_id,
+                        source_file_name, source_sha256, file_type, schema_version, processing_version,
+                        previous_batch_id, status, total_rows, valid_rows, invalid_rows, created_at,
+                        confirmed_at)
+                    VALUES ('LEG-NEW', 'LEG-C-A', 'LEG-U-A', 'ai_usage_logs.csv',
+                        ?, 'AI_USAGE_LOGS', 'v1', 2, 'LEG-OLD', 'CONFIRMADO', 2, 2, 0,
+                        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    """, "b".repeat(64));
+            jdbc.update("""
+                    INSERT INTO import_batch_rows (batch_id, row_number, valid, error_message, usage_id)
+                    VALUES ('LEG-OLD', 2, FALSE, 'Erro estrutural', NULL),
+                           ('LEG-OLD', 3, TRUE, NULL, 'LEG-USE-MANT'),
+                           ('LEG-NEW', 2, TRUE, NULL, 'LEG-USE-MANT'),
+                           ('LEG-NEW', 3, TRUE, NULL, 'LEG-USE-CORR')
+                    """);
+
+            migrarSchemaLegado(schema, "19");
+
+            assertThat(jdbc.queryForObject("""
+                    SELECT corrected_rows FROM import_attempt_history
+                    WHERE company_id = 'LEG-C-A' AND batch_id = 'LEG-NEW'
+                    """, Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("""
+                    SELECT accepted_rows FROM import_attempt_history WHERE batch_id = 'LEG-NEW'
+                    """, Integer.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("""
+                    SELECT correction_count_complete FROM import_attempt_history
+                    WHERE batch_id = 'LEG-NEW'
+                    """, Boolean.class)).isFalse();
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM import_attempt_history WHERE company_id = 'LEG-C-B'
+                    """, Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM import_attempt_history
+                    WHERE total_rows <> accepted_rows + rejected_rows + corrected_rows
+                        + pending_rows + cancelled_rows
+                    """, Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM flyway_schema_history WHERE version = '18' AND success = TRUE
+                    """, Integer.class)).isOne();
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO import_attempt_history (attempt_id, company_id, user_id, batch_id,
+                        source_file_name, status, started_at, last_activity_at, finished_at)
+                    VALUES (?, 'LEG-C-B', 'LEG-U-B', 'LEG-NEW', 'ai_usage_logs.csv',
+                        'PRONTO', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    """, UUID.randomUUID().toString()))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO import_attempt_history (attempt_id, company_id, user_id,
+                        source_file_name, status, started_at, last_activity_at, finished_at)
+                    VALUES (?, 'LEG-C-B', 'LEG-U-A', 'ai_usage_logs.csv',
+                        'FALHOU', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    """, UUID.randomUUID().toString()))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            removerSchemaLegado(schema);
+        }
+    }
+
+    @Test
+    void v19RejeitaVinculosLegadosEntreTenantsSemAplicacaoParcial() {
+        for (var tipoVinculo : new String[]{"ANTERIOR", "DUPLICADO"}) {
+            var schema = novoSchemaLegado();
+            try {
+                migrarSchemaLegado(schema, "17");
+                var jdbc = jdbcLegado(schema);
+                for (var sufixo : new String[]{"A", "B"}) {
+                    jdbc.update("""
+                            INSERT INTO companies (company_id, company_name, industry, company_size, employee_count)
+                            VALUES (?, ?, 'Tecnologia', 'Pequena', 1)
+                            """, "LEG-C-" + sufixo, "Empresa " + sufixo);
+                    jdbc.update("""
+                            INSERT INTO departments (department_id, company_id, department_name,
+                                                     department_name_normalized)
+                            VALUES (?, ?, 'Engenharia', 'engenharia')
+                            """, "LEG-D-" + sufixo, "LEG-C-" + sufixo);
+                    jdbc.update("""
+                            INSERT INTO employees (employee_id, company_id, department_id, job_role,
+                                                   seniority, hire_date, active)
+                            VALUES (?, ?, ?, 'QA', 'Pleno', DATE '2026-01-01', TRUE)
+                            """, "LEG-U-" + sufixo, "LEG-C-" + sufixo, "LEG-D-" + sufixo);
+                    jdbc.update("""
+                            INSERT INTO auth_users (user_id, company_id, email_normalized, password_hash,
+                                                    access_role, active)
+                            VALUES (?, ?, ?, 'hash-teste', 'TENANT_USER', TRUE)
+                            """, "LEG-U-" + sufixo, "LEG-C-" + sufixo,
+                            "leg-v19-" + sufixo.toLowerCase(Locale.ROOT) + "@example.com");
+                }
+                jdbc.update("""
+                        INSERT INTO import_batches (batch_id, company_id, created_by_user_id,
+                            source_file_name, source_sha256, file_type, schema_version, processing_version,
+                            status, total_rows, valid_rows, invalid_rows, created_at)
+                        VALUES ('LEG-BASE-B', 'LEG-C-B', 'LEG-U-B', 'ai_usage_logs.csv', ?,
+                            'AI_USAGE_LOGS', 'v1', 1, 'PRONTO', 0, 0, 0, CURRENT_TIMESTAMP)
+                        """, "b".repeat(64));
+                var versao = tipoVinculo.equals("ANTERIOR") ? 2 : 1;
+                jdbc.update("""
+                        INSERT INTO import_batches (batch_id, company_id, created_by_user_id,
+                            source_file_name, source_sha256, file_type, schema_version, processing_version,
+                            previous_batch_id, duplicate_of_batch_id, status,
+                            total_rows, valid_rows, invalid_rows, created_at)
+                        VALUES ('LEG-CROSS-A', 'LEG-C-A', 'LEG-U-A', 'ai_usage_logs.csv', ?,
+                            'AI_USAGE_LOGS', 'v1', ?, ?, ?, ?, 0, 0, 0, CURRENT_TIMESTAMP)
+                        """, "a".repeat(64), versao,
+                        tipoVinculo.equals("ANTERIOR") ? "LEG-BASE-B" : null,
+                        tipoVinculo.equals("DUPLICADO") ? "LEG-BASE-B" : null,
+                        tipoVinculo.equals("ANTERIOR") ? "PRONTO" : "DUPLICADO");
+
+                migrarSchemaLegado(schema, "18");
+                var restricaoEsperada = tipoVinculo.equals("ANTERIOR")
+                        ? "fk_import_batches_previous" : "fk_import_batches_duplicate";
+                assertThatThrownBy(() -> migrarSchemaLegado(schema, "19"))
+                        .isInstanceOf(FlywayException.class)
+                        .hasMessageContaining(restricaoEsperada);
+                assertThat(jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM flyway_schema_history WHERE version = '19' AND success = TRUE
+                        """, Integer.class)).isZero();
+                assertThat(jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM information_schema.key_column_usage
+                        WHERE table_schema = ? AND constraint_name = 'fk_import_batches_previous'
+                          AND column_name = 'company_id'
+                        """, Integer.class, schema)).isZero();
+                assertThat(jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM import_batches WHERE batch_id = 'LEG-CROSS-A'
+                        """, Integer.class)).isOne();
+            } finally {
+                removerSchemaLegado(schema);
+            }
+        }
+    }
+
+    @Test
+    void consultaNaoMarcaComoFalhaProcessamentoQueConcluiSobBloqueioNoPostgreSql() throws Exception {
+        var schema = novoSchemaLegado();
+        var executor = Executors.newSingleThreadExecutor();
+        try {
+            migrarSchemaLegado(schema, "19");
+            var jdbc = jdbcLegado(schema);
+            jdbc.update("""
+                    INSERT INTO companies (company_id, company_name, industry, company_size, employee_count)
+                    VALUES ('LEG-C-LOCK', 'Empresa Lock', 'Tecnologia', 'Pequena', 1)
+                    """);
+            jdbc.update("""
+                    INSERT INTO departments (department_id, company_id, department_name,
+                                             department_name_normalized)
+                    VALUES ('LEG-D-LOCK', 'LEG-C-LOCK', 'Engenharia', 'engenharia')
+                    """);
+            jdbc.update("""
+                    INSERT INTO employees (employee_id, company_id, department_id, job_role,
+                                           seniority, hire_date, active)
+                    VALUES ('LEG-U-LOCK', 'LEG-C-LOCK', 'LEG-D-LOCK', 'QA', 'Pleno',
+                            DATE '2026-01-01', TRUE)
+                    """);
+            jdbc.update("""
+                    INSERT INTO auth_users (user_id, company_id, email_normalized, password_hash,
+                                            access_role, active)
+                    VALUES ('LEG-U-LOCK', 'LEG-C-LOCK', 'lock@example.com', 'hash-teste',
+                            'TENANT_USER', TRUE)
+                    """);
+            var antiga = Timestamp.from(Instant.now().minus(Duration.ofMinutes(16)));
+            jdbc.update("""
+                    INSERT INTO import_attempt_history (attempt_id, company_id, user_id,
+                        source_file_name, status, started_at, last_activity_at)
+                    VALUES ('LEG-ATTEMPT-LOCK', 'LEG-C-LOCK', 'LEG-U-LOCK',
+                        'ai_usage_logs.csv', 'EM_PROCESSAMENTO', ?, ?)
+                    """, antiga, antiga);
+            jdbc.update("""
+                    INSERT INTO import_attempt_history (attempt_id, company_id, user_id,
+                        source_file_name, status, started_at, last_activity_at)
+                    VALUES ('LEG-ATTEMPT-ACTIVE', 'LEG-C-LOCK', 'LEG-U-LOCK',
+                        'ai_usage_logs.csv', 'EM_PROCESSAMENTO', ?, ?)
+                    """, antiga, antiga);
+            var historico = new HistoricoImportacaoJdbcService(jdbc, Clock.systemUTC());
+            historico.acompanhar("LEG-ATTEMPT-ACTIVE");
+
+            try (var conexao = jdbc.getDataSource().getConnection()) {
+                conexao.setAutoCommit(false);
+                try (var bloqueio = conexao.prepareStatement("""
+                        SELECT attempt_id FROM import_attempt_history
+                        WHERE attempt_id = 'LEG-ATTEMPT-LOCK' FOR UPDATE
+                        """)) {
+                    bloqueio.executeQuery().close();
+                }
+                historico.atualizarAtividade();
+                assertThat(jdbc.queryForObject("""
+                        SELECT last_activity_at FROM import_attempt_history
+                        WHERE attempt_id = 'LEG-ATTEMPT-ACTIVE'
+                        """, Timestamp.class).toInstant())
+                        .isAfter(Instant.now().minus(Duration.ofMinutes(1)));
+                var iniciouConsulta = new CountDownLatch(1);
+                var consulta = executor.submit(() -> {
+                    iniciouConsulta.countDown();
+                    return historico.consultar("LEG-C-LOCK", 0, 20);
+                });
+                assertThat(iniciouConsulta.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> consulta.get(300, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+                try (var conclusao = conexao.prepareStatement("""
+                        UPDATE import_attempt_history SET status = 'PRONTO', finished_at = CURRENT_TIMESTAMP
+                        WHERE attempt_id = 'LEG-ATTEMPT-LOCK'
+                        """)) {
+                    assertThat(conclusao.executeUpdate()).isOne();
+                }
+                conexao.commit();
+                var concluida = consulta.get(5, TimeUnit.SECONDS).itens().stream()
+                        .filter(tentativa -> tentativa.id().equals("LEG-ATTEMPT-LOCK"))
+                        .findFirst().orElseThrow();
+                assertThat(concluida.status()).isEqualTo("PRONTO");
+            }
+            assertThat(jdbc.queryForObject("""
+                    SELECT status FROM import_attempt_history WHERE attempt_id = 'LEG-ATTEMPT-LOCK'
+                    """, String.class)).isEqualTo("PRONTO");
+            assertThat(jdbc.queryForObject("""
+                    SELECT status FROM import_attempt_history WHERE attempt_id = 'LEG-ATTEMPT-ACTIVE'
+                    """, String.class)).isEqualTo("EM_PROCESSAMENTO");
+            historico.pararAcompanhamento("LEG-ATTEMPT-ACTIVE");
+        } finally {
+            executor.shutdownNow();
             removerSchemaLegado(schema);
         }
     }

@@ -90,12 +90,13 @@ public class CsvMvpParser implements ArquivoCsvParser {
                 if (consumo != null) {
                     validarConsumo.validar(consumo);
                 }
-                linhas.add(new Linha(numeroLinha, true, null, registro, consumo));
+                linhas.add(new Linha(numeroLinha, true, null, registro, consumo, chave));
             } catch (CampoInvalidoException exception) {
-                linhas.add(invalida(numeroLinha, exception.getMessage()));
+                linhas.add(invalida(numeroLinha, exception.getMessage(), chavePossivel(valores, cabecalho, tipo)));
             } catch (IllegalArgumentException exception) {
                 linhas.add(invalida(numeroLinha,
-                        "Campos fora do contrato permitido para " + tipo.nomeArquivo() + "."));
+                        "Campos fora do contrato permitido para " + tipo.nomeArquivo() + ".",
+                        chavePossivel(valores, cabecalho, tipo)));
             }
         }
 
@@ -106,7 +107,17 @@ public class CsvMvpParser implements ArquivoCsvParser {
     }
 
     private static Linha invalida(int numero, String erro) {
-        return new Linha(numero, false, erro, null, null);
+        return invalida(numero, erro, null);
+    }
+
+    private static Linha invalida(int numero, String erro, String chave) {
+        return new Linha(numero, false, erro, null, null, chave);
+    }
+
+    private static String chavePossivel(List<String> valores, Map<String, Integer> cabecalho, TipoArquivoCsv tipo) {
+        var registro = registro(valores, cabecalho, tipo);
+        return tipo.chaves().stream().allMatch(campo -> !registro.get(campo).isBlank())
+                ? chave(registro, tipo) : null;
     }
 
     private static Map<String, Integer> mapearCabecalho(List<String> valores, TipoArquivoCsv tipo) {

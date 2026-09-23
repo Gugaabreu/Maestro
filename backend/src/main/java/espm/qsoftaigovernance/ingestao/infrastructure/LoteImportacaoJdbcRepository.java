@@ -58,8 +58,9 @@ public class LoteImportacaoJdbcRepository implements LoteImportacaoRepository {
                 INSERT INTO import_batch_rows (
                     batch_id, row_number, valid, error_message, usage_id, occurred_at, employee_id,
                     company_id, department_id, ai_tool_id, model_id, application, request_count,
-                    input_tokens, output_tokens, latency_ms, request_status, project_id, cost_center, record_data
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    input_tokens, output_tokens, latency_ms, request_status, project_id, cost_center, record_data,
+                    record_key
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, linhas, 100, (statement, linha) -> {
             var dados = linha.consumoIa();
             statement.setString(1, lote.id());
@@ -88,6 +89,7 @@ public class LoteImportacaoJdbcRepository implements LoteImportacaoRepository {
                 statement.setString(19, dados.centroCusto());
             }
             statement.setString(20, linha.registro() == null ? null : json.writeValueAsString(linha.registro()));
+            statement.setString(21, linha.chaveRegistro());
         });
     }
 
@@ -341,7 +343,7 @@ public class LoteImportacaoJdbcRepository implements LoteImportacaoRepository {
         }
         var registro = valida ? lerRegistro(resultado.getString("record_data"), tipo, dados) : null;
         return new Linha(resultado.getInt("row_number"), valida, resultado.getString("error_message"),
-                registro, dados);
+                registro, dados, resultado.getString("record_key"));
     }
 
     private Map<String, String> lerRegistro(
