@@ -2,10 +2,13 @@ package espm.qsoftaigovernance.identidade.infrastructure.security;
 
 import espm.qsoftaigovernance.identidade.application.PapelAcesso;
 import espm.qsoftaigovernance.identidade.application.spi.VerificadorSenha;
+import jakarta.servlet.Filter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -25,6 +28,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -41,7 +45,8 @@ public class JwtSecurityConfiguration {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtAuthenticationConverter jwtAuthenticationConverter,
-            AcessoNegadoAuditHandler acessoNegadoAuditHandler
+            AcessoNegadoAuditHandler acessoNegadoAuditHandler,
+            @Qualifier("tentativaImportacaoFilter") Filter tentativaImportacaoFilter
     ) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -66,10 +71,19 @@ public class JwtSecurityConfiguration {
                         .anyRequest().denyAll()
                 )
                 .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(acessoNegadoAuditHandler))
+                .addFilterAfter(tentativaImportacaoFilter, AuthorizationFilter.class)
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(
                         jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)
                 ));
         return http.build();
+    }
+
+    @Bean
+    FilterRegistrationBean<Filter> tentativaImportacaoRegistration(
+            @Qualifier("tentativaImportacaoFilter") Filter filtro) {
+        var registro = new FilterRegistrationBean<>(filtro);
+        registro.setEnabled(false); // Executado somente na cadeia autenticada do Spring Security.
+        return registro;
     }
 
     @Bean

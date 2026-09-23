@@ -7,8 +7,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase.AnalisarArquivoCommand;
+import espm.qsoftaigovernance.ingestao.application.internal.RegistrarTentativaImportacaoService;
+import espm.qsoftaigovernance.ingestao.infrastructure.HistoricoImportacaoJdbcService;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
@@ -18,13 +22,16 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:qsoft_importacao_http;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
-        "server.address=127.0.0.1"
+        "server.address=127.0.0.1",
+        "server.tomcat.max-swallow-size=8MB"
 })
 @ActiveProfiles("test")
 class ImportacaoEndpointTests {
@@ -46,6 +53,12 @@ class ImportacaoEndpointTests {
 
     @Autowired
     private JsonMapper json;
+
+    @Autowired
+    private RegistrarTentativaImportacaoService registrarTentativa;
+
+    @Autowired
+    private HistoricoImportacaoJdbcService historicoJdbc;
 
     private String prefixo;
     private String tokenA;
@@ -91,6 +104,7 @@ class ImportacaoEndpointTests {
 
     @AfterEach
     void limpar() {
+        jdbc.update("DELETE FROM import_attempt_history WHERE company_id IN (?, ?)", id("CA"), id("CB"));
         jdbc.update("DELETE FROM import_batches WHERE company_id IN (?, ?)", id("CA"), id("CB"));
         jdbc.update("DELETE FROM ai_usage_logs WHERE company_id IN (?, ?)", id("CA"), id("CB"));
         for (var grupo : new String[]{"A", "B"}) {
@@ -110,6 +124,7 @@ class ImportacaoEndpointTests {
     void uploadPreviewConfirmacaoResultadoEHistoricoPreservamOLoteValidado() throws Exception {
         var upload = upload(csv(id("U1"), id("CA")), id("CA"), tokenA);
         assertThat(upload.statusCode()).isEqualTo(201);
+        assertThat(upload.headers().firstValue("X-Import-Attempt-Id").orElseThrow()).isNotBlank();
         assertThat(upload.headers().firstValue("Location").orElseThrow()).contains("/api/v1/importacoes/");
         var lote = json.readTree(upload.body());
         var loteId = lote.get("id").asString();
@@ -140,6 +155,21 @@ class ImportacaoEndpointTests {
         assertThat(json.readTree(resultado.body()).get("status").asString()).isEqualTo("CONFIRMADO");
         var historico = get("", id("CA"), tokenA);
         assertThat(json.readTree(historico.body()).get("totalElementos").asLong()).isOne();
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("usuarioId").asString()).isEqualTo(id("EA"));
+        assertThat(tentativa.get("empresaId").asString()).isEqualTo(id("CA"));
+        assertThat(tentativa.get("loteId").asString()).isEqualTo(loteId);
+        assertThat(tentativa.get("nomeArquivo").asString()).isEqualTo("ai_usage_logs.csv");
+        assertThat(tentativa.get("versaoProcessamento").asInt()).isOne();
+        assertThat(tentativa.get("status").asString()).isEqualTo("CONFIRMADO");
+        assertThat(tentativa.get("finalizadaEm").isNull()).isFalse();
+        assertThat(tentativa.get("total").asInt()).isOne();
+        assertThat(tentativa.get("aceitos").asInt()).isOne();
+        assertQueReconcilia(tentativa);
+        var relatorio = json.readTree(relatorio(id("CA"), tokenA).body());
+        assertThat(relatorio.get("tentativas").asLong()).isOne();
+        assertThat(relatorio.get("aceitos").asLong()).isOne();
+        assertQueReconcilia(relatorio);
         assertErro(acao(loteId, "confirmacao", id("CA"), tokenA), 422);
         assertThat(quantidadeFinal()).isOne();
     }
@@ -199,6 +229,13 @@ class ImportacaoEndpointTests {
         assertThat(novaVersao.get("loteDuplicadoDeId").isNull()).isTrue();
         assertThat(acao(novaVersaoId, "confirmacao", id("CA"), tokenA).statusCode()).isEqualTo(200);
         assertThat(quantidadeFinal()).isOne();
+        var tentativas = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens");
+        var tentativaCorrigida = tentativas.get(0);
+        assertThat(tentativaCorrigida.get("status").asString()).isEqualTo("CONFIRMADO");
+        assertThat(tentativaCorrigida.get("corrigidos").asInt()).isOne();
+        assertThat(tentativaCorrigida.get("contagemCorrigidosCompleta").asBoolean()).isTrue();
+        assertThat(tentativaCorrigida.get("aceitos").asInt()).isZero();
+        assertQueReconcilia(tentativaCorrigida);
 
         var outraCorrecao = csv(usoId + "-2", id("CA"));
         var conflito = upload(
@@ -211,6 +248,100 @@ class ImportacaoEndpointTests {
                 "SELECT COUNT(*) FROM import_batches WHERE company_id = ?", Integer.class, id("CA")))
                 .isEqualTo(2);
         assertThat(quantidadeFinal()).isOne();
+    }
+
+    @Test
+    void correcaoSegueChaveDeNegocioMesmoComReordenacaoESubstituicao() throws Exception {
+        var usoCorrigido = id("U-CORR");
+        var usoMantido = id("U-MANT");
+        var usoNovo = id("U-NOVO");
+        var anteriorCsv = CABECALHO + "\n"
+                + linhaCsv(usoCorrigido, id("CA")).replace(",1,120,80,", ",invalido,120,80,") + "\n"
+                + linhaCsv(usoMantido, id("CA")) + "\n";
+        var anterior = json.readTree(upload(anteriorCsv, id("CA"), tokenA).body()).get("id").asString();
+        var novaVersaoCsv = CABECALHO + "\n" + linhaCsv(usoMantido, id("CA")) + "\n"
+                + linhaCsv(usoNovo, id("CA")) + "\n" + linhaCsv(usoCorrigido, id("CA")) + "\n";
+        var novo = json.readTree(upload(novaVersaoCsv, "ai_usage_logs.csv", id("CA"), tokenA, anterior)
+                .body()).get("id").asString();
+
+        assertThat(acao(novo, "confirmacao", id("CA"), tokenA).statusCode()).isEqualTo(200);
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("corrigidos").asInt()).isOne();
+        assertThat(tentativa.get("aceitos").asInt()).isEqualTo(2);
+        assertQueReconcilia(tentativa);
+    }
+
+    @Test
+    void substituicaoNaMesmaPosicaoNaoEhContadaComoCorrecao() throws Exception {
+        var invalido = csv(id("U-ANTIGO"), id("CA"))
+                .replace(",1,120,80,", ",invalido,120,80,");
+        var anterior = json.readTree(upload(invalido, id("CA"), tokenA).body()).get("id").asString();
+        var atual = json.readTree(upload(csv(id("U-OUTRO"), id("CA")),
+                "ai_usage_logs.csv", id("CA"), tokenA, anterior).body()).get("id").asString();
+
+        assertThat(acao(atual, "confirmacao", id("CA"), tokenA).statusCode()).isEqualTo(200);
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("corrigidos").asInt()).isZero();
+        assertThat(tentativa.get("aceitos").asInt()).isOne();
+        assertQueReconcilia(tentativa);
+    }
+
+    @Test
+    void falhaAoConcluirHistoricoDesfazPersistenciaDoLote() {
+        var comando = new AnalisarArquivoCommand(id("CA"), id("EA"), "ai_usage_logs.csv",
+                csv(id("U-ROLLBACK"), id("CA")).getBytes(StandardCharsets.UTF_8), null);
+
+        assertThatThrownBy(() -> registrarTentativa.analisar("tentativa-inexistente", comando))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM import_batches WHERE company_id = ?",
+                Integer.class, id("CA"))).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM import_batch_rows", Integer.class)).isZero();
+    }
+
+    @Test
+    void consultaRecuperaTentativaInterrompidaSomenteDoTenantSolicitado() throws Exception {
+        var tentativaA = UUID.randomUUID().toString();
+        var tentativaB = UUID.randomUUID().toString();
+        for (var par : new String[][]{{tentativaA, id("CA"), id("EA")},
+                {tentativaB, id("CB"), id("EB")}}) {
+            jdbc.update("""
+                    INSERT INTO import_attempt_history (attempt_id, company_id, user_id,
+                        source_file_name, status, started_at, last_activity_at)
+                    VALUES (?, ?, ?, 'ai_usage_logs.csv', 'EM_PROCESSAMENTO', ?, ?)
+                    """, par[0], par[1], par[2],
+                    java.sql.Timestamp.from(Instant.now().minus(Duration.ofMinutes(16))),
+                    java.sql.Timestamp.from(Instant.now().minus(Duration.ofMinutes(16))));
+        }
+
+        assertThat(get("/tentativas", id("CA"), tokenA).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM import_attempt_history WHERE attempt_id = ?
+                """, String.class, tentativaA)).isEqualTo("FALHOU");
+        assertThat(jdbc.queryForObject("""
+                SELECT failure_code FROM import_attempt_history WHERE attempt_id = ?
+                """, String.class, tentativaA)).isEqualTo("PROCESSAMENTO_INTERROMPIDO");
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM import_attempt_history WHERE attempt_id = ?
+                """, String.class, tentativaB)).isEqualTo("EM_PROCESSAMENTO");
+    }
+
+    @Test
+    void tentativaAntigaAindaAtivaNaoEhRecuperadaComoFalha() throws Exception {
+        var tentativaId = historicoJdbc.iniciar(id("CA"), id("EA"), "ai_usage_logs.csv");
+        jdbc.update("""
+                UPDATE import_attempt_history SET started_at = ?, last_activity_at = ? WHERE attempt_id = ?
+                """, java.sql.Timestamp.from(Instant.now().minus(Duration.ofMinutes(16))),
+                java.sql.Timestamp.from(Instant.now().minus(Duration.ofMinutes(16))), tentativaId);
+        historicoJdbc.acompanhar(tentativaId);
+        try {
+            historicoJdbc.atualizarAtividade();
+            assertThat(get("/tentativas", id("CA"), tokenA).statusCode()).isEqualTo(200);
+            assertThat(jdbc.queryForObject("""
+                    SELECT status FROM import_attempt_history WHERE attempt_id = ?
+                    """, String.class, tentativaId)).isEqualTo("EM_PROCESSAMENTO");
+        } finally {
+            historicoJdbc.pararAcompanhamento(tentativaId);
+        }
     }
 
     @Test
@@ -246,6 +377,9 @@ class ImportacaoEndpointTests {
         assertThat(json.readTree(resposta.body()).get("codigo").asString())
                 .isEqualTo("IMPORTACAO_TIPO_DESCONHECIDO");
         assertThat(json.readTree(resposta.body()).get("detail").asString()).contains("não é reconhecido");
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("nomeArquivo").asString()).isEqualTo("clientes.csv");
+        assertThat(tentativa.get("status").asString()).isEqualTo("FALHOU");
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM import_batches WHERE company_id = ?", Integer.class, id("CA")
         )).isZero();
@@ -265,6 +399,10 @@ class ImportacaoEndpointTests {
                 .isEqualTo("IMPORTACAO_ESQUEMA_INVALIDO");
         assertThat(json.readTree(resposta.body()).get("detail").asString())
                 .contains("versão v1", "employees.csv");
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("nomeArquivo").asString()).isEqualTo("employees.csv");
+        assertThat(tentativa.get("versaoEsquema").asString()).isEqualTo("v1");
+        assertThat(tentativa.get("status").asString()).isEqualTo("FALHOU");
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM import_batches WHERE company_id = ?", Integer.class, id("CA")
         )).isZero();
@@ -299,6 +437,12 @@ class ImportacaoEndpointTests {
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM employees WHERE company_id = ?", Integer.class, id("CA")))
                 .isEqualTo(quantidadeAntes);
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("status").asString()).isEqualTo("COM_ERROS");
+        assertThat(tentativa.get("pendentes").asInt()).isOne();
+        assertThat(tentativa.get("rejeitados").asInt()).isOne();
+        assertQueReconcilia(tentativa);
+        assertQueReconcilia(json.readTree(relatorio(id("CA"), tokenA).body()));
     }
 
     @Test
@@ -309,6 +453,10 @@ class ImportacaoEndpointTests {
         var cancelamento = acao(loteId, "cancelamento", id("CA"), tokenA);
         assertThat(cancelamento.statusCode()).isEqualTo(200);
         assertThat(json.readTree(cancelamento.body()).get("status").asString()).isEqualTo("CANCELADO");
+        var tentativaCancelada = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativaCancelada.get("cancelados").asInt()).isOne();
+        assertThat(tentativaCancelada.get("pendentes").asInt()).isZero();
+        assertQueReconcilia(tentativaCancelada);
         assertThat(quantidadeFinal()).isZero();
         assertErro(acao(loteId, "confirmacao", id("CA"), tokenA), 422);
         assertThat(quantidadeFinal()).isZero();
@@ -326,7 +474,40 @@ class ImportacaoEndpointTests {
         assertErro(acao(loteId, "cancelamento", id("CB"), tokenB), 404);
         assertErro(get("", id("CB"), tokenA), 403);
         assertThat(json.readTree(get("", id("CB"), tokenB).body()).get("totalElementos").asLong()).isZero();
+        assertErro(get("/tentativas", id("CB"), tokenA), 403);
+        assertThat(json.readTree(get("/tentativas", id("CB"), tokenB).body())
+                .get("totalElementos").asLong()).isZero();
+        assertErro(relatorio(id("CB"), tokenA), 403);
+        assertThat(json.readTree(relatorio(id("CB"), tokenB).body()).get("tentativas").asLong()).isZero();
         assertThat(quantidadeFinal()).isZero();
+    }
+
+    @Test
+    void consultaDeHistoricoEDeRelatorioRejeitaEmpresaIdInvalido() throws Exception {
+        assertErro(get("/tentativas", "", tokenA), 400);
+        assertErro(relatorio("", tokenA), 400);
+        assertErro(get("/tentativas", "x".repeat(65), tokenA), 400);
+        assertErro(relatorio("x".repeat(65), tokenA), 400);
+    }
+
+    @Test
+    void historicoNaoAceitaUsuarioOuLoteDeOutroTenantNoBanco() throws Exception {
+        var loteB = json.readTree(upload(csv(id("U-OUTRO-TENANT"), id("CB")), id("CB"), tokenB).body())
+                .get("id").asString();
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO import_attempt_history (attempt_id, company_id, user_id, source_file_name,
+                    status, started_at, last_activity_at, finished_at)
+                VALUES (?, ?, ?, 'ai_usage_logs.csv', 'FALHOU', CURRENT_TIMESTAMP,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """, UUID.randomUUID().toString(), id("CA"), id("EB")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO import_attempt_history (attempt_id, company_id, user_id, batch_id,
+                    source_file_name, status, started_at, last_activity_at, finished_at)
+                VALUES (?, ?, ?, ?, 'ai_usage_logs.csv', 'PRONTO', CURRENT_TIMESTAMP,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """, UUID.randomUUID().toString(), id("CA"), id("EA"), loteB))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -378,17 +559,96 @@ class ImportacaoEndpointTests {
         var semToken = upload(csv(id("U5"), id("CA")), id("CA"), null);
         assertThat(semToken.statusCode()).isEqualTo(401);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM import_batches", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM import_attempt_history", Integer.class)).isZero();
 
         var malformado = upload(csv(id("U5"), id("CA")).replace("\"Editor, IA\"", "\"Editor\"X"),
                 id("CA"), tokenA);
         assertErro(malformado, 400);
+        assertThat(malformado.headers().firstValue("X-Import-Attempt-Id").orElseThrow()).isNotBlank();
         assertThat(malformado.body()).doesNotContain("Editor", "stackTrace", "INSERT INTO");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM import_batches", Integer.class)).isZero();
+        var falha = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(falha.get("status").asString()).isEqualTo("FALHOU");
+        assertThat(falha.get("codigoFalha").asString()).isNotBlank();
+        assertThat(falha.get("loteId").isNull()).isTrue();
+        assertThat(falha.get("finalizadaEm").isNull()).isFalse();
+        assertQueReconcilia(falha);
+        var relatorioFalhas = json.readTree(relatorio(id("CA"), tokenA).body());
+        assertThat(relatorioFalhas.get("tentativas").asLong()).isOne();
+        assertThat(relatorioFalhas.get("total").asLong()).isZero();
 
         var exemplo = csv(id("U5"), id("CA"));
         var acimaDoLimite = exemplo.substring(0, exemplo.indexOf('\n') + 1) + "x\n".repeat(10_001);
         assertErro(upload(acimaDoLimite, id("CA"), tokenA), 413);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM import_batches", Integer.class)).isZero();
+    }
+
+    @Test
+    void tentativaSemArquivoTambemFicaRastreavel() throws Exception {
+        var limite = "----qsoft" + UUID.randomUUID();
+        var requisicao = request("?empresaId=" + codificar(id("CA")), tokenA)
+                .header("Content-Type", "multipart/form-data; boundary=" + limite)
+                .POST(HttpRequest.BodyPublishers.ofString("--" + limite + "--\r\n"))
+                .build();
+
+        var resposta = HTTP.send(requisicao, HttpResponse.BodyHandlers.ofString());
+
+        assertErro(resposta, 400);
+        var tentativaId = resposta.headers().firstValue("X-Import-Attempt-Id").orElseThrow();
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("id").asString()).isEqualTo(tentativaId);
+        assertThat(tentativa.get("status").asString()).isEqualTo("FALHOU");
+        assertThat(tentativa.get("loteId").isNull()).isTrue();
+        assertQueReconcilia(tentativa);
+    }
+
+    @Test
+    void empresaAusenteOuMalformadaRegistraFalhaNoTenantDoJwt() throws Exception {
+        var conteudo = csv(id("U-EMP-INV"), id("CA"));
+        var semEmpresa = uploadComQuery(conteudo, "ai_usage_logs.csv", "", tokenA);
+        var empresaVazia = uploadComQuery(conteudo, "ai_usage_logs.csv", "?empresaId=", tokenA);
+
+        assertThat(semEmpresa.statusCode()).isEqualTo(400);
+        assertThat(empresaVazia.statusCode()).isEqualTo(400);
+        var tentativas = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens");
+        assertThat(tentativas).hasSize(2);
+        for (var tentativa : tentativas) {
+            assertThat(tentativa.get("empresaId").asString()).isEqualTo(id("CA"));
+            assertThat(tentativa.get("status").asString()).isEqualTo("FALHOU");
+            assertThat(tentativa.get("loteId").isNull()).isTrue();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM import_batches WHERE company_id = ?",
+                Integer.class, id("CA"))).isZero();
+    }
+
+    @Test
+    void tentativaCrossTenantNegadaFicaSomenteNoHistoricoDoSolicitante() throws Exception {
+        var resposta = upload(csv(id("U-NEGADO"), id("CB")), id("CB"), tokenA);
+
+        assertThat(resposta.statusCode()).isEqualTo(403);
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("empresaId").asString()).isEqualTo(id("CA"));
+        assertThat(tentativa.get("status").asString()).isEqualTo("FALHOU");
+        assertThat(tentativa.get("loteId").isNull()).isTrue();
+        assertThat(json.readTree(get("/tentativas", id("CB"), tokenB).body())
+                .get("totalElementos").asLong()).isZero();
+    }
+
+    @Test
+    void arquivoAcimaDoLimiteMultipartGeraFalhaRastreavel() throws Exception {
+        var resposta = upload("x".repeat(5 * 1024 * 1024 + 1), id("CA"), tokenA);
+
+        assertErro(resposta, 413);
+        var tentativaId = resposta.headers().firstValue("X-Import-Attempt-Id").orElseThrow();
+        var tentativa = json.readTree(get("/tentativas", id("CA"), tokenA).body()).get("itens").get(0);
+        assertThat(tentativa.get("id").asString()).isEqualTo(tentativaId);
+        assertThat(tentativa.get("status").asString()).isEqualTo("FALHOU");
+        assertThat(tentativa.get("codigoFalha").asString()).isEqualTo("ARQUIVO_MUITO_GRANDE");
+        assertThat(tentativa.get("nomeArquivo").asString()).isEqualTo("ai_usage_logs.csv");
+        assertThat(tentativa.get("nomeArquivoVerificado").asBoolean()).isFalse();
+        assertThat(tentativa.get("tipoArquivo").isNull()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM import_batches WHERE company_id = ?",
+                Integer.class, id("CA"))).isZero();
     }
 
     private String csv(String usoId, String empresaId) {
@@ -416,13 +676,19 @@ class ImportacaoEndpointTests {
             String token,
             String loteAnteriorId
     ) throws Exception {
+        var query = "?empresaId=" + codificar(empresaId)
+                + (loteAnteriorId == null ? "" : "&loteAnteriorId=" + codificar(loteAnteriorId));
+        return uploadComQuery(csv, nomeArquivo, query, token);
+    }
+
+    private HttpResponse<String> uploadComQuery(String csv, String nomeArquivo, String query, String token)
+            throws Exception {
         var limite = "----qsoft" + UUID.randomUUID();
         var corpo = "--" + limite + "\r\n"
                 + "Content-Disposition: form-data; name=\"arquivo\"; filename=\"" + nomeArquivo + "\"\r\n"
                 + "Content-Type: text/csv\r\n\r\n" + csv + "\r\n--" + limite + "--\r\n";
-        var query = "?empresaId=" + codificar(empresaId)
-                + (loteAnteriorId == null ? "" : "&loteAnteriorId=" + codificar(loteAnteriorId));
         var request = request(query, token)
+                .header("X-Import-Source-Name", nomeArquivo)
                 .header("Content-Type", "multipart/form-data; boundary=" + limite)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(corpo.getBytes(StandardCharsets.UTF_8))).build();
         return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
@@ -431,6 +697,21 @@ class ImportacaoEndpointTests {
     private HttpResponse<String> get(String caminho, String empresaId, String token) throws Exception {
         var request = request(caminho + "?empresaId=" + codificar(empresaId), token).GET().build();
         return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> relatorio(String empresaId, String token) throws Exception {
+        var inicio = Instant.now().minus(Duration.ofDays(1));
+        var fim = Instant.now().plus(Duration.ofDays(1));
+        var caminho = "/relatorio?empresaId=" + codificar(empresaId)
+                + "&inicio=" + codificar(inicio.toString()) + "&fim=" + codificar(fim.toString());
+        return HTTP.send(request(caminho, token).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private void assertQueReconcilia(tools.jackson.databind.JsonNode valores) {
+        assertThat(valores.get("total").asLong()).isEqualTo(
+                valores.get("aceitos").asLong() + valores.get("rejeitados").asLong()
+                        + valores.get("corrigidos").asLong() + valores.get("pendentes").asLong()
+                        + valores.get("cancelados").asLong());
     }
 
     private HttpResponse<String> acao(String loteId, String acao, String empresaId, String token) throws Exception {

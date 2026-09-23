@@ -7,6 +7,11 @@ info:
     idempotente dos 17 tipos de CSV do MVP. Arquivos em UTF-8 podem possuir até 5 MB
     e 10000 linhas. A persistência final implementada neste fluxo continua restrita
     a ai_usage_logs.csv; os demais tipos ficam disponíveis no staging validado.
+    Tentativas autenticadas e autorizadas são registradas antes do parsing multipart.
+    O cabeçalho X-Import-Attempt-Id permite rastrear inclusive respostas de erro.
+    X-Import-Source-Name é opcional e preserva o nome declarado do arquivo quando o
+    parsing multipart falha antes de ler a parte; sem ele o histórico usa [não lido].
+    O histórico pertence ao tenant do JWT mesmo se empresaId estiver ausente ou inválido.
 servers:
   - url: http://127.0.0.1:8080
 security:
@@ -19,6 +24,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/EmpresaId'
         - $ref: '#/components/parameters/LoteAnteriorId'
+        - name: X-Import-Source-Name
+          in: header
+          required: false
+          schema: { type: string, maxLength: 255 }
+          description: Nome declarado do arquivo para auditoria de falhas anteriores ao parsing multipart.
       requestBody:
         required: true
         content:
@@ -41,11 +51,18 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Lote' }
+          headers:
+            X-Import-Attempt-Id:
+              description: Identificador da tentativa, inclusive em reenvios idênticos.
+              schema: { type: string, format: uuid }
         '201':
           description: Novo lote ou nova versão criada no staging; nenhuma carga final foi persistida.
           headers:
             Location:
               schema: { type: string, format: uri-reference }
+            X-Import-Attempt-Id:
+              description: Identificador da tentativa para consulta posterior.
+              schema: { type: string, format: uuid }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Lote' }
@@ -72,6 +89,48 @@ paths:
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/AcessoNegado' }
         '500': { $ref: '#/components/responses/ErroInterno' }
+  /api/v1/importacoes/tentativas:
+    get:
+      summary: Consulta tentativas de upload, incluindo falhas anteriores à criação do lote
+      operationId: consultarTentativasImportacao
+      parameters:
+        - $ref: '#/components/parameters/EmpresaId'
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamanho'
+      responses:
+        '200':
+          description: Página de tentativas do tenant autenticado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginaTentativas' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+  /api/v1/importacoes/relatorio:
+    get:
+      summary: Totais reconciliáveis das tentativas iniciadas no período
+      operationId: consultarRelatorioImportacao
+      parameters:
+        - $ref: '#/components/parameters/EmpresaId'
+        - name: inicio
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+          description: Início inclusivo em UTC ou com offset.
+        - name: fim
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+          description: Fim exclusivo em UTC ou com offset; deve ser posterior a inicio.
+      responses:
+        '200':
+          description: Soma das cinco categorias igual ao total de linhas tentadas no período.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatorioImportacao' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
   /api/v1/importacoes/{loteId}:
     get:
       summary: Consulta status e resultado consolidado do lote
@@ -184,6 +243,79 @@ components:
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
   schemas:
+    TentativaImportacao:
+      type: object
+      description: >-
+        Registro de uma tentativa de upload. Quando a validação falha antes do staging,
+        loteId, hash e versão de processamento podem ser nulos e total vale zero.
+        Os contadores são mutuamente exclusivos e somam total. Corrigidos são linhas
+        agora válidas com a mesma chave de negócio de uma linha rejeitada na versão
+        imediatamente anterior; só são contabilizadas após confirmação. Linhas sem
+        chave identificável não são presumidas corrigidas. Pendentes são linhas
+        válidas em lotes abertos. Cancelados são linhas válidas de lotes cancelados.
+        A contagem de correções pode ser incompleta em lotes legados cujas linhas
+        rejeitadas não guardaram chave de negócio. O campo de completude sinaliza
+        essa limitação sem supor correções inexistentes. Tentativas sem atividade
+        há mais de 15 minutos são marcadas FALHOU quando o histórico ou relatório
+        é consultado; uploads em andamento atualizam sua atividade e a transação
+        de processamento mantém bloqueio sobre a tentativa.
+      properties:
+        id: { type: string, format: uuid }
+        empresaId: { type: string }
+        usuarioId: { type: string }
+        loteId: { type: [string, 'null'], format: uuid }
+        nomeArquivo: { type: string }
+        nomeArquivoVerificado:
+          type: boolean
+          description: Falso se o nome veio apenas de X-Import-Source-Name ou não pôde ser lido.
+        sha256: { type: [string, 'null'] }
+        tipoArquivo: { type: [string, 'null'] }
+        versaoEsquema: { type: [string, 'null'] }
+        versaoProcessamento: { type: [integer, 'null'] }
+        status:
+          type: string
+          enum: [EM_PROCESSAMENTO, PRONTO, COM_ERROS, CONFIRMADO, CANCELADO, DUPLICADO, FALHOU]
+        codigoFalha: { type: [string, 'null'] }
+        iniciadaEm: { type: string, format: date-time }
+        finalizadaEm: { type: [string, 'null'], format: date-time }
+        total: { type: integer, minimum: 0 }
+        aceitos: { type: integer, minimum: 0 }
+        rejeitados: { type: integer, minimum: 0 }
+        corrigidos: { type: integer, minimum: 0 }
+        pendentes: { type: integer, minimum: 0 }
+        cancelados: { type: integer, minimum: 0 }
+        contagemCorrigidosCompleta:
+          type: boolean
+          description: Falso quando a versão anterior tem linhas rejeitadas sem chave recuperável.
+    PaginaTentativas:
+      type: object
+      properties:
+        itens:
+          type: array
+          items: { $ref: '#/components/schemas/TentativaImportacao' }
+        pagina: { type: integer }
+        tamanho: { type: integer }
+        totalElementos: { type: integer }
+        totalPaginas: { type: integer }
+    RelatorioImportacao:
+      type: object
+      description: >-
+        Agrega tentativas, não registros únicos entre versões; o total soma linhas
+        tentadas no período e é igual a aceitos + rejeitados + corrigidos + pendentes
+        + cancelados. Consulte tentativasContagemCorrigidosIncompleta antes de
+        interpretar corrigidos como contagem exaustiva.
+      properties:
+        empresaId: { type: string }
+        inicio: { type: string, format: date-time }
+        fim: { type: string, format: date-time }
+        tentativas: { type: integer, minimum: 0 }
+        total: { type: integer, minimum: 0 }
+        aceitos: { type: integer, minimum: 0 }
+        rejeitados: { type: integer, minimum: 0 }
+        corrigidos: { type: integer, minimum: 0 }
+        pendentes: { type: integer, minimum: 0 }
+        cancelados: { type: integer, minimum: 0 }
+        tentativasContagemCorrigidosIncompleta: { type: integer, minimum: 0 }
     Lote:
       type: object
       required: [id, empresaId, nomeArquivo, tipoArquivo, versaoEsquema, sha256,
@@ -277,6 +409,10 @@ components:
   responses:
     RequisicaoInvalida:
       description: Arquivo, cabeçalho, parâmetro ou paginação inválidos.
+      headers:
+        X-Import-Attempt-Id:
+          description: Presente quando uma tentativa de upload autenticada foi iniciada.
+          schema: { type: string, format: uuid }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
@@ -284,11 +420,19 @@ components:
       description: Access token ausente, expirado ou inválido.
     AcessoNegado:
       description: O tenant solicitado não pertence ao access token.
+      headers:
+        X-Import-Attempt-Id:
+          description: Presente quando uma tentativa de upload autenticada foi iniciada.
+          schema: { type: string, format: uuid }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
     ArquivoMuitoGrande:
       description: Arquivo acima de 5 MB ou 10000 linhas.
+      headers:
+        X-Import-Attempt-Id:
+          description: Presente quando uma tentativa de upload autenticada foi iniciada.
+          schema: { type: string, format: uuid }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
@@ -304,11 +448,19 @@ components:
           schema: { $ref: '#/components/schemas/Problema' }
     Conflito:
       description: Estado concorrente ou dados de destino alterados após o preview.
+      headers:
+        X-Import-Attempt-Id:
+          description: Presente quando uma tentativa de upload autenticada foi iniciada.
+          schema: { type: string, format: uuid }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
     ErroInterno:
       description: Falha inesperada tratada sem exposição de conteúdo, SQL ou stack trace.
+      headers:
+        X-Import-Attempt-Id:
+          description: Presente quando uma tentativa de upload autenticada foi iniciada.
+          schema: { type: string, format: uuid }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
