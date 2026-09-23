@@ -10,6 +10,7 @@ vi.mock('../pages/Profile', () => ({ Profile: () => <h1>Meu perfil</h1> }));
 vi.mock('../pages/admin/AdminDashboard', () => ({ AdminDashboard: () => <h1>Dashboard administrativo</h1> }));
 vi.mock('../pages/admin/PeopleAccessPage', () => ({ PeopleAccessPage: () => <h1>Pessoas e acessos</h1> }));
 vi.mock('../pages/admin/DepartmentsPage', () => ({ DepartmentsPage: () => <h1>Departamentos</h1> }));
+vi.mock('../pages/admin/ImportsPage', () => ({ ImportsPage: () => <h1>Importações</h1> }));
 vi.mock('../pages/manager/ManagerDashboard', () => ({ ManagerDashboard: () => <h1>Dashboard do gestor</h1> }));
 vi.mock('../pages/collaborator/CollaboratorDashboard', () => ({ CollaboratorDashboard: () => <h1>Dashboard do colaborador</h1> }));
 
@@ -50,5 +51,11 @@ describe('AppRoutes', () => {
     renderRoutes('/admin/pessoas');
     expect(await screen.findByRole('heading', { name: 'Dashboard do colaborador' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Pessoas e acessos' })).not.toBeInTheDocument();
+  });
+
+  it('permite ao administrador consultar a tela de importações', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('ADMIN') });
+    renderRoutes('/admin/importacoes');
+    expect(await screen.findByRole('heading', { name: 'Importações' })).toBeInTheDocument();
   });
 });
