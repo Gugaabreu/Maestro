@@ -17,6 +17,9 @@ import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa.Status;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.Resultado;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
+import espm.qsoftaigovernance.governanca.application.TraceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -30,6 +33,8 @@ import java.util.UUID;
 /** Mantém o caso de uso desacoplado do fornecedor selecionado. */
 @Service
 public class GerarRespostaIaService implements GerarRespostaIaUseCase, RegistrarBloqueioIaUseCase {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GerarRespostaIaService.class);
 
     private final ProvedorIa provedor;
     private final MetadadoUsoIaRepository metadados;
@@ -64,9 +69,17 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
 
     @Override
     public RespostaIa gerar(ContextoUsoIa contexto, SolicitacaoIa solicitacao) {
+        return TraceContext.noModulo("gatewayia", () -> gerarNoModulo(contexto, solicitacao));
+    }
+
+    private RespostaIa gerarNoModulo(ContextoUsoIa contexto, SolicitacaoIa solicitacao) {
         Objects.requireNonNull(contexto, "O contexto de uso é obrigatório");
         Objects.requireNonNull(solicitacao, "A solicitação de IA é obrigatória");
         var identificacao = provedor.identificar(solicitacao);
+        var inicioNanos = System.nanoTime();
+        LOGGER.atInfo()
+                .addKeyValue("event", "ai_gateway_started")
+                .log("Processamento do Gateway de IA iniciado");
         try {
             autorizador.exigirAutorizado(
                     contexto.tenantId(), solicitacao.ferramentaId(), solicitacao.modeloId(),
@@ -78,6 +91,7 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
             } catch (RuntimeException auditoriaIndisponivel) {
                 exception.addSuppressed(auditoriaIndisponivel);
             }
+            logarConclusao("blocked", inicioNanos, exception.getClass());
             throw exception;
         }
         try {
@@ -88,9 +102,9 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
             } catch (RuntimeException auditoriaIndisponivel) {
                 exception.addSuppressed(auditoriaIndisponivel);
             }
+            logarConclusao("blocked", inicioNanos, exception.getClass());
             throw exception;
         }
-        var inicioNanos = System.nanoTime();
 
         try {
             var resposta = provedor.gerar(solicitacao);
@@ -111,6 +125,7 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                     contexto.categoriaRisco(),
                     resposta.requisicaoId()
             ));
+            logarConclusao("success", inicioNanos, null);
             return resposta;
         } catch (FalhaProvedorIaException exception) {
             metadados.salvar(new MetadadoUsoIa(
@@ -130,8 +145,20 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                     contexto.categoriaRisco(),
                     exception.requisicaoExternaId()
             ));
+            logarConclusao("error", inicioNanos, exception.getClass());
             throw exception;
         }
+    }
+
+    private static void logarConclusao(String resultado, long inicioNanos, Class<?> tipoErro) {
+        var evento = LOGGER.atInfo()
+                .addKeyValue("event", "ai_gateway_completed")
+                .addKeyValue("durationMs", (System.nanoTime() - inicioNanos) / 1_000_000)
+                .addKeyValue("result", resultado);
+        if (tipoErro != null) {
+            evento.addKeyValue("errorType", tipoErro.getSimpleName());
+        }
+        evento.log("Processamento do Gateway de IA concluído");
     }
 
     private static Status mapearStatus(Resultado resultado) {

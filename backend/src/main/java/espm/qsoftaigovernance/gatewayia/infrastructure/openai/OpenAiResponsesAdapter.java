@@ -8,8 +8,11 @@ import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.MotivoTermino;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.Resultado;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.UsoTokens;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
+import espm.qsoftaigovernance.governanca.application.TraceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,6 +32,7 @@ import java.util.UUID;
 @Component
 public class OpenAiResponsesAdapter implements ProvedorIa {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(OpenAiResponsesAdapter.class);
     private static final String PROVEDOR = "openai";
     private static final Set<String> LIMITES_NAO_TEMPORARIOS = Set.of(
             "credit_balance_exhausted",
@@ -68,15 +72,40 @@ public class OpenAiResponsesAdapter implements ProvedorIa {
 
     @Override
     public RespostaIa gerar(SolicitacaoIa solicitacao) {
-        Objects.requireNonNull(solicitacao, "A solicitação de IA é obrigatória");
-        validarLimites(solicitacao);
-        if (!properties.possuiCredencial()) {
-            throw new FalhaProvedorIaException(Tipo.CONFIGURACAO, false, null);
-        }
+        return TraceContext.noModulo("openai-adapter", () -> gerarNoModulo(solicitacao));
+    }
 
+    private RespostaIa gerarNoModulo(SolicitacaoIa solicitacao) {
+        Objects.requireNonNull(solicitacao, "A solicitação de IA é obrigatória");
         var inicio = System.nanoTime();
-        var requisicaoHttp = criarRequisicao(solicitacao);
-        return resiliencia.executar(() -> executarChamada(requisicaoHttp, inicio));
+        LOGGER.atInfo()
+                .addKeyValue("event", "ai_provider_call_started")
+                .addKeyValue("provider", PROVEDOR)
+                .log("Chamada ao provedor de IA iniciada");
+        try {
+            validarLimites(solicitacao);
+            if (!properties.possuiCredencial()) {
+                throw new FalhaProvedorIaException(Tipo.CONFIGURACAO, false, null);
+            }
+            var requisicaoHttp = criarRequisicao(solicitacao);
+            var resposta = resiliencia.executar(() -> executarChamada(requisicaoHttp, inicio));
+            LOGGER.atInfo()
+                    .addKeyValue("event", "ai_provider_call_completed")
+                    .addKeyValue("provider", PROVEDOR)
+                    .addKeyValue("durationMs", (System.nanoTime() - inicio) / 1_000_000)
+                    .addKeyValue("result", "success")
+                    .log("Chamada ao provedor de IA concluída");
+            return resposta;
+        } catch (RuntimeException exception) {
+            LOGGER.atWarn()
+                    .addKeyValue("event", "ai_provider_call_completed")
+                    .addKeyValue("provider", PROVEDOR)
+                    .addKeyValue("durationMs", (System.nanoTime() - inicio) / 1_000_000)
+                    .addKeyValue("result", "error")
+                    .addKeyValue("errorType", exception.getClass().getSimpleName())
+                    .log("Chamada ao provedor de IA concluída com erro");
+            throw exception;
+        }
     }
 
     private RespostaIa executarChamada(HttpRequest requisicao, long inicioNanos) {
@@ -114,14 +143,15 @@ public class OpenAiResponsesAdapter implements ProvedorIa {
             corpo.put("max_output_tokens", solicitacao.maximoTokensSaida());
             corpo.put("store", false);
 
-            return HttpRequest.newBuilder(properties.responsesEndpoint())
+            var builder = HttpRequest.newBuilder(properties.responsesEndpoint())
                     .timeout(properties.timeout())
                     .header("Authorization", "Bearer " + properties.apiKey())
                     .header("Idempotency-Key", UUID.randomUUID().toString())
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(corpo), StandardCharsets.UTF_8))
-                    .build();
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(corpo), StandardCharsets.UTF_8));
+            TraceContext.atual().ifPresent(traceId -> builder.header(TraceContext.HEADER, traceId));
+            return builder.build();
         } catch (JacksonException exception) {
             throw new FalhaProvedorIaException(Tipo.RESPOSTA_INVALIDA, false, null, exception);
         }
