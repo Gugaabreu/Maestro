@@ -26,6 +26,7 @@ describe('apiRequest', () => {
     const headers = options.headers as Headers;
     expect(headers.get('Accept')).toBe('application/json');
     expect(headers.get('Authorization')).toBe('Bearer token-teste');
+    expect(headers.get('X-Trace-Id')).toBeTruthy();
     expect(headers.has('Content-Type')).toBe(false);
   });
 
@@ -143,6 +144,8 @@ describe('apiRequest', () => {
     const refreshBody = JSON.parse(fetchMock.mock.calls[1][1].body as string);
     expect(refreshBody).toEqual({ refreshToken: 'refresh-antigo' });
     expect((fetchMock.mock.calls[2][1].headers as Headers).get('Authorization')).toBe(`Bearer ${accessToken}`);
+    expect((fetchMock.mock.calls[2][1].headers as Headers).get('X-Trace-Id'))
+      .toBe((fetchMock.mock.calls[0][1].headers as Headers).get('X-Trace-Id'));
     expect(sessionStorage.getItem('maestro.refreshToken')).toBe('refresh-novo');
   });
 });

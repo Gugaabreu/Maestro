@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.util.Comparator;
@@ -21,9 +23,11 @@ import java.util.Comparator;
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class HttpExceptionHandler extends ResponseEntityExceptionHandler {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(HttpExceptionHandler.class);
+
     @ExceptionHandler(Exception.class)
     public ProblemDetail falhaInesperada(Exception exception) {
-        logger.error("Falha interna no processamento HTTP", exception);
+        LOGGER.error("Falha interna no processamento HTTP; tipo={}", exception.getClass().getSimpleName());
         return problema(HttpStatus.INTERNAL_SERVER_ERROR, "ERRO_INTERNO",
                 "Não foi possível concluir a operação.");
     }
@@ -37,7 +41,7 @@ public class HttpExceptionHandler extends ResponseEntityExceptionHandler {
                 : problema(status, "REQUISICAO_INVALIDA",
                         "Verifique o formato JSON, os campos obrigatórios, o método e o tipo de conteúdo da requisição.");
         if (status.is5xxServerError()) {
-            logger.error("Falha interna no processamento HTTP", exception);
+            LOGGER.error("Falha interna no processamento HTTP; tipo={}", exception.getClass().getSimpleName());
         }
         return super.handleExceptionInternal(exception, erro, headers, status, request);
     }

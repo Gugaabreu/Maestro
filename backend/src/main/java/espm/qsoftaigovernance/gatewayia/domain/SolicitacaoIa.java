@@ -9,6 +9,8 @@ public record SolicitacaoIa(
         int maximoTokensSaida
 ) {
 
+    private static final String IDENTIFICADOR_MODELO = "[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}";
+
     public SolicitacaoIa(String modelo, String entrada, int maximoTokensSaida) {
         this(null, null, modelo, entrada, maximoTokensSaida);
     }
@@ -16,7 +18,7 @@ public record SolicitacaoIa(
     public SolicitacaoIa {
         ferramentaId = identificadorOpcional(ferramentaId);
         modeloId = identificadorOpcional(modeloId);
-        modelo = modelo == null || modelo.isBlank() ? null : modelo.strip();
+        modelo = modelo == null || modelo.isBlank() ? null : normalizarModeloObrigatorio(modelo);
         if (entrada == null || entrada.isBlank()) {
             throw new IllegalArgumentException("A entrada da solicitação de IA é obrigatória");
         }
@@ -30,6 +32,17 @@ public record SolicitacaoIa(
         var normalizado = valor.strip();
         if (normalizado.length() > 64 || normalizado.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("O identificador do catálogo é inválido");
+        }
+        return normalizado;
+    }
+
+    public static String normalizarModeloObrigatorio(String valor) {
+        if (valor == null || valor.isBlank()) {
+            throw new IllegalArgumentException("O identificador do modelo é obrigatório");
+        }
+        var normalizado = valor.strip();
+        if (!normalizado.matches(IDENTIFICADOR_MODELO)) {
+            throw new IllegalArgumentException("O identificador do modelo é inválido");
         }
         return normalizado;
     }
