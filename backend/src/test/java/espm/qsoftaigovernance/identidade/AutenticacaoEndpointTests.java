@@ -136,6 +136,26 @@ class AutenticacaoEndpointTests {
     }
 
     @Test
+    void requisicaoNaoAutenticadaPreservaTraceIdSemExporDetalhesInternos() throws Exception {
+        var traceId = "trace-401-001";
+        var uri = URI.create("http://127.0.0.1:" + porta + "/api/v1/consumos-ia"
+                + "?empresaId=" + empresaId()
+                + "&inicio=2026-01-01T00:00:00&fim=2026-01-02T00:00:00");
+        var request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(10))
+                .header("Accept", "application/json")
+                .header("X-Trace-Id", traceId)
+                .GET()
+                .build();
+
+        var resposta = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertThat(resposta.statusCode()).isEqualTo(401);
+        assertThat(resposta.headers().firstValue("X-Trace-Id")).contains(traceId);
+        assertThat(resposta.body()).doesNotContain("stackTrace", "Exception", "Bearer");
+    }
+
+    @Test
     void credenciaisInvalidasRetornam401SemEmitirToken() throws Exception {
         for (var resposta : List.of(
                 login(email(), "senha-incorreta"),

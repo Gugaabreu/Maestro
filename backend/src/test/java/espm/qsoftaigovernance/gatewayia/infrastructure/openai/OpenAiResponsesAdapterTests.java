@@ -2,6 +2,10 @@ package espm.qsoftaigovernance.gatewayia.infrastructure.openai;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException.Tipo;
@@ -13,6 +17,8 @@ import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -36,6 +42,7 @@ class OpenAiResponsesAdapterTests {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final AtomicReference<String> autorizacaoRecebida = new AtomicReference<>();
     private final AtomicReference<String> corpoRecebido = new AtomicReference<>();
+    private final AtomicReference<String> traceIdRecebido = new AtomicReference<>();
     private final ConcurrentLinkedQueue<String> idempotenciasRecebidas = new ConcurrentLinkedQueue<>();
     private HttpServer servidor;
     private URI baseUrl;
@@ -52,7 +59,43 @@ class OpenAiResponsesAdapterTests {
 
     @AfterEach
     void encerrarServidor() {
+        MDC.clear();
         servidor.stop(0);
+    }
+
+    @Test
+    void devePropagarTraceIdSemEnviarConteudoSensivelEmHeadersDeObservabilidade() {
+        MDC.put("traceId", "trace-gateway-001");
+        servidor.createContext("/v1/responses", exchange -> responder(exchange, 200,
+                respostaConcluida("resp_trace")));
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        var logger = (Logger) LoggerFactory.getLogger(OpenAiResponsesAdapter.class);
+        var nivelAnterior = logger.getLevel();
+        logger.setLevel(Level.INFO);
+        logger.addAppender(appender);
+
+        try {
+            gerar(new SolicitacaoIa(CHAVE, "prompt que não deve virar header", 10));
+            assertThatThrownBy(() -> gerar(new SolicitacaoIa(null, "Entrada", 4_097)))
+                    .isInstanceOf(FalhaProvedorIaException.class);
+
+            assertThat(traceIdRecebido).hasValue("trace-gateway-001");
+            assertThat(appender.list).isNotEmpty().allSatisfy(evento -> {
+                assertThat(evento.getMDCPropertyMap())
+                        .containsEntry("traceId", "trace-gateway-001")
+                        .containsEntry("module", "openai-adapter");
+                assertThat(evento.getFormattedMessage() + evento.getKeyValuePairs())
+                        .doesNotContain(CHAVE, "prompt que não deve virar header", "Resposta controlada");
+            });
+            assertThat(appender.list)
+                    .anySatisfy(evento -> assertThat(evento.getKeyValuePairs().toString())
+                            .contains("event=\"ai_provider_call_completed\"", "result=\"error\""));
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(nivelAnterior);
+            appender.stop();
+        }
     }
 
     @Test
@@ -352,6 +395,7 @@ class OpenAiResponsesAdapterTests {
 
     private void responder(HttpExchange exchange, int status, String corpo) throws IOException {
         autorizacaoRecebida.set(exchange.getRequestHeaders().getFirst("Authorization"));
+        traceIdRecebido.set(exchange.getRequestHeaders().getFirst("X-Trace-Id"));
         idempotenciasRecebidas.add(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
         corpoRecebido.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
         var bytes = corpo.getBytes(StandardCharsets.UTF_8);
