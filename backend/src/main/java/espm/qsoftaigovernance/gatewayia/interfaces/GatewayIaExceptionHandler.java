@@ -2,6 +2,7 @@ package espm.qsoftaigovernance.gatewayia.interfaces;
 
 import espm.qsoftaigovernance.gatewayia.application.ModeloCatalogoNaoEncontradoException;
 import espm.qsoftaigovernance.gatewayia.application.ModeloNaoAutorizadoException;
+import espm.qsoftaigovernance.gatewayia.application.PoliticaVioladaException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,15 @@ public class GatewayIaExceptionHandler {
     ProblemDetail bloqueado() {
         return problema(HttpStatus.FORBIDDEN, "MODELO_NAO_AUTORIZADO",
                 "O modelo não está autorizado para a empresa.");
+    }
+
+    @ExceptionHandler(PoliticaVioladaException.class)
+    ProblemDetail politicaViolada(PoliticaVioladaException exception) {
+        var problema = problema(HttpStatus.FORBIDDEN, "POLITICA_DE_IA_VIOLADA",
+                "A chamada foi bloqueada por uma política ativa de governança.");
+        problema.setProperty("politicaId", exception.politicaId());
+        problema.setProperty("categoria", exception.categoria());
+        return problema;
     }
 
     private static ProblemDetail problema(HttpStatus status, String codigo, String detalhe) {

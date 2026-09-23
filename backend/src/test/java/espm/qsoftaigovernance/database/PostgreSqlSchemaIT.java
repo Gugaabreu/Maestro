@@ -110,7 +110,7 @@ class PostgreSqlSchemaIT {
                   AND table_type = 'BASE TABLE'
                   AND table_name IN ('companies', 'departments', 'job_roles', 'employees', 'auth_users',
                       'import_batches', 'import_file_idempotency', 'import_attempt_history',
-                      'authorized_ai_models')
+                      'authorized_ai_models', 'ai_governance_policies', 'ai_governance_alerts')
                 """, (resultado, linha) -> resultado.getString(1));
 
         var chavesEstrangeirasObrigatorias = jdbcTemplate.query("""
@@ -120,14 +120,16 @@ class PostgreSqlSchemaIT {
                   AND constraint_type = 'FOREIGN KEY'
                   AND constraint_name IN ('fk_employees_company', 'fk_employees_department',
                       'fk_employees_job_role', 'fk_auth_users_employee',
-                      'fk_authorized_ai_models_company', 'fk_authorized_ai_models_model')
+                      'fk_authorized_ai_models_company', 'fk_authorized_ai_models_model',
+                      'fk_ai_governance_policies_company', 'fk_ai_governance_policies_model',
+                      'fk_ai_governance_alerts_user', 'fk_ai_governance_alerts_policy')
                 """, (resultado, linha) -> resultado.getString(1));
 
         var migrationsAplicadas = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM flyway_schema_history
                 WHERE version IN (
-                    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'
+                    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'
                 )
                   AND success = TRUE
                 """, Integer.class);
@@ -149,14 +151,16 @@ class PostgreSqlSchemaIT {
         assertThat(tabelasObrigatorias).containsExactlyInAnyOrder(
                 "companies", "departments", "job_roles", "employees", "auth_users",
                 "import_batches", "import_file_idempotency", "import_attempt_history",
-                "authorized_ai_models"
+                "authorized_ai_models", "ai_governance_policies", "ai_governance_alerts"
         );
         assertThat(chavesEstrangeirasObrigatorias).containsExactlyInAnyOrder(
                 "fk_employees_company", "fk_employees_department",
                 "fk_employees_job_role", "fk_auth_users_employee",
-                "fk_authorized_ai_models_company", "fk_authorized_ai_models_model"
+                "fk_authorized_ai_models_company", "fk_authorized_ai_models_model",
+                "fk_ai_governance_policies_company", "fk_ai_governance_policies_model",
+                "fk_ai_governance_alerts_user", "fk_ai_governance_alerts_policy"
         );
-        assertThat(migrationsAplicadas).isEqualTo(20);
+        assertThat(migrationsAplicadas).isEqualTo(21);
         assertThat(colunasOpcionais).isEqualTo(5);
         assertThat(entityManagerFactory.getMetamodel().getEntities())
                 .extracting(entidade -> entidade.getJavaType().getSimpleName())

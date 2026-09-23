@@ -3,6 +3,10 @@ package espm.qsoftaigovernance.gatewayia;
 import espm.qsoftaigovernance.gatewayia.application.CatalogoModelosUseCase;
 import espm.qsoftaigovernance.gatewayia.application.ModeloCatalogoNaoEncontradoException;
 import espm.qsoftaigovernance.gatewayia.application.ModeloNaoAutorizadoException;
+import espm.qsoftaigovernance.gatewayia.application.AvaliadorPoliticasIa;
+import espm.qsoftaigovernance.gatewayia.application.PoliticaVioladaException;
+import espm.qsoftaigovernance.gatewayia.application.PoliticasIaUseCase;
+import espm.qsoftaigovernance.gatewayia.application.RegistradorAlertaGovernanca;
 import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
 import espm.qsoftaigovernance.gatewayia.application.internal.GerarRespostaIaService;
 import espm.qsoftaigovernance.gatewayia.application.spi.ProvedorIa;
@@ -26,6 +30,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -49,6 +54,9 @@ class CatalogoModelosEndpointTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @Autowired CatalogoModelosUseCase catalogo;
+    @Autowired PoliticasIaUseCase politicas;
+    @Autowired AvaliadorPoliticasIa avaliadorPoliticas;
+    @Autowired RegistradorAlertaGovernanca alertas;
 
     private String prefixo;
     private String admin;
@@ -81,6 +89,8 @@ class CatalogoModelosEndpointTests {
 
     @AfterEach
     void limpar() {
+        jdbc.update("DELETE FROM ai_governance_alerts WHERE company_id LIKE ?", prefixo + "%");
+        jdbc.update("DELETE FROM ai_governance_policies WHERE company_id LIKE ?", prefixo + "%");
         jdbc.update("DELETE FROM ai_gateway_usage_metadata WHERE company_id LIKE ?", prefixo + "%");
         jdbc.update("DELETE FROM authorized_ai_models WHERE company_id LIKE ?", prefixo + "%");
         jdbc.update("DELETE FROM ai_models WHERE model_id LIKE ?", prefixo + "%");
@@ -204,6 +214,98 @@ class CatalogoModelosEndpointTests {
         assertThat(chamadas).hasValue(1);
     }
 
+    @Test
+    void administradorCriaEAlteraPoliticaComVigenciaEStatus() throws Exception {
+        var inicio = Instant.now().minusSeconds(60).toString();
+        var criada = json.readTree(corpo(enviar("POST", politicas("A"), json.createObjectNode()
+                .put("nome", "Limite por chamada")
+                .put("tipoRegra", "LIMITE_TOKENS_SAIDA")
+                .put("maximoTokensSaida", 100)
+                .put("inicioVigencia", inicio)
+                .put("status", "ATIVA"), admin), 201));
+        assertThat(criada.get("empresaId").asString()).isEqualTo(id("A-C"));
+        assertThat(Instant.parse(criada.get("inicioVigencia").asString()))
+                .isCloseTo(Instant.parse(inicio), org.assertj.core.api.Assertions.within(1, java.time.temporal.ChronoUnit.MILLIS));
+        assertThat(criada.get("status").asString()).isEqualTo("ATIVA");
+
+        var politicaId = criada.get("id").asString();
+        var alterada = json.readTree(corpo(enviar("PUT", politicas("A") + "/" + politicaId,
+                json.createObjectNode().put("nome", "Limite por chamada")
+                        .put("tipoRegra", "LIMITE_TOKENS_SAIDA")
+                        .put("maximoTokensSaida", 200)
+                        .put("inicioVigencia", inicio)
+                        .put("status", "INATIVA"), admin), 200));
+        assertThat(alterada.get("maximoTokensSaida").asInt()).isEqualTo(200);
+        assertThat(alterada.get("status").asString()).isEqualTo("INATIVA");
+        assertThat(json.readTree(corpo(enviar("GET", politicas("A"), null, admin), 200))).hasSize(1);
+    }
+
+    @Test
+    void gerenteEColaboradorNaoPodemAlterarPoliticas() throws Exception {
+        var payload = json.createObjectNode().put("nome", "Bloquear risco crítico")
+                .put("tipoRegra", "CATEGORIA_RISCO_BLOQUEADA")
+                .put("categoriaRiscoBloqueada", "CRITICO")
+                .put("inicioVigencia", Instant.now().minusSeconds(60).toString())
+                .put("status", "ATIVA");
+        var gerente = autenticar(email("A-M"), SENHA);
+        var colaborador = autenticar(email("A-C"), SENHA);
+
+        assertThat(enviar("POST", politicas("A"), payload, gerente).statusCode()).isEqualTo(403);
+        assertThat(enviar("POST", politicas("A"), payload, colaborador).statusCode()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ai_governance_policies WHERE company_id = ?",
+                Integer.class, id("A-C"))).isZero();
+    }
+
+    @Test
+    void gatewayPermitePoliticaCompativelEBloqueiaViolacaoAntesDoProvedorComAlertaSeguro() {
+        cadastrarAutorizadoDireto("A");
+        var politica = politicas.criar(id("A-C"), new PoliticasIaUseCase.Entrada(
+                "Limite de saída", PoliticasIaUseCase.TipoRegra.LIMITE_TOKENS_SAIDA,
+                id("TOOL"), id("MODEL"), 20, null, null,
+                Instant.now().minusSeconds(60), null, PoliticasIaUseCase.Status.ATIVA));
+        var chamadas = new AtomicInteger();
+        ProvedorIa provedor = new ProvedorIa() {
+            public Identificacao identificar(SolicitacaoIa solicitacao) {
+                return new Identificacao("openai", solicitacao.modelo());
+            }
+            public RespostaIa gerar(SolicitacaoIa solicitacao) {
+                chamadas.incrementAndGet();
+                return new RespostaIa("openai", "req-policy", solicitacao.modelo(),
+                        RespostaIa.Resultado.CONCLUIDA, "ok", RespostaIa.MotivoTermino.NAO_APLICAVEL,
+                        null, null, Duration.ofMillis(1));
+            }
+        };
+        var servico = new GerarRespostaIaService(provedor, metadado -> { }, Clock.systemUTC(),
+                catalogo, avaliadorPoliticas, alertas);
+        var contexto = new ContextoUsoIa(id("A-C"), id("A-C"), CategoriaRisco.BAIXO);
+
+        servico.gerar(contexto, new SolicitacaoIa(
+                id("TOOL"), id("MODEL"), "gpt-catalog-test", "conteúdo permitido", 20));
+        assertThat(chamadas).hasValue(1);
+
+        var conteudoSensivel = "segredo-que-nao-pode-ser-persistido";
+        assertThatThrownBy(() -> servico.gerar(contexto, new SolicitacaoIa(
+                id("TOOL"), id("MODEL"), "gpt-catalog-test", conteudoSensivel, 21)))
+                .isInstanceOf(PoliticaVioladaException.class);
+        assertThat(chamadas).hasValue(1);
+        var alerta = jdbc.queryForMap("""
+                SELECT company_id, user_id, category, rule_description
+                FROM ai_governance_alerts WHERE company_id = ?
+                """, id("A-C"));
+        assertThat(alerta).containsEntry("company_id", id("A-C"))
+                .containsEntry("user_id", id("A-C"))
+                .containsEntry("category", "LIMITE_TOKENS");
+        assertThat(alerta.get("rule_description").toString()).doesNotContain(conteudoSensivel);
+
+        politicas.atualizar(id("A-C"), politica.id(), new PoliticasIaUseCase.Entrada(
+                politica.nome(), politica.tipoRegra(), politica.ferramentaId(), politica.modeloId(),
+                politica.maximoTokensSaida(), null, null, politica.inicioVigencia(), null,
+                PoliticasIaUseCase.Status.INATIVA));
+        servico.gerar(contexto, new SolicitacaoIa(
+                id("TOOL"), id("MODEL"), "gpt-catalog-test", "alteração imediata", 21));
+        assertThat(chamadas).hasValue(2);
+    }
+
     private void criarEmpresa(String grupo) throws Exception {
         corpo(enviar("POST", "/api/v1/empresas", json.createObjectNode()
                 .put("id", id(grupo + "-C")).put("nome", "Empresa " + id(grupo))
@@ -255,6 +357,7 @@ class CatalogoModelosEndpointTests {
 
     private String empresa(String grupo) { return "/api/v1/empresas/" + id(grupo + "-C"); }
     private String catalogo(String grupo) { return empresa(grupo) + "/catalogo-modelos"; }
+    private String politicas(String grupo) { return empresa(grupo) + "/politicas-ia"; }
     private String item(String grupo) { return catalogo(grupo) + "/" + id("TOOL") + "/" + id("MODEL"); }
     private String email(String sufixo) { return (prefixo + "-" + sufixo + "@example.com").toLowerCase(Locale.ROOT); }
     private String id(String sufixo) { return prefixo + "-" + sufixo; }
