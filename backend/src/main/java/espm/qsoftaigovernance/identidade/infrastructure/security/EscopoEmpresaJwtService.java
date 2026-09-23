@@ -88,6 +88,11 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     @Override
+    public void exigirAdministracaoPoliticas(String empresaId) {
+        exigirAdministracaoCatalogo(empresaId);
+    }
+
+    @Override
     public void exigirGerencia(String empresaId, String departamentoId) {
         var jwt = token();
         var papeis = jwt.getClaimAsStringList("roles");

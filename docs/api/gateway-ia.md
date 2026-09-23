@@ -45,7 +45,8 @@ para os modelos conhecidos da ferramenta. A partir dessa migração,
 `authorized_ai_models` é a fonte operacional do Gateway; as tabelas anteriores permanecem
 como contrato do conjunto de dados legado. A validação recebe `ferramentaId`, `modeloId`,
 provedor e identificador externo do modelo, evitando que modelos homônimos de ferramentas
-diferentes compartilhem autorização.
+diferentes compartilhem autorização. Políticas adicionais de tokens, custo estimado e
+risco estão documentadas em [Políticas e alertas de uso de IA](politicas-ia.md).
 
 ## Contrato interno
 
