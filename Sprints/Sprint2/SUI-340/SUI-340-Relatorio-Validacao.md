@@ -33,6 +33,13 @@ Em 24/09/2026, a suíte completa do backend foi executada localmente com Java 25
 
 O teste específico `SegurancaTecnicaMvpTests` também aprovou seus três cenários de hash, sanitização e inspeção do esquema das tabelas de auditoria. A validação TLS está corretamente marcada como pendente porque não existe ambiente de homologação publicado.
 
+A inspeção de esquema também confirma a existência de todas as tabelas de
+auditoria esperadas e reconhece variações de nomes potencialmente sensíveis.
+Os workflows existentes executam a suíte completa e a integração PostgreSQL
+descartável quando o backend é alterado. A rejeição de TLS legado ainda deverá
+ser confirmada pela configuração ou scanner do servidor publicado, evitando
+interpretar uma limitação do cliente como evidência conclusiva do servidor.
+
 Após as melhorias do code review, o executor consolidado aprovou **50 testes de
 segurança** e gravou uma evidência estruturada que diferencia corretamente:
 

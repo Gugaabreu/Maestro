@@ -19,6 +19,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -109,20 +110,40 @@ class SegurancaTecnicaMvpTests {
                 "ai_governance_alerts",
                 "import_attempt_history"
         );
-        var camposProibidos = Set.of(
+        var camposProibidosExatos = Set.of(
                 "password", "password_hash", "access_token", "refresh_token",
-                "api_key", "prompt", "response", "request_body", "response_body"
+                "api_key", "prompt", "response", "request_body", "response_body",
+                "authorization", "authorization_header", "client_secret"
         );
 
         var colunas = jdbc.queryForList("""
                 SELECT LOWER(table_name) || '.' || LOWER(column_name) AS identifier
                 FROM information_schema.columns
                 """, String.class);
+        var tabelasEncontradas = colunas.stream()
+                .map(coluna -> coluna.substring(0, coluna.indexOf('.')))
+                .collect(Collectors.toSet());
+        assertThat(tabelasEncontradas).containsAll(tabelasAuditadas);
+
         assertThat(colunas)
                 .filteredOn(coluna -> tabelasAuditadas.stream().anyMatch(
                         tabela -> coluna.startsWith(tabela + ".")
                 ))
-                .noneMatch(coluna -> camposProibidos.stream().anyMatch(coluna::endsWith));
+                .noneMatch(coluna -> campoSensivel(coluna.substring(coluna.indexOf('.') + 1),
+                        camposProibidosExatos));
+    }
+
+    private boolean campoSensivel(String coluna, Set<String> camposProibidosExatos) {
+        return camposProibidosExatos.contains(coluna)
+                || coluna.contains("password")
+                || coluna.contains("api_key")
+                || coluna.contains("authorization")
+                || coluna.contains("secret")
+                || coluna.startsWith("raw_prompt")
+                || coluna.startsWith("prompt_")
+                || coluna.startsWith("full_response")
+                || coluna.startsWith("response_body")
+                || coluna.startsWith("response_content");
     }
 
     private HttpResponse<String> post(String caminho, JsonNode payload) throws Exception {

@@ -120,7 +120,7 @@ foreach ($legacy in @(
         [Security.Authentication.SslProtocols]::Tls,
         [Security.Authentication.SslProtocols]::Tls11)) {
     $probe = Invoke-TlsHandshake -Protocol $legacy -ValidateCertificate $false
-    $legacyResults[[string]$legacy] = if ($probe.accepted) { 'ACCEPTED' } else { 'REJECTED' }
+    $legacyResults[[string]$legacy] = if ($probe.accepted) { 'ACCEPTED' } else { 'CLIENT_HANDSHAKE_REJECTED' }
     if ($probe.accepted) {
         throw "O servidor aceitou o protocolo obsoleto $legacy."
     }
@@ -162,6 +162,7 @@ $plainHttp = try {
     protocol = $modern.negotiatedProtocol
     cipher = $modern.cipher
     legacyProtocols = $legacyResults
+    legacyProtocolEvidence = 'A falha do handshake pelo cliente deve ser complementada pela configuração ou scanner TLS do servidor.'
     certificateSubject = $certificate.Subject
     certificateIssuer = $certificate.Issuer
     certificateExpiresAt = $certificate.NotAfter.ToUniversalTime().ToString('o')
