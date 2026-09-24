@@ -30,7 +30,7 @@ Também é possível executar diretamente:
 
 ```powershell
 cd backend
-mvn "-Dtest=SegurancaTecnicaMvpTests,CadastroUsuarioRbacBddTests,RbacMultiTenantEndpointTests,TraceIdLoggingIntegrationTests,StructuredLoggingOutputTests,MetadadoUsoIaPersistenceTests" test
+mvn "-Dtest=SegurancaTecnicaMvpTests,CadastroUsuarioRbacBddTests,RbacMultiTenantEndpointTests,TraceIdLoggingIntegrationTests,StructuredLoggingOutputTests,MetadadoUsoIaPersistenceTests,AlertasFinOpsEndpointTests,ImportacaoEndpointTests" test
 ```
 
 ## Verificação de HTTPS/TLS em homologação
@@ -65,6 +65,12 @@ certificado. O script também acessa login, refresh e um endpoint protegido por
 HTTPS, esperando rejeição 4xx para credenciais descartáveis, e confirma que a
 entrada HTTP está bloqueada ou redireciona para HTTPS.
 
+A falha local do handshake TLS 1.0/1.1 é registrada como
+`CLIENT_HANDSHAKE_REJECTED`, pois também pode decorrer de bloqueio no sistema
+operacional cliente. Na homologação, a rejeição pelo servidor deve ser
+confirmada pela configuração do proxy/ingress ou por um scanner TLS executado
+contra o endereço publicado; somente então o requisito pode ser encerrado.
+
 Além do script, a homologação deve confirmar que login, renovação de token e todos os endpoints autenticados são acessíveis exclusivamente por HTTPS. Caso exista uma porta HTTP pública, ela deve apenas redirecionar para HTTPS ou permanecer bloqueada. A aplicação deve ficar atrás de proxy confiável, sem exposição direta da porta interna do backend.
 
 ## Integração com PostgreSQL
@@ -79,6 +85,11 @@ configurada pelas variáveis de ambiente do perfil `postgres-integration`:
 Essa opção executa `mvn -Ppostgres-integration verify`, incluindo
 `RbacMultiTenantPostgreSqlIT`. Sem a opção, o relatório registra a integração
 PostgreSQL como `SKIPPED`, nunca como aprovada.
+
+O workflow `database-integration.yml` já executa esse mesmo perfil contra um
+PostgreSQL 17 descartável em pull requests que alteram o backend. O workflow
+`java-25-build.yml` executa a suíte completa, incluindo os testes desta task;
+falhas nesses testes bloqueiam os respectivos checks do PR.
 
 O parâmetro `-OutputPath` grava um JSON independente dos logs do Maven. O
 arquivo contém somente estados, timestamps e resultados técnicos, sem
