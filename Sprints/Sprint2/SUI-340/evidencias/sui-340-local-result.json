@@ -1,0 +1,10 @@
+{
+  "status": "PENDING",
+  "checkedAt": "2026-09-24T22:03:47.0339572+00:00",
+  "automatedSecurityTests": "PASSED",
+  "postgreSqlIntegration": "SKIPPED",
+  "tlsValidation": {
+    "status": "PENDING",
+    "reason": "Ambiente de homologação ainda não publicado."
+  }
+}
