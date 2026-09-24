@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import io.micrometer.core.instrument.MeterRegistry;
 import espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase.AnalisarArquivoCommand;
 import espm.qsoftaigovernance.ingestao.application.internal.RegistrarTentativaImportacaoService;
 import espm.qsoftaigovernance.ingestao.infrastructure.HistoricoImportacaoJdbcService;
@@ -61,6 +62,9 @@ class ImportacaoEndpointTests {
 
     @Autowired
     private HistoricoImportacaoJdbcService historicoJdbc;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     private String prefixo;
     private String tokenA;
@@ -139,10 +143,13 @@ class ImportacaoEndpointTests {
 
     @Test
     void uploadPreviewConfirmacaoResultadoEHistoricoPreservamOLoteValidado() throws Exception {
+        var sucessosAntes = contadorImportacoes("success");
         var upload = upload(csv(id("U1"), id("CA")), id("CA"), tokenA);
         assertThat(upload.statusCode()).isEqualTo(201);
         assertThat(upload.headers().firstValue("X-Import-Attempt-Id").orElseThrow()).isNotBlank();
         assertThat(upload.headers().firstValue("Location").orElseThrow()).contains("/api/v1/importacoes/");
+        assertThat(contadorImportacoes("success") - sucessosAntes).isEqualTo(1);
+        assertThat(meterRegistry.get("qsoft.importacoes.ativas").gauge().value()).isZero();
         var lote = json.readTree(upload.body());
         var loteId = lote.get("id").asString();
         assertThat(lote.get("status").asString()).isEqualTo("PRONTO");
@@ -473,6 +480,7 @@ class ImportacaoEndpointTests {
 
     @Test
     void tipoDesconhecidoEhRejeitadoComMotivoExplicitoSemCriarStaging() throws Exception {
+        var errosAntes = contadorImportacoes("error");
         var resposta = upload("id,nome\n1,Cliente\n", "clientes.csv", id("CA"), tokenA);
 
         assertErro(resposta, 400);
@@ -485,6 +493,8 @@ class ImportacaoEndpointTests {
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM import_batches WHERE company_id = ?", Integer.class, id("CA")
         )).isZero();
+        assertThat(contadorImportacoes("error") - errosAntes).isEqualTo(1);
+        assertThat(meterRegistry.get("qsoft.importacoes.ativas").gauge().value()).isZero();
     }
 
     @Test
@@ -903,6 +913,12 @@ class ImportacaoEndpointTests {
 
     private String email(String grupo) {
         return prefixo.toLowerCase() + grupo.toLowerCase() + "@example.com";
+    }
+
+    private double contadorImportacoes(String resultado) {
+        var contador = meterRegistry.find("qsoft.importacoes.tentativas")
+                .tag("resultado", resultado).counter();
+        return contador == null ? 0 : contador.count();
     }
 
     private String emailAdmin(String grupo) {
