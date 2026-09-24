@@ -3,7 +3,10 @@ package espm.qsoftaigovernance.gatewayia.infrastructure.persistence;
 import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
 import espm.qsoftaigovernance.gatewayia.application.RegistradorAlertaGovernanca;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
+import espm.qsoftaigovernance.governanca.application.MetricasOperacionais;
+import espm.qsoftaigovernance.governanca.application.MetricasOperacionais.CategoriaAlerta;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,10 +19,13 @@ import java.util.UUID;
 public class AlertaGovernancaJdbcService implements RegistradorAlertaGovernanca {
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final MetricasOperacionais metricas;
 
-    public AlertaGovernancaJdbcService(JdbcTemplate jdbc, Clock clock) {
+    @Autowired
+    public AlertaGovernancaJdbcService(JdbcTemplate jdbc, Clock clock, MetricasOperacionais metricas) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.metricas = metricas;
     }
 
     @Override
@@ -37,7 +43,7 @@ public class AlertaGovernancaJdbcService implements RegistradorAlertaGovernanca 
 
     private void registrar(ContextoUsoIa contexto, String politicaId, String categoria, String regra,
                            SolicitacaoIa solicitacao) {
-        jdbc.update("""
+        var inseridos = jdbc.update("""
                 INSERT INTO ai_governance_alerts (alert_id, company_id, department_id, user_id, policy_id,
                     occurred_at, category, severity, alert_status, rule_description, ai_tool_id, model_id)
                 SELECT ?, ?, e.department_id, ?, ?, ?, ?, ?, 'ABERTO', ?, ?, ?
@@ -45,6 +51,9 @@ public class AlertaGovernancaJdbcService implements RegistradorAlertaGovernanca 
                 """, UUID.randomUUID(), contexto.tenantId(), contexto.usuarioId(), politicaId,
                 Timestamp.from(clock.instant()), categoria, severidade(categoria), regra,
                 solicitacao.ferramentaId(), solicitacao.modeloId(), contexto.tenantId(), contexto.usuarioId());
+        if (inseridos > 0) {
+            metricas.registrarAlerta(CategoriaAlerta.valueOf(categoria));
+        }
     }
 
     private static String severidade(String categoria) {

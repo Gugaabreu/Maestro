@@ -12,7 +12,10 @@ import espm.qsoftaigovernance.gatewayia.application.internal.GerarRespostaIaServ
 import espm.qsoftaigovernance.gatewayia.application.spi.ProvedorIa;
 import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa.CategoriaRisco;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa;
+import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.UsoTokens;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
+import espm.qsoftaigovernance.governanca.application.MetricasOperacionais;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +31,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -57,6 +61,8 @@ class CatalogoModelosEndpointTests {
     @Autowired PoliticasIaUseCase politicas;
     @Autowired AvaliadorPoliticasIa avaliadorPoliticas;
     @Autowired RegistradorAlertaGovernanca alertas;
+    @Autowired MetricasOperacionais metricas;
+    @Autowired MeterRegistry meterRegistry;
 
     private String prefixo;
     private String admin;
@@ -158,6 +164,10 @@ class CatalogoModelosEndpointTests {
 
     @Test
     void gatewayPermiteBloqueiaERefleteAlteracaoSemChamadaExterna() {
+        var sucessosAntes = contador("qsoft.gateway.chamadas", "resultado", "success");
+        var bloqueiosAntes = contador("qsoft.gateway.chamadas", "resultado", "blocked");
+        var tokensAntes = resumo("qsoft.gateway.tokens.entrada");
+        var custoAntes = resumo("qsoft.gateway.custo.usd");
         cadastrarAutorizadoDireto("A");
         var chamadas = new AtomicInteger();
         ProvedorIa provedor = new ProvedorIa() {
@@ -167,17 +177,22 @@ class CatalogoModelosEndpointTests {
             public RespostaIa gerar(SolicitacaoIa solicitacao) {
                 chamadas.incrementAndGet();
                 return new RespostaIa("openai", "req-1", solicitacao.modelo(),
-                        RespostaIa.Resultado.CONCLUIDA, "ok", RespostaIa.MotivoTermino.NAO_APLICAVEL, null, null,
+                        RespostaIa.Resultado.CONCLUIDA, "ok", RespostaIa.MotivoTermino.NAO_APLICAVEL,
+                        new UsoTokens(12L, 3L, 15L), new BigDecimal("0.0042"),
                         Duration.ofMillis(1));
             }
         };
-        var servico = new GerarRespostaIaService(provedor, metadado -> { }, Clock.systemUTC(), catalogo);
+        var servico = new GerarRespostaIaService(provedor, metadado -> { }, Clock.systemUTC(), catalogo,
+                (contextoUso, requisicao) -> { }, (contextoUso, requisicao) -> { }, metricas);
         var contexto = new ContextoUsoIa(id("A-C"), id("A-C"), CategoriaRisco.BAIXO);
         var solicitacao = new SolicitacaoIa(
                 id("TOOL"), id("MODEL"), "gpt-catalog-test", "teste", 10);
 
         servico.gerar(contexto, solicitacao);
         assertThat(chamadas).hasValue(1);
+        assertThat(contador("qsoft.gateway.chamadas", "resultado", "success") - sucessosAntes).isEqualTo(1);
+        assertThat(resumo("qsoft.gateway.tokens.entrada") - tokensAntes).isEqualTo(12);
+        assertThat(resumo("qsoft.gateway.custo.usd") - custoAntes).isEqualTo(0.0042);
 
         catalogo.atualizar(id("A-C"), id("TOOL"), id("MODEL"), CatalogoModelosUseCase.Status.INATIVO);
         assertThatThrownBy(() -> servico.gerar(contexto, solicitacao))
@@ -202,16 +217,17 @@ class CatalogoModelosEndpointTests {
 
         var auditoriaIndisponivel = new GerarRespostaIaService(
                 provedor, metadado -> { throw new IllegalStateException("auditoria indisponível"); },
-                Clock.systemUTC(), catalogo);
+                Clock.systemUTC(), catalogo, (contextoUso, requisicao) -> { },
+                (contextoUso, requisicao) -> { }, metricas);
         assertThatThrownBy(() -> auditoriaIndisponivel.gerar(contexto, solicitacao))
                 .isInstanceOf(ModeloNaoAutorizadoException.class)
                 .satisfies(erro -> assertThat(erro.getSuppressed()).hasSize(1));
         assertThat(chamadas).hasValue(1);
-
         assertThatThrownBy(() -> servico.gerar(contexto,
                 new SolicitacaoIa(id("TOOL"), id("INEXISTENTE"), "modelo-inexistente", "teste", 10)))
                 .isInstanceOf(ModeloCatalogoNaoEncontradoException.class);
         assertThat(chamadas).hasValue(1);
+        assertThat(contador("qsoft.gateway.chamadas", "resultado", "blocked") - bloqueiosAntes).isEqualTo(4);
     }
 
     @Test
@@ -258,6 +274,7 @@ class CatalogoModelosEndpointTests {
 
     @Test
     void gatewayPermitePoliticaCompativelEBloqueiaViolacaoAntesDoProvedorComAlertaSeguro() {
+        var alertasAntes = contador("qsoft.alertas.gerados", "categoria", "LIMITE_TOKENS");
         cadastrarAutorizadoDireto("A");
         var politica = politicas.criar(id("A-C"), new PoliticasIaUseCase.Entrada(
                 "Limite de saída", PoliticasIaUseCase.TipoRegra.LIMITE_TOKENS_SAIDA,
@@ -276,7 +293,7 @@ class CatalogoModelosEndpointTests {
             }
         };
         var servico = new GerarRespostaIaService(provedor, metadado -> { }, Clock.systemUTC(),
-                catalogo, avaliadorPoliticas, alertas);
+                catalogo, avaliadorPoliticas, alertas, metricas);
         var contexto = new ContextoUsoIa(id("A-C"), id("A-C"), CategoriaRisco.BAIXO);
 
         servico.gerar(contexto, new SolicitacaoIa(
@@ -296,6 +313,8 @@ class CatalogoModelosEndpointTests {
                 .containsEntry("user_id", id("A-C"))
                 .containsEntry("category", "LIMITE_TOKENS");
         assertThat(alerta.get("rule_description").toString()).doesNotContain(conteudoSensivel);
+        assertThat(contador("qsoft.alertas.gerados", "categoria", "LIMITE_TOKENS") - alertasAntes)
+                .isEqualTo(1);
 
         politicas.atualizar(id("A-C"), politica.id(), new PoliticasIaUseCase.Entrada(
                 politica.nome(), politica.tipoRegra(), politica.ferramentaId(), politica.modeloId(),
@@ -304,6 +323,15 @@ class CatalogoModelosEndpointTests {
         servico.gerar(contexto, new SolicitacaoIa(
                 id("TOOL"), id("MODEL"), "gpt-catalog-test", "alteração imediata", 21));
         assertThat(chamadas).hasValue(2);
+    }
+
+    private double contador(String nome, String tag, String valor) {
+        return meterRegistry.find(nome).tag(tag, valor).counter() == null ? 0
+                : meterRegistry.find(nome).tag(tag, valor).counter().count();
+    }
+
+    private double resumo(String nome) {
+        return meterRegistry.find(nome).summary() == null ? 0 : meterRegistry.find(nome).summary().totalAmount();
     }
 
     private void criarEmpresa(String grupo) throws Exception {
