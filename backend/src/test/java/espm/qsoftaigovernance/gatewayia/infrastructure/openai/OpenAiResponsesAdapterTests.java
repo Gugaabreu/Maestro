@@ -427,7 +427,10 @@ class OpenAiResponsesAdapterTests {
         );
         servico = new GerarRespostaIaService(
                 new OpenAiResponsesAdapter(properties), metadado -> { }, Clock.systemUTC(),
-                (empresa, ferramenta, modeloId, provedor, modelo) -> { });
+                (empresa, ferramenta, modeloId, provedor, modelo) -> { },
+                (contexto, solicitacao) -> { }, (contexto, solicitacao) -> { },
+                new espm.qsoftaigovernance.governanca.application.MetricasOperacionais(
+                        new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
     }
 
     private static String respostaConcluida(String id) {

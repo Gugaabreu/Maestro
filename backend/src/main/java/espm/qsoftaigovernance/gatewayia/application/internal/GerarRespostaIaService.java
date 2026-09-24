@@ -18,6 +18,8 @@ import espm.qsoftaigovernance.gatewayia.domain.RespostaIa;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.Resultado;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
 import espm.qsoftaigovernance.governanca.application.TraceContext;
+import espm.qsoftaigovernance.governanca.application.MetricasOperacionais;
+import espm.qsoftaigovernance.governanca.application.MetricasOperacionais.ResultadoOperacao;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -42,6 +44,7 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
     private final AutorizadorModeloIa autorizador;
     private final AvaliadorPoliticasIa avaliadorPoliticas;
     private final RegistradorAlertaGovernanca alertas;
+    private final MetricasOperacionais metricas;
 
     @Autowired
     public GerarRespostaIaService(
@@ -50,7 +53,8 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
             Clock clock,
             AutorizadorModeloIa autorizador,
             AvaliadorPoliticasIa avaliadorPoliticas,
-            RegistradorAlertaGovernanca alertas
+            RegistradorAlertaGovernanca alertas,
+            MetricasOperacionais metricas
     ) {
         this.provedor = Objects.requireNonNull(provedor, "O provedor de IA é obrigatório");
         this.metadados = Objects.requireNonNull(metadados, "O repositório de metadados é obrigatório");
@@ -58,13 +62,7 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
         this.autorizador = Objects.requireNonNull(autorizador, "O autorizador de modelos é obrigatório");
         this.avaliadorPoliticas = Objects.requireNonNull(avaliadorPoliticas, "O avaliador de políticas é obrigatório");
         this.alertas = Objects.requireNonNull(alertas, "O registrador de alertas é obrigatório");
-    }
-
-    /** Construtor mantido para testes unitários que não exercitam políticas persistidas. */
-    public GerarRespostaIaService(ProvedorIa provedor, MetadadoUsoIaRepository metadados,
-                                  Clock clock, AutorizadorModeloIa autorizador) {
-        this(provedor, metadados, clock, autorizador, (contexto, solicitacao) -> { },
-                (contexto, solicitacao) -> { });
+        this.metricas = Objects.requireNonNull(metricas, "As métricas operacionais são obrigatórias");
     }
 
     @Override
@@ -92,6 +90,7 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                 exception.addSuppressed(auditoriaIndisponivel);
             }
             logarConclusao("blocked", inicioNanos, exception.getClass());
+            metricas.registrarGateway(ResultadoOperacao.BLOCKED, null, null, null);
             throw exception;
         }
         try {
@@ -103,6 +102,7 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                 exception.addSuppressed(auditoriaIndisponivel);
             }
             logarConclusao("blocked", inicioNanos, exception.getClass());
+            metricas.registrarGateway(ResultadoOperacao.BLOCKED, null, null, null);
             throw exception;
         }
 
@@ -126,6 +126,10 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                     resposta.requisicaoId()
             ));
             logarConclusao("success", inicioNanos, null);
+            metricas.registrarGateway(ResultadoOperacao.SUCCESS,
+                    resposta.usoTokens() == null ? null : resposta.usoTokens().entrada(),
+                    resposta.usoTokens() == null ? null : resposta.usoTokens().saida(),
+                    resposta.custoUsd());
             return resposta;
         } catch (FalhaProvedorIaException exception) {
             metadados.salvar(new MetadadoUsoIa(
@@ -146,6 +150,11 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                     exception.requisicaoExternaId()
             ));
             logarConclusao("error", inicioNanos, exception.getClass());
+            metricas.registrarGateway(ResultadoOperacao.ERROR, null, null, null);
+            throw exception;
+        } catch (RuntimeException exception) {
+            logarConclusao("error", inicioNanos, exception.getClass());
+            metricas.registrarGateway(ResultadoOperacao.ERROR, null, null, null);
             throw exception;
         }
     }

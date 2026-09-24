@@ -85,7 +85,10 @@ class TraceIdLoggingIntegrationTests {
         };
         return new GerarRespostaIaService(
                 provedor, metadado -> { }, Clock.systemUTC(),
-                (tenant, ferramenta, modeloId, fornecedor, modelo) -> { }
+                (tenant, ferramenta, modeloId, fornecedor, modelo) -> { },
+                (contexto, solicitacao) -> { }, (contexto, solicitacao) -> { },
+                new espm.qsoftaigovernance.governanca.application.MetricasOperacionais(
+                        new io.micrometer.core.instrument.simple.SimpleMeterRegistry())
         );
     }
 
