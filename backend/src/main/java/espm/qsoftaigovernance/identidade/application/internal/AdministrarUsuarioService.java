@@ -44,7 +44,8 @@ public class AdministrarUsuarioService implements AdministrarUsuarioUseCase {
         if (comando == null) {
             throw invalido("Os dados do usuário são obrigatórios");
         }
-        validarPerfilCadastro(comando.perfil());
+        var perfil = perfilCanonico(comando.perfil());
+        validarPerfilCadastro(perfil);
         var nome = nome(comando.nomeCompleto(), comando.id());
         var email = email(comando.email());
         var senha = senhaObrigatoria(comando.senha());
@@ -56,7 +57,7 @@ public class AdministrarUsuarioService implements AdministrarUsuarioUseCase {
                 )
         );
         var usuario = usuarios.criar(
-                colaborador.id(), colaborador.empresa().id(), nome, email, senha, comando.ativo(), comando.perfil()
+                colaborador.id(), colaborador.empresa().id(), nome, email, senha, comando.ativo(), perfil
         );
         return detalhar(usuario, colaborador);
     }
@@ -69,7 +70,8 @@ public class AdministrarUsuarioService implements AdministrarUsuarioUseCase {
         }
         var existente = usuarios.consultar(empresaId, usuarioId)
                 .orElseThrow(UsuarioNaoEncontradoException::new);
-        validarPerfilAtualizacao(existente.perfil(), comando.perfil());
+        var perfil = perfilCanonico(comando.perfil());
+        validarPerfilAtualizacao(perfilCanonico(existente.perfil()), perfil);
         if (existente.perfil() == PapelAcesso.MANAGER) {
             var atual = organizacao.consultarColaborador(empresaId, usuarioId)
                     .orElseThrow(UsuarioNaoEncontradoException::new);
@@ -91,7 +93,7 @@ public class AdministrarUsuarioService implements AdministrarUsuarioUseCase {
         );
         var usuario = usuarios.atualizar(
                 colaborador.id(), colaborador.empresa().id(), nome, email(comando.email()),
-                senhaOpcional(comando.senha()), comando.ativo(), comando.perfil()
+                senhaOpcional(comando.senha()), comando.ativo(), perfil
         );
         usuarios.revogarRefreshTokens(usuario.id(), clock.instant());
         return detalhar(usuario, colaborador);
@@ -192,6 +194,10 @@ public class AdministrarUsuarioService implements AdministrarUsuarioUseCase {
         if (perfil == PapelAcesso.MANAGER) {
             throw invalido("Gerentes devem ser criados pela promoção específica");
         }
+    }
+
+    private static PapelAcesso perfilCanonico(PapelAcesso perfil) {
+        return perfil == PapelAcesso.TENANT_USER ? PapelAcesso.COLLABORATOR : perfil;
     }
 
     private static void validarPerfilAtualizacao(PapelAcesso perfilAtual, PapelAcesso perfilSolicitado) {

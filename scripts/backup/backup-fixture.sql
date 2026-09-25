@@ -33,8 +33,8 @@ INSERT INTO auth_users (
     user_id, company_id, email_normalized, password_hash, active, access_role
 )
 VALUES
-    ('BKP-USER-A', 'BKP-COMPANY-A', 'backup-a@example.invalid', 'not-a-real-credential', TRUE, 'TENANT_USER'),
-    ('BKP-USER-B', 'BKP-COMPANY-B', 'backup-b@example.invalid', 'not-a-real-credential', TRUE, 'TENANT_USER');
+    ('BKP-USER-A', 'BKP-COMPANY-A', 'backup-a@example.invalid', 'not-a-real-credential', TRUE, 'COLLABORATOR'),
+    ('BKP-USER-B', 'BKP-COMPANY-B', 'backup-b@example.invalid', 'not-a-real-credential', TRUE, 'COLLABORATOR');
 
 INSERT INTO ai_usage_logs (
     usage_id, occurred_at, employee_id, company_id, department_id, ai_tool_id, model_id,

@@ -147,12 +147,12 @@ class CatalogoModelosEndpointTests {
         cadastrarAutorizado("A");
         var gerente = autenticar(email("A-M"), SENHA);
         var colaborador = autenticar(email("A-C"), SENHA);
-        var perfilLegado = autenticar(email("A-L"), SENHA);
+        var colaboradorNormalizado = autenticar(email("A-L"), SENHA);
 
         assertThat(enviar("GET", catalogo("A"), null, gerente).statusCode()).isEqualTo(200);
         assertThat(enviar("GET", item("A"), null, colaborador).statusCode()).isEqualTo(200);
         assertThat(enviar("GET", catalogo("B"), null, gerente).statusCode()).isEqualTo(403);
-        assertThat(enviar("GET", catalogo("A"), null, perfilLegado).statusCode()).isEqualTo(403);
+        assertThat(enviar("GET", catalogo("A"), null, colaboradorNormalizado).statusCode()).isEqualTo(200);
         assertThat(enviar("POST", catalogo("A"), json.createObjectNode()
                 .put("ferramentaId", id("TOOL")).put("modeloId", id("MODEL"))
                 .put("status", "AUTORIZADO"), gerente).statusCode()).isEqualTo(403);

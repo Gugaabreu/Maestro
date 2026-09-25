@@ -1,11 +1,13 @@
 /** Tipos e regras compartilhadas pelo fluxo de autenticação. */
 export type UserRole = 'ADMIN' | 'MANAGER' | 'COLLABORATOR';
+export type AccessRole = 'PLATFORM_ADMIN' | 'TENANT_ADMIN' | 'MANAGER' | 'COLLABORATOR' | 'TENANT_USER';
 
 export interface AuthenticatedUser {
   id: string;
   name: string;
   avatarDataUrl?: string | null;
   role: UserRole;
+  accessRole?: AccessRole;
   company: {
     id: string;
     name: string;

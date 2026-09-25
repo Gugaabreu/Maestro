@@ -6,6 +6,10 @@ public interface EscopoEmpresaUseCase {
 
     void exigirAcesso(String empresaId);
 
+    default String empresaAdministrada() {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     default void exigirConsultaCatalogo(String empresaId) {
         throw new AcessoEmpresaNegadoException();
     }

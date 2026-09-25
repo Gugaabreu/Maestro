@@ -6,5 +6,7 @@ public enum PapelAcesso {
     TENANT_ADMIN,
     MANAGER,
     COLLABORATOR,
+    /** @deprecated Compatibilidade temporária com dados e tokens emitidos antes da migração V18. */
+    @Deprecated(forRemoval = true)
     TENANT_USER
 }

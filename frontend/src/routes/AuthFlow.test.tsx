@@ -8,7 +8,7 @@ import { useAuthStore } from '../store/authStore';
 function accessToken() {
   const payload = btoa(JSON.stringify({
     sub: 'EMP-001', name: 'Pessoa Teste', company_id: 'COMP-001',
-    roles: ['TENANT_USER'], exp: Math.floor(Date.now() / 1000) + 300,
+    roles: ['COLLABORATOR'], exp: Math.floor(Date.now() / 1000) + 300,
   })).replace(/=+$/, '');
   return `e30.${payload}.assinatura`;
 }
