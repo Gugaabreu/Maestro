@@ -135,6 +135,10 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
 
 
         <!-- =====================================================
@@ -324,6 +328,7 @@
                                 <include>**/ConsumoIaPostgreSqlIT.java</include>
                                 <include>**/ConsumoIaEndpointPostgreSqlIT.java</include>
                                 <include>**/RbacMultiTenantPostgreSqlIT.java</include>
+                                <include>**/ImportacaoPostgreSqlIT.java</include>
                             </includes>
                         </configuration>
                         <executions>

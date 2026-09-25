@@ -224,7 +224,11 @@ class MetadadoUsoIaPersistenceTests {
         return new GerarRespostaIaService(
                 new ProvedorControlado(),
                 metadados,
-                Clock.fixed(AGORA, ZoneOffset.UTC)
+                Clock.fixed(AGORA, ZoneOffset.UTC),
+                (empresa, ferramenta, modeloId, provedor, modelo) -> { },
+                (contexto, solicitacao) -> { }, (contexto, solicitacao) -> { },
+                new espm.qsoftaigovernance.governanca.application.MetricasOperacionais(
+                        new io.micrometer.core.instrument.simple.SimpleMeterRegistry())
         );
     }
 

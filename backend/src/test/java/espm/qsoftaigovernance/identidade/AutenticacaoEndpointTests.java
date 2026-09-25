@@ -136,6 +136,26 @@ class AutenticacaoEndpointTests {
     }
 
     @Test
+    void requisicaoNaoAutenticadaPreservaTraceIdSemExporDetalhesInternos() throws Exception {
+        var traceId = "trace-401-001";
+        var uri = URI.create("http://127.0.0.1:" + porta + "/api/v1/consumos-ia"
+                + "?empresaId=" + empresaId()
+                + "&inicio=2026-01-01T00:00:00&fim=2026-01-02T00:00:00");
+        var request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(10))
+                .header("Accept", "application/json")
+                .header("X-Trace-Id", traceId)
+                .GET()
+                .build();
+
+        var resposta = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertThat(resposta.statusCode()).isEqualTo(401);
+        assertThat(resposta.headers().firstValue("X-Trace-Id")).contains(traceId);
+        assertThat(resposta.body()).doesNotContain("stackTrace", "Exception", "Bearer");
+    }
+
+    @Test
     void credenciaisInvalidasRetornam401SemEmitirToken() throws Exception {
         for (var resposta : List.of(
                 login(email(), "senha-incorreta"),
@@ -230,6 +250,20 @@ class AutenticacaoEndpointTests {
         assertThat(jwt.getClaimAsStringList("roles")).containsExactly("PLATFORM_ADMIN");
         assertThat(jwt.hasClaim("company_id")).isFalse();
         assertThat(acessarEndpointProtegido(jwt.getTokenValue()).statusCode()).isEqualTo(403);
+        assertThat(get("/actuator/metrics", jwt.getTokenValue()).statusCode()).isEqualTo(200);
+        var prometheus = get("/actuator/prometheus", jwt.getTokenValue(), "text/plain");
+        assertThat(prometheus.statusCode()).isEqualTo(200);
+        assertThat(prometheus.body()).contains("http_server_requests_seconds")
+                .doesNotContain(SENHA_ADMIN_GLOBAL, jwt.getTokenValue(), "Bearer ", "prompt", "api_key");
+    }
+
+    @Test
+    void healthEhPublicoEMetricasExigemAdministradorDaPlataforma() throws Exception {
+        var tokenTenant = corpo(login(email(), SENHA)).get("accessToken").asString();
+
+        assertThat(get("/actuator/health", null).statusCode()).isEqualTo(200);
+        assertThat(get("/actuator/metrics", null).statusCode()).isEqualTo(401);
+        assertThat(get("/actuator/prometheus", tokenTenant).statusCode()).isEqualTo(403);
     }
 
     @Test
@@ -399,6 +433,17 @@ class AutenticacaoEndpointTests {
         if (accessToken != null) {
             builder.header("Authorization", "Bearer " + accessToken);
         }
+        return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String caminho, String accessToken) throws Exception {
+        return get(caminho, accessToken, "application/json");
+    }
+
+    private HttpResponse<String> get(String caminho, String accessToken, String accept) throws Exception {
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + porta + caminho))
+                .timeout(Duration.ofSeconds(10)).header("Accept", accept).GET();
+        if (accessToken != null) builder.header("Authorization", "Bearer " + accessToken);
         return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 

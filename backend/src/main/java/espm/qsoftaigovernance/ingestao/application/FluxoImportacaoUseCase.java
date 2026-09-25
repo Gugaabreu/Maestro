@@ -63,7 +63,8 @@ public interface FluxoImportacaoUseCase {
             boolean valida,
             String erro,
             Map<String, String> registro,
-            RegistrarConsumoIaCommand consumoIa
+            RegistrarConsumoIaCommand consumoIa,
+            String chaveRegistro
     ) {
     }
 

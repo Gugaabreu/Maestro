@@ -9,6 +9,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.net.URI;
 
@@ -52,6 +53,13 @@ public class ImportacaoExceptionHandler {
         return problema(HttpStatusCode.valueOf(413), "IMPORTACAO_ARQUIVO_MUITO_GRANDE",
                 "O arquivo CSV deve possuir no máximo 5 MB.");
     }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ProblemDetail arquivoAusente(MissingServletRequestPartException exception) {
+        return problema(HttpStatus.BAD_REQUEST, "IMPORTACAO_REQUISICAO_INVALIDA",
+                "O arquivo CSV é obrigatório.");
+    }
+
 
     private static ProblemDetail problema(HttpStatusCode status, String codigo, String detalhe) {
         var problema = ProblemDetail.forStatusAndDetail(status, detalhe);
