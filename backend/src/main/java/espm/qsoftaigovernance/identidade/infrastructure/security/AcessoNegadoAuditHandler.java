@@ -36,7 +36,8 @@ public class AcessoNegadoAuditHandler implements AccessDeniedHandler {
                         request.getMethod() + " " + request.getRequestURI()
                 );
             } catch (RuntimeException exception) {
-                LOGGER.warn("Não foi possível registrar a negativa de autorização", exception);
+                LOGGER.warn("Não foi possível registrar a negativa de autorização; tipo={}",
+                        exception.getClass().getSimpleName());
             }
         }
         response.sendError(HttpServletResponse.SC_FORBIDDEN);

@@ -3,6 +3,8 @@ package espm.qsoftaigovernance.ingestao;
 import espm.qsoftaigovernance.governanca.interfaces.HttpExceptionHandler;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase;
+import espm.qsoftaigovernance.ingestao.application.HistoricoImportacaoUseCase;
+import espm.qsoftaigovernance.ingestao.application.internal.RegistrarTentativaImportacaoService;
 import espm.qsoftaigovernance.ingestao.interfaces.ImportacaoController;
 import espm.qsoftaigovernance.ingestao.interfaces.ImportacaoExceptionHandler;
 import org.junit.jupiter.api.Test;
@@ -25,10 +27,12 @@ class ImportacaoHttpErrorTests {
     void falhaInesperadaSegueContratoSemExporDetalhesInternos() throws Exception {
         var fluxo = mock(FluxoImportacaoUseCase.class);
         var escopo = mock(EscopoEmpresaUseCase.class);
+        var historico = mock(HistoricoImportacaoUseCase.class);
         when(fluxo.consultar("EMPRESA-1", "00000000-0000-0000-0000-000000000001"))
                 .thenThrow(new IllegalStateException("SEGREDO_INTERNO SELECT * FROM credenciais"));
         MockMvc http = MockMvcBuilders
-                .standaloneSetup(new ImportacaoController(fluxo, escopo))
+                .standaloneSetup(new ImportacaoController(fluxo, escopo, historico,
+                        mock(RegistrarTentativaImportacaoService.class)))
                 .setControllerAdvice(new ImportacaoExceptionHandler(), new HttpExceptionHandler())
                 .build();
 

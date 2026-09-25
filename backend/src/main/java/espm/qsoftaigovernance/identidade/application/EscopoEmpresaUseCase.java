@@ -10,6 +10,22 @@ public interface EscopoEmpresaUseCase {
         throw new AcessoEmpresaNegadoException();
     }
 
+    default void exigirConsultaCatalogo(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
+    default void exigirAdministracaoCatalogo(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
+    default void exigirAdministracaoPoliticas(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
+    default ContextoAlertas exigirAcessoAlertas(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     default void exigirGerencia(String empresaId, String departamentoId) {
         throw new AcessoEmpresaNegadoException();
     }
@@ -17,4 +33,6 @@ public interface EscopoEmpresaUseCase {
     default void exigirGerenciaSobreFuncionario(String empresaId, String departamentoId, String funcionarioId) {
         throw new AcessoEmpresaNegadoException();
     }
+
+    record ContextoAlertas(String usuarioId, String departamentoId) { }
 }

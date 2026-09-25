@@ -1,10 +1,12 @@
 package espm.qsoftaigovernance.ingestao.application.internal;
 
+import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.governanca.application.ConsumoIaDuplicadoException;
 import espm.qsoftaigovernance.governanca.application.ReferenciaConsumoIaInvalidaException;
 import espm.qsoftaigovernance.governanca.application.RegistrarConsumoIaUseCase;
 import espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase;
 import espm.qsoftaigovernance.ingestao.application.ImportacaoException;
+import espm.qsoftaigovernance.ingestao.application.HistoricoImportacaoUseCase;
 import espm.qsoftaigovernance.ingestao.application.TipoArquivoCsv;
 import espm.qsoftaigovernance.ingestao.application.spi.ArquivoCsvParser;
 import espm.qsoftaigovernance.ingestao.application.spi.LoteImportacaoRepository;
@@ -43,17 +45,20 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
     private final ArquivoCsvParser parser;
     private final LoteImportacaoRepository repository;
     private final RegistrarConsumoIaUseCase registrarConsumo;
+    private final HistoricoImportacaoUseCase historico;
     private final Clock clock;
 
     public FluxoImportacaoService(
             ArquivoCsvParser parser,
             LoteImportacaoRepository repository,
             RegistrarConsumoIaUseCase registrarConsumo,
+            HistoricoImportacaoUseCase historico,
             Clock clock
     ) {
         this.parser = parser;
         this.repository = repository;
         this.registrarConsumo = registrarConsumo;
+        this.historico = historico;
         this.clock = clock;
     }
 
@@ -162,12 +167,14 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
             throw new ImportacaoException(CONFLITO_NA_CONFIRMACAO,
                     "O lote não pôde ser confirmado porque os dados de destino foram alterados.");
         }
-        return new Lote(
+        var confirmado = new Lote(
                 lote.id(), lote.empresaId(), lote.nomeArquivo(), lote.tipoArquivo(), lote.versaoEsquema(),
                 lote.sha256(), lote.versaoProcessamento(), lote.loteAnteriorId(), lote.loteDuplicadoDeId(),
                 CONFIRMADO,
                 lote.totalLinhas(), lote.linhasValidas(), lote.linhasInvalidas(), lote.criadoEm(), agora, null
         );
+        historico.atualizarLote(empresaId, confirmado);
+        return confirmado;
     }
 
     @Override
@@ -183,12 +190,14 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
             throw new ImportacaoException(LOTE_NAO_CANCELAVEL,
                     "O lote foi alterado por outra operação e não pode ser cancelado.");
         }
-        return new Lote(
+        var cancelado = new Lote(
                 lote.id(), lote.empresaId(), lote.nomeArquivo(), lote.tipoArquivo(), lote.versaoEsquema(),
                 lote.sha256(), lote.versaoProcessamento(), lote.loteAnteriorId(), lote.loteDuplicadoDeId(),
                 CANCELADO,
                 lote.totalLinhas(), lote.linhasValidas(), lote.linhasInvalidas(), lote.criadoEm(), null, agora
         );
+        historico.atualizarLote(empresaId, cancelado);
+        return cancelado;
     }
 
     @Override
@@ -217,7 +226,8 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
             return linha;
         }
         var erros = errosPorUso.getOrDefault(linha.consumoIa().id(), List.of());
-        return erros.isEmpty() ? linha : new Linha(linha.numero(), false, String.join(" ", erros), null, null);
+        return erros.isEmpty() ? linha : new Linha(linha.numero(), false, String.join(" ", erros), null, null,
+                linha.chaveRegistro());
     }
 
     private Lote obter(String empresaId, String loteId) {
@@ -312,7 +322,7 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
     }
 
     private static void validarIdentificador(String valor, String campo, int tamanhoMaximo) {
-        if (valor == null || valor.isBlank() || valor.length() > tamanhoMaximo || valor.indexOf('\0') >= 0) {
+        if (!FormatoIdentificador.valido(valor, tamanhoMaximo)) {
             throw new ImportacaoException(REQUISICAO_INVALIDA, "O parâmetro " + campo + " é inválido.");
         }
     }

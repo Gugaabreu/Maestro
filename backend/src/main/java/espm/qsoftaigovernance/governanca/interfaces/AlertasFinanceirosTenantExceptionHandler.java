@@ -14,9 +14,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import static espm.qsoftaigovernance.governanca.interfaces.HttpExceptionHandler.problema;
 
-@RestControllerAdvice(assignableTypes = AlertasFinOpsController.class)
+@RestControllerAdvice(assignableTypes = AlertasFinanceirosTenantController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
-public class AlertasFinOpsExceptionHandler {
+public class AlertasFinanceirosTenantExceptionHandler {
     @ExceptionHandler(ConsultaAlertasFinOpsInvalidaException.class)
     ProblemDetail consultaInvalida() {
         return problema(HttpStatus.BAD_REQUEST, "CONSULTA_ALERTAS_INVALIDA",

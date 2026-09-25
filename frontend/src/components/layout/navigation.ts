@@ -49,7 +49,7 @@ export const adminNavigationSections: AdminNavigationSection[] = [
       { label: 'Departamentos', icon: Building2, to: '/admin/departamentos' },
       { label: 'Cargos e funções', icon: IdCard, disabled: true },
       { label: 'Políticas de acesso', icon: ShieldCheck, disabled: true },
-      { label: 'Importações', icon: FileUp, disabled: true },
+      { label: 'Importações', icon: FileUp, to: '/admin/importacoes' },
     ],
   },
   {

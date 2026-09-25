@@ -29,11 +29,11 @@ import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/finops/alertas")
-public class AlertasFinOpsController {
+public class AlertasFinanceirosTenantController {
     private final ConsultarAlertasFinOpsUseCase alertas;
     private final EscopoEmpresaUseCase escopo;
 
-    public AlertasFinOpsController(ConsultarAlertasFinOpsUseCase alertas, EscopoEmpresaUseCase escopo) {
+    public AlertasFinanceirosTenantController(ConsultarAlertasFinOpsUseCase alertas, EscopoEmpresaUseCase escopo) {
         this.alertas = alertas;
         this.escopo = escopo;
     }

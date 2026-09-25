@@ -1,9 +1,15 @@
 package espm.qsoftaigovernance.gatewayia.application.internal;
 
 import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
+import espm.qsoftaigovernance.gatewayia.application.AutorizadorModeloIa;
+import espm.qsoftaigovernance.gatewayia.application.AvaliadorPoliticasIa;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException;
 import espm.qsoftaigovernance.gatewayia.application.GerarRespostaIaUseCase;
 import espm.qsoftaigovernance.gatewayia.application.RegistrarBloqueioIaUseCase;
+import espm.qsoftaigovernance.gatewayia.application.RegistradorAlertaGovernanca;
+import espm.qsoftaigovernance.gatewayia.application.ModeloCatalogoNaoEncontradoException;
+import espm.qsoftaigovernance.gatewayia.application.ModeloNaoAutorizadoException;
+import espm.qsoftaigovernance.gatewayia.application.PoliticaVioladaException;
 import espm.qsoftaigovernance.gatewayia.application.spi.MetadadoUsoIaRepository;
 import espm.qsoftaigovernance.gatewayia.application.spi.ProvedorIa;
 import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa;
@@ -11,7 +17,13 @@ import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa.Status;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.Resultado;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
+import espm.qsoftaigovernance.governanca.application.TraceContext;
+import espm.qsoftaigovernance.governanca.application.MetricasOperacionais;
+import espm.qsoftaigovernance.governanca.application.MetricasOperacionais.ResultadoOperacao;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -24,22 +36,75 @@ import java.util.UUID;
 @Service
 public class GerarRespostaIaService implements GerarRespostaIaUseCase, RegistrarBloqueioIaUseCase {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(GerarRespostaIaService.class);
+
     private final ProvedorIa provedor;
     private final MetadadoUsoIaRepository metadados;
     private final Clock clock;
+    private final AutorizadorModeloIa autorizador;
+    private final AvaliadorPoliticasIa avaliadorPoliticas;
+    private final RegistradorAlertaGovernanca alertas;
+    private final MetricasOperacionais metricas;
 
-    public GerarRespostaIaService(ProvedorIa provedor, MetadadoUsoIaRepository metadados, Clock clock) {
+    @Autowired
+    public GerarRespostaIaService(
+            ProvedorIa provedor,
+            MetadadoUsoIaRepository metadados,
+            Clock clock,
+            AutorizadorModeloIa autorizador,
+            AvaliadorPoliticasIa avaliadorPoliticas,
+            RegistradorAlertaGovernanca alertas,
+            MetricasOperacionais metricas
+    ) {
         this.provedor = Objects.requireNonNull(provedor, "O provedor de IA é obrigatório");
         this.metadados = Objects.requireNonNull(metadados, "O repositório de metadados é obrigatório");
         this.clock = Objects.requireNonNull(clock, "O relógio é obrigatório");
+        this.autorizador = Objects.requireNonNull(autorizador, "O autorizador de modelos é obrigatório");
+        this.avaliadorPoliticas = Objects.requireNonNull(avaliadorPoliticas, "O avaliador de políticas é obrigatório");
+        this.alertas = Objects.requireNonNull(alertas, "O registrador de alertas é obrigatório");
+        this.metricas = Objects.requireNonNull(metricas, "As métricas operacionais são obrigatórias");
     }
 
     @Override
     public RespostaIa gerar(ContextoUsoIa contexto, SolicitacaoIa solicitacao) {
+        return TraceContext.noModulo("gatewayia", () -> gerarNoModulo(contexto, solicitacao));
+    }
+
+    private RespostaIa gerarNoModulo(ContextoUsoIa contexto, SolicitacaoIa solicitacao) {
         Objects.requireNonNull(contexto, "O contexto de uso é obrigatório");
         Objects.requireNonNull(solicitacao, "A solicitação de IA é obrigatória");
         var identificacao = provedor.identificar(solicitacao);
         var inicioNanos = System.nanoTime();
+        LOGGER.atInfo()
+                .addKeyValue("event", "ai_gateway_started")
+                .log("Processamento do Gateway de IA iniciado");
+        try {
+            autorizador.exigirAutorizado(
+                    contexto.tenantId(), solicitacao.ferramentaId(), solicitacao.modeloId(),
+                    identificacao.provedor(), identificacao.modelo());
+        } catch (ModeloNaoAutorizadoException | ModeloCatalogoNaoEncontradoException exception) {
+            try {
+                alertas.registrarModeloNaoAutorizado(contexto, solicitacao);
+                registrarBloqueio(contexto, identificacao.provedor(), identificacao.modelo());
+            } catch (RuntimeException auditoriaIndisponivel) {
+                exception.addSuppressed(auditoriaIndisponivel);
+            }
+            logarConclusao("blocked", inicioNanos, exception.getClass());
+            metricas.registrarGateway(ResultadoOperacao.BLOCKED, null, null, null);
+            throw exception;
+        }
+        try {
+            avaliadorPoliticas.avaliar(contexto, solicitacao);
+        } catch (PoliticaVioladaException exception) {
+            try {
+                registrarBloqueio(contexto, identificacao.provedor(), identificacao.modelo());
+            } catch (RuntimeException auditoriaIndisponivel) {
+                exception.addSuppressed(auditoriaIndisponivel);
+            }
+            logarConclusao("blocked", inicioNanos, exception.getClass());
+            metricas.registrarGateway(ResultadoOperacao.BLOCKED, null, null, null);
+            throw exception;
+        }
 
         try {
             var resposta = provedor.gerar(solicitacao);
@@ -60,6 +125,11 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                     contexto.categoriaRisco(),
                     resposta.requisicaoId()
             ));
+            logarConclusao("success", inicioNanos, null);
+            metricas.registrarGateway(ResultadoOperacao.SUCCESS,
+                    resposta.usoTokens() == null ? null : resposta.usoTokens().entrada(),
+                    resposta.usoTokens() == null ? null : resposta.usoTokens().saida(),
+                    resposta.custoUsd());
             return resposta;
         } catch (FalhaProvedorIaException exception) {
             metadados.salvar(new MetadadoUsoIa(
@@ -79,8 +149,25 @@ public class GerarRespostaIaService implements GerarRespostaIaUseCase, Registrar
                     contexto.categoriaRisco(),
                     exception.requisicaoExternaId()
             ));
+            logarConclusao("error", inicioNanos, exception.getClass());
+            metricas.registrarGateway(ResultadoOperacao.ERROR, null, null, null);
+            throw exception;
+        } catch (RuntimeException exception) {
+            logarConclusao("error", inicioNanos, exception.getClass());
+            metricas.registrarGateway(ResultadoOperacao.ERROR, null, null, null);
             throw exception;
         }
+    }
+
+    private static void logarConclusao(String resultado, long inicioNanos, Class<?> tipoErro) {
+        var evento = LOGGER.atInfo()
+                .addKeyValue("event", "ai_gateway_completed")
+                .addKeyValue("durationMs", (System.nanoTime() - inicioNanos) / 1_000_000)
+                .addKeyValue("result", resultado);
+        if (tipoErro != null) {
+            evento.addKeyValue("errorType", tipoErro.getSimpleName());
+        }
+        evento.log("Processamento do Gateway de IA concluído");
     }
 
     private static Status mapearStatus(Resultado resultado) {
