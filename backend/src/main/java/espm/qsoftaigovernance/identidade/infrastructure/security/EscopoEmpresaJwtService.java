@@ -43,13 +43,11 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
                 ? java.util.Optional.<UsuarioAdministracaoRepository.Usuario>empty()
                 : usuarios.consultar(empresaAutenticada, jwt.getSubject());
         var perfilPermitido = usuarioAtual.filter(usuario -> usuario.ativo()
-                && (usuario.perfil() == PapelAcesso.TENANT_USER
-                || usuario.perfil() == PapelAcesso.TENANT_ADMIN));
-        if (papeis == null
-                || empresaAutenticada == null
-                || !empresaAutenticada.equals(empresaId)
+                && (usuario.perfil() == PapelAcesso.TENANT_ADMIN
+                || perfilDeColaborador(usuario.perfil())));
+        if (papeis == null || empresaAutenticada == null || !empresaAutenticada.equals(empresaId)
                 || perfilPermitido.isEmpty()
-                || !papeis.contains(perfilPermitido.get().perfil().name())) {
+                || papeis.stream().noneMatch(papel -> papelCompativel(perfilPermitido.get().perfil(), papel))) {
             throw negar(jwt, new AcessoEmpresaNegadoException(), "tenant-scope");
         }
     }
@@ -188,5 +186,37 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
 
     private static boolean possuiFormatoDeIdentificador(String valor) {
         return FormatoIdentificador.valido(valor, 64);
+    }
+
+    @Override
+    public String empresaAdministrada() {
+        var jwt = token();
+        var papeis = jwt.getClaimAsStringList("roles");
+        var empresaId = jwt.getClaimAsString("company_id");
+        var autorizado = empresaId != null && papeis != null
+                && papeis.contains(PapelAcesso.TENANT_ADMIN.name())
+                && usuarios.consultar(empresaId, jwt.getSubject())
+                .filter(usuario -> usuario.ativo() && usuario.perfil() == PapelAcesso.TENANT_ADMIN)
+                .isPresent();
+        if (!autorizado) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "tenant-admin-scope");
+        }
+        return empresaId;
+    }
+
+    private static boolean papelDeColaborador(String papel) {
+        return PapelAcesso.COLLABORATOR.name().equals(papel)
+                || PapelAcesso.TENANT_USER.name().equals(papel);
+    }
+
+    private static boolean perfilDeColaborador(PapelAcesso perfil) {
+        return perfil == PapelAcesso.COLLABORATOR || perfil == PapelAcesso.TENANT_USER;
+    }
+
+    private static boolean papelCompativel(PapelAcesso perfil, String papel) {
+        if (perfil == PapelAcesso.TENANT_ADMIN) {
+            return PapelAcesso.TENANT_ADMIN.name().equals(papel);
+        }
+        return perfilDeColaborador(perfil) && papelDeColaborador(papel);
     }
 }

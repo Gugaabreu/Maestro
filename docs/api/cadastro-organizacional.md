@@ -104,14 +104,15 @@ O cadastro recebe:
   "centroCusto": "CC-ENG",
   "email": "pessoa@example.com",
   "senha": "senha-usuario-segura",
-  "perfil": "TENANT_USER",
+  "perfil": "COLLABORATOR",
   "ativo": true
 }
 ```
 
 O e-mail é normalizado para minúsculas e deve ser único. A senha precisa ter entre
 12 e 72 bytes UTF-8 e é armazenada somente como hash BCrypt. A API administrativa
-aceita `TENANT_USER`; contas `PLATFORM_ADMIN` são provisionadas exclusivamente pelo
+aceita `COLLABORATOR`; `TENANT_USER` é normalizado para `COLLABORATOR` durante a
+transição e não é persistido em novos cadastros. Contas `PLATFORM_ADMIN` são provisionadas exclusivamente pelo
 bootstrap seguro.
 
 No `PUT`, o `id` não é informado. A senha é opcional: quando ausente ou vazia, o hash
@@ -125,7 +126,7 @@ atual é preservado.
   "dataContratacao": "2026-09-01",
   "centroCusto": "CC-QA",
   "email": "pessoa.qa@example.com",
-  "perfil": "TENANT_USER",
+  "perfil": "COLLABORATOR",
   "ativo": true
 }
 ```
@@ -156,7 +157,7 @@ A representação de resposta expõe as relações necessárias para validar a e
   "senioridade": "Sênior",
   "dataContratacao": "2026-09-01",
   "centroCusto": "CC-QA",
-  "perfil": "TENANT_USER",
+  "perfil": "COLLABORATOR",
   "ativo": true
 }
 ```

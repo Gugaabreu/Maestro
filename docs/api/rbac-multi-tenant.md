@@ -3,13 +3,14 @@
 ## Escopo
 
 Este contrato documenta as regras de autorização implementadas no backend para os
-papéis `PLATFORM_ADMIN`, `TENANT_USER` e `MANAGER`. Todas as rotas não listadas pela
+papéis `PLATFORM_ADMIN`, `COLLABORATOR` e `MANAGER`. `TENANT_USER` é aceito apenas
+como compatibilidade temporária para tokens emitidos antes da migration V18. Todas as rotas não listadas pela
 configuração de segurança são negadas por padrão. Login, refresh, logout e health são
 as exceções públicas já documentadas.
 
 ## Matriz de autorização
 
-| Operação | `PLATFORM_ADMIN` | `TENANT_USER` | `MANAGER` |
+| Operação | `PLATFORM_ADMIN` | `COLLABORATOR` | `MANAGER` |
 | --- | --- | --- | --- |
 | Manter empresas, departamentos, cargos e usuários | Permitido | Negado | Negado |
 | Promover, consultar, listar e transferir gerentes | Permitido | Negado | Negado |
@@ -25,7 +26,7 @@ evitando revelar a existência de recursos de outra área. Leituras retornam
 
 ## Regras de gerência
 
-- O usuário precisa existir, estar ativo e possuir perfil `TENANT_USER` antes da promoção.
+- O usuário precisa existir, estar ativo e possuir perfil `COLLABORATOR` antes da promoção.
 - A promoção reutiliza o mesmo funcionário, ID e e-mail; não cria uma segunda pessoa.
 - Um gerente pertence a exatamente um departamento por vez.
 - Um departamento pode ter vários gerentes, no máximo um principal e pode ficar sem principal.
@@ -34,7 +35,7 @@ evitando revelar a existência de recursos de outra área. Leituras retornam
   o vínculo gerencial é preservado para permitir uma eventual reativação administrativa.
 - A transferência atualiza a lotação do funcionário e do gerente na mesma transação.
 - Após a transferência, inclusive com token emitido anteriormente, o gerente perde acesso total ao departamento anterior.
-- O papel e a situação atuais são conferidos no banco; um token emitido antes da promoção não conserva permissões de `TENANT_USER`.
+- O papel e a situação atuais são conferidos no banco; um token emitido antes da promoção não conserva permissões de `COLLABORATOR`.
 - Promoção e atualização administrativa revogam os refresh tokens existentes do usuário.
 - Gerentes não podem cadastrar nem atualizar funcionários.
 - Respostas gerenciais nunca expõem senha, hash, refresh token ou access token.
@@ -74,7 +75,7 @@ Atualização:
 A listagem aceita `departamentoId`, `pagina` (padrão `0`) e `tamanho` (padrão `20`,
 máximo `100`). A resposta detalhada contém ID, e-mail, empresa, departamento, cargo,
 senioridade, data de contratação, centro de custo, situação ativa, indicador de gerente
-principal e perfil. A criação comum de usuário aceita somente `TENANT_USER`; `MANAGER`
+principal e perfil. A criação comum de usuário persiste `COLLABORATOR`; `MANAGER`
 é obtido exclusivamente pela promoção. Depois da promoção, o `PUT` administrativo de
 usuário pode corrigir e-mail, senha, cargo, senioridade, centro de custo e situação
 ativa, desde que preserve `perfil: MANAGER` e o departamento atual. Transferências

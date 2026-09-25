@@ -105,11 +105,18 @@ class PessoasAdminPersistenceTests {
     }
 
     @Test
-    void filtroColaboradorTambemEncontraPerfilLegadoTenantUser() {
-        usuarios.cadastrar(new AdministrarUsuarioUseCase.CadastrarUsuario(
+    void entradaLegadaEhNormalizadaEContinuaVisivelComoColaborador() {
+        var cadastrado = usuarios.cadastrar(new AdministrarUsuarioUseCase.CadastrarUsuario(
                 usuarioId(), empresaId(), departamentoId(), cargoId(), "Júnior", LocalDate.of(2025, 6, 10),
                 "CC-ENG", "Usuário Legado", email(), "senha-temporaria-segura", PapelAcesso.TENANT_USER, true
         ));
+        assertThat(cadastrado.perfil()).isEqualTo(PapelAcesso.COLLABORATOR);
+        assertThat(jdbc.queryForObject(
+                "SELECT access_role FROM auth_users WHERE user_id = ?", String.class, usuarioId()
+        )).isEqualTo("COLLABORATOR");
+
+        // Simula uma conta persistida por uma instância antiga durante uma implantação gradual.
+        jdbc.update("UPDATE auth_users SET access_role = 'TENANT_USER' WHERE user_id = ?", usuarioId());
 
         var resultado = pessoas.listar(new ConsultarPessoasAdminUseCase.Filtro(
                 null, List.of(PapelAcesso.COLLABORATOR), List.of(), List.of(), null,

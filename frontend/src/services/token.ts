@@ -60,6 +60,13 @@ export function userFromAccessToken(token: string): AuthenticatedUser {
     id: claims.sub,
     name: claimName || (isPlatformAdmin ? 'Administrador global' : 'Usuário'),
     role: isPlatformAdmin || isTenantAdmin ? 'ADMIN' : isManager ? 'MANAGER' : 'COLLABORATOR',
+    accessRole: isPlatformAdmin
+      ? 'PLATFORM_ADMIN'
+      : isTenantAdmin
+        ? 'TENANT_ADMIN'
+        : isManager
+          ? 'MANAGER'
+          : roles.includes('COLLABORATOR') ? 'COLLABORATOR' : 'TENANT_USER',
     company: isPlatformAdmin ? null : { id: companyId, name: companyId },
   };
 }

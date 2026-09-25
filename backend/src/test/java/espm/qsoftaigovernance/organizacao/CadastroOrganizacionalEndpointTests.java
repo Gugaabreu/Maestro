@@ -232,7 +232,7 @@ class CadastroOrganizacionalEndpointTests {
         assertThat(usuario.at("/cargo/nome").asString()).isEqualTo(cargo);
         assertThat(usuario.get("senioridade").asString()).isEqualTo(senioridade);
         assertThat(usuario.get("centroCusto").asString()).isEqualTo(centroCusto);
-        assertThat(usuario.get("perfil").asString()).isEqualTo("TENANT_USER");
+        assertThat(usuario.get("perfil").asString()).isEqualTo("COLLABORATOR");
         assertThat(usuario.get("ativo").asBoolean()).isTrue();
     }
 
@@ -312,7 +312,7 @@ class CadastroOrganizacionalEndpointTests {
                 .put("centroCusto", "CC-ENG")
                 .put("email", emailUsuario().toUpperCase(Locale.ROOT))
                 .put("senha", SENHA_USUARIO)
-                .put("perfil", "TENANT_USER")
+                .put("perfil", "COLLABORATOR")
                 .put("ativo", true);
     }
 
@@ -324,7 +324,7 @@ class CadastroOrganizacionalEndpointTests {
                 .put("dataContratacao", "2026-09-01")
                 .put("centroCusto", "CC-QA")
                 .put("email", emailUsuarioAtualizado())
-                .put("perfil", "TENANT_USER")
+                .put("perfil", "COLLABORATOR")
                 .put("ativo", true);
     }
 

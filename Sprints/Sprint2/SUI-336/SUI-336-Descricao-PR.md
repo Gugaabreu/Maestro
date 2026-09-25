@@ -70,4 +70,3 @@ Durante a validação local, a suíte completa do backend aprovou 379 testes. Um
 - [x] Não foram adicionadas credenciais ou dados sensíveis
 - [x] A documentação foi atualizada, se necessário
 - [x] A task atende aos critérios de aceitação
-

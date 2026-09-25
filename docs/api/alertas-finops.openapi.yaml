@@ -1,0 +1,482 @@
+openapi: 3.1.0
+info:
+  title: API de Alertas FinOps
+  version: 1.0.0
+  description: >-
+    Contrato RF-049 para consulta, detalhe e resolução de alertas FinOps do
+    tenant autenticado. O escopo empresarial é obtido exclusivamente do JWT.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Alertas FinOps
+paths:
+  /finops/alertas:
+    get:
+      tags: [Alertas FinOps]
+      operationId: consultarAlertasFinOps
+      summary: Consulta alertas ativos e o histórico resolvido
+      parameters:
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Categorias'
+        - $ref: '#/components/parameters/Severidades'
+        - $ref: '#/components/parameters/PeriodoInicio'
+        - $ref: '#/components/parameters/PeriodoFim'
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamanho'
+      responses:
+        '200':
+          description: Página de alertas do tenant autenticado
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaAlertas'
+              examples:
+                vazia:
+                  value:
+                    itens: []
+                    pagina: 0
+                    tamanho: 20
+                    totalElementos: 0
+                    totalPaginas: 0
+                    totaisPorStatus:
+                      ativos: 0
+                      resolvidos: 0
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalida'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '406':
+          $ref: '#/components/responses/NaoAceitavel'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/ServicoIndisponivel'
+  /finops/alertas/{alertaId}:
+    parameters:
+      - $ref: '#/components/parameters/AlertaId'
+    get:
+      tags: [Alertas FinOps]
+      operationId: consultarAlertaFinOps
+      summary: Consulta o detalhe de um alerta
+      responses:
+        '200':
+          description: Alerta encontrado no tenant autenticado
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertaFinOps'
+        '400':
+          $ref: '#/components/responses/IdentificadorInvalido'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '404':
+          $ref: '#/components/responses/AlertaNaoEncontrado'
+        '406':
+          $ref: '#/components/responses/NaoAceitavel'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /finops/alertas/{alertaId}/resolucao:
+    parameters:
+      - $ref: '#/components/parameters/AlertaId'
+    patch:
+      tags: [Alertas FinOps]
+      operationId: resolverAlertaFinOps
+      summary: Marca um alerta como resolvido
+      description: >-
+        Operação idempotente e sem corpo. Quando o alerta já está resolvido,
+        mantém o instante original da resolução e retorna o recurso atual.
+      responses:
+        '200':
+          description: Alerta resolvido ou anteriormente resolvido
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertaFinOps'
+        '400':
+          $ref: '#/components/responses/IdentificadorInvalido'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/AcessoNegado'
+        '404':
+          $ref: '#/components/responses/AlertaNaoEncontrado'
+        '406':
+          $ref: '#/components/responses/NaoAceitavel'
+        '415':
+          $ref: '#/components/responses/TipoMidiaNaoSuportado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Access token com papel TENANT_ADMIN e claim company_id não vazio.
+  headers:
+    CacheControlNoStore:
+      description: Impede armazenamento de dados empresariais em caches compartilhados.
+      schema:
+        type: string
+        const: no-store
+  parameters:
+    AlertaId:
+      name: alertaId
+      in: path
+      required: true
+      description: Identificador opaco do alerta.
+      schema:
+        type: string
+        format: uuid
+    Status:
+      name: status
+      in: query
+      required: false
+      description: Quando omitido, inclui alertas ativos e resolvidos.
+      schema:
+        $ref: '#/components/schemas/StatusAlerta'
+    Categorias:
+      name: categorias
+      in: query
+      required: false
+      description: Lista sem repetição, separada por vírgula.
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 3
+        uniqueItems: true
+        items:
+          $ref: '#/components/schemas/CategoriaAlerta'
+    Severidades:
+      name: severidades
+      in: query
+      required: false
+      description: Lista sem repetição, separada por vírgula.
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 2
+        uniqueItems: true
+        items:
+          $ref: '#/components/schemas/SeveridadeAlerta'
+    PeriodoInicio:
+      name: periodoInicio
+      in: query
+      required: false
+      description: Competência inicial inclusiva. Deve ser usada com periodoFim.
+      schema:
+        $ref: '#/components/schemas/Periodo'
+    PeriodoFim:
+      name: periodoFim
+      in: query
+      required: false
+      description: Competência final inclusiva. Deve ser usada com periodoInicio.
+      schema:
+        $ref: '#/components/schemas/Periodo'
+    Pagina:
+      name: pagina
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 1000000
+        default: 0
+    Tamanho:
+      name: tamanho
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  schemas:
+    CategoriaAlerta:
+      type: string
+      enum: [ORCAMENTO, LICENCA, FATURA_AUSENTE]
+    SeveridadeAlerta:
+      type: string
+      enum: [AVISO, CRITICO]
+    StatusAlerta:
+      type: string
+      enum: [ATIVO, RESOLVIDO]
+    Periodo:
+      type: string
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      examples: ['2026-09']
+    EvidenciaAlerta:
+      type: object
+      additionalProperties: false
+      required: [chave, rotulo, valor, unidade]
+      properties:
+        chave:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: '^[a-z][A-Za-z0-9]*$'
+          examples: [percentualConsumido]
+        rotulo:
+          type: string
+          minLength: 1
+          maxLength: 120
+          examples: [Percentual consumido]
+        valor:
+          type: string
+          minLength: 1
+          maxLength: 500
+          examples: ['95.00']
+        unidade:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 30
+          examples: ['%', null]
+    AlertaFinOps:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - periodo
+        - categoria
+        - severidade
+        - status
+        - titulo
+        - causa
+        - evidencias
+        - acaoRecomendada
+        - referenciaOrigem
+        - criadoEm
+        - atualizadoEm
+        - resolvidoEm
+      properties:
+        id:
+          type: string
+          format: uuid
+        periodo:
+          $ref: '#/components/schemas/Periodo'
+        categoria:
+          $ref: '#/components/schemas/CategoriaAlerta'
+        severidade:
+          $ref: '#/components/schemas/SeveridadeAlerta'
+        status:
+          $ref: '#/components/schemas/StatusAlerta'
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 150
+        causa:
+          type: string
+          minLength: 1
+          maxLength: 500
+        evidencias:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/EvidenciaAlerta'
+        acaoRecomendada:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 1000
+        referenciaOrigem:
+          type: string
+          minLength: 1
+          maxLength: 150
+        criadoEm:
+          type: string
+          format: date-time
+        atualizadoEm:
+          type: string
+          format: date-time
+        resolvidoEm:
+          type: [string, 'null']
+          format: date-time
+      examples:
+        - id: 76ce9f80-319a-4d55-8a42-5cb78a4adfd8
+          periodo: 2026-09
+          categoria: ORCAMENTO
+          severidade: AVISO
+          status: ATIVO
+          titulo: Orçamento mensal próximo do limite
+          causa: O consumo acumulado atingiu 95% do orçamento mensal.
+          evidencias:
+            - chave: valorConsumido
+              rotulo: Valor consumido
+              valor: '9500.00'
+              unidade: BRL
+            - chave: limiteOrcamento
+              rotulo: Limite do orçamento
+              valor: '10000.00'
+              unidade: BRL
+            - chave: percentualConsumido
+              rotulo: Percentual consumido
+              valor: '95.00'
+              unidade: '%'
+          acaoRecomendada: Revisar o consumo previsto até o fechamento do período.
+          referenciaOrigem: budget:2026-09
+          criadoEm: '2026-09-15T15:00:00Z'
+          atualizadoEm: '2026-09-15T15:00:00Z'
+          resolvidoEm: null
+    TotaisPorStatus:
+      type: object
+      additionalProperties: false
+      required: [ativos, resolvidos]
+      properties:
+        ativos:
+          type: integer
+          format: int64
+          minimum: 0
+        resolvidos:
+          type: integer
+          format: int64
+          minimum: 0
+    PaginaAlertas:
+      type: object
+      additionalProperties: false
+      required:
+        - itens
+        - pagina
+        - tamanho
+        - totalElementos
+        - totalPaginas
+        - totaisPorStatus
+      properties:
+        itens:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AlertaFinOps'
+        pagina:
+          type: integer
+          minimum: 0
+        tamanho:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElementos:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPaginas:
+          type: integer
+          minimum: 0
+        totaisPorStatus:
+          $ref: '#/components/schemas/TotaisPorStatus'
+    Problema:
+      type: object
+      additionalProperties: true
+      required: [type, title, status, detail, instance, codigo]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          examples: [about:blank]
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+  responses:
+    RequisicaoInvalida:
+      description: Filtros, período ou paginação inválidos
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            detail: Verifique os filtros, o período e os limites de paginação.
+            instance: /api/v1/finops/alertas
+            codigo: CONSULTA_ALERTAS_INVALIDA
+    IdentificadorInvalido:
+      description: Identificador de alerta inválido
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            detail: O identificador do alerta é inválido.
+            instance: /api/v1/finops/alertas/valor-invalido
+            codigo: ALERTA_ID_INVALIDO
+    NaoAutenticado:
+      description: Token ausente, expirado ou inválido
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    AcessoNegado:
+      description: Papel sem acesso ou token sem escopo empresarial válido
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    AlertaNaoEncontrado:
+      description: Alerta ausente ou fora do tenant autenticado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Alerta não encontrado no escopo autorizado.
+            instance: /api/v1/finops/alertas/76ce9f80-319a-4d55-8a42-5cb78a4adfd8
+            codigo: ALERTA_NAO_ENCONTRADO
+    NaoAceitavel:
+      description: Cliente não aceita JSON
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    TipoMidiaNaoSuportado:
+      description: Tipo de mídia ou corpo não suportado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    ErroInterno:
+      description: Falha inesperada sem exposição de detalhes internos
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    ServicoIndisponivel:
+      description: Dependência temporariamente indisponível
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'

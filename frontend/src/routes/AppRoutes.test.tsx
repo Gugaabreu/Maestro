@@ -10,13 +10,14 @@ vi.mock('../pages/Profile', () => ({ Profile: () => <h1>Meu perfil</h1> }));
 vi.mock('../pages/admin/AdminDashboard', () => ({ AdminDashboard: () => <h1>Dashboard administrativo</h1> }));
 vi.mock('../pages/admin/PeopleAccessPage', () => ({ PeopleAccessPage: () => <h1>Pessoas e acessos</h1> }));
 vi.mock('../pages/admin/DepartmentsPage', () => ({ DepartmentsPage: () => <h1>Departamentos</h1> }));
+vi.mock('../pages/admin/FinOpsAlertsPage', () => ({ FinOpsAlertsPage: () => <h1>Alertas financeiros</h1> }));
 vi.mock('../pages/admin/ImportsPage', () => ({ ImportsPage: () => <h1>Importações</h1> }));
 vi.mock('../pages/manager/ManagerDashboard', () => ({ ManagerDashboard: () => <h1>Dashboard do gestor</h1> }));
 vi.mock('../pages/collaborator/CollaboratorDashboard', () => ({ CollaboratorDashboard: () => <h1>Dashboard do colaborador</h1> }));
 
-function user(role: AuthenticatedUser['role']): AuthenticatedUser {
+function user(role: AuthenticatedUser['role'], accessRole?: AuthenticatedUser['accessRole']): AuthenticatedUser {
   return {
-    id: 'EMP-001', name: 'Pessoa Teste', role,
+    id: 'EMP-001', name: 'Pessoa Teste', role, accessRole,
     company: { id: 'COMP-001', name: 'Empresa Teste' },
   };
 }
@@ -51,6 +52,19 @@ describe('AppRoutes', () => {
     renderRoutes('/admin/pessoas');
     expect(await screen.findByRole('heading', { name: 'Dashboard do colaborador' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Pessoas e acessos' })).not.toBeInTheDocument();
+  });
+
+  it('permite alertas somente ao administrador do tenant', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('ADMIN', 'TENANT_ADMIN') });
+    renderRoutes('/admin/alertas-finops');
+    expect(await screen.findByRole('heading', { name: 'Alertas financeiros' })).toBeInTheDocument();
+  });
+
+  it('impede que o administrador global acesse alertas de um tenant', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('ADMIN', 'PLATFORM_ADMIN') });
+    renderRoutes('/admin/alertas-finops');
+    expect(await screen.findByRole('heading', { name: 'Dashboard administrativo' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Alertas financeiros' })).not.toBeInTheDocument();
   });
 
   it('permite ao administrador consultar a tela de importações', async () => {

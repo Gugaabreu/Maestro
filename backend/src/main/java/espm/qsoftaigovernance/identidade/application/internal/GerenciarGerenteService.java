@@ -44,7 +44,8 @@ public class GerenciarGerenteService implements GerenciarGerenteUseCase {
         if (!usuario.ativo()) {
             throw new GerenteInvalidoException("Somente um funcionário ativo pode ser promovido a gerente");
         }
-        if (usuario.perfil() != PapelAcesso.COLLABORATOR) {
+        if (usuario.perfil() != PapelAcesso.COLLABORATOR
+                && usuario.perfil() != PapelAcesso.TENANT_USER) {
             throw new GerenteConflitoException("Somente COLLABORATOR pode ser promovido a gerente");
         }
         try {
