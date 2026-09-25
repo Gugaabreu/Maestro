@@ -14,9 +14,31 @@ A versão 1 cobre três categorias:
 | `LICENCA` | Uma licença está próxima do vencimento ou já expirou. |
 | `FATURA_AUSENTE` | A fatura esperada para o período não foi identificada. |
 
-O motor que gera os alertas e sua integração com os dados ingeridos serão implementados
-separadamente. Este documento fixa o contrato HTTP consumido pelo frontend e as regras
-de isolamento que a implementação deverá respeitar.
+O motor avalia diariamente os dados já persistidos pela plataforma. Ele não recebe
+arquivos nem depende de um fluxo de upload: orçamento, cobrança e licenças são lidos
+diretamente do banco de dados. Este documento também fixa o contrato HTTP consumido
+pelo frontend e as regras de isolamento aplicadas pela implementação.
+
+## Regras de geração
+
+| Categoria | Aviso | Crítico |
+| --- | --- | --- |
+| `ORCAMENTO` | Consumo a partir de 70% e abaixo de 90%. | Consumo a partir de 90%. |
+| `LICENCA` | Vencimento entre 6 e 30 dias, inclusive. | Vencimento em até 5 dias ou licença já vencida ainda ativa. |
+| `FATURA_AUSENTE` | Fornecedor esperado sem fatura no mês, após o quinto dia útil. | Não se aplica na versão 1. |
+
+Para fatura ausente, são dias úteis de segunda a sexta-feira, sem calendário de
+feriados. Um fornecedor é esperado quando teve cobrança na competência anterior ou
+possui licença ativa. A verificação começa no dia seguinte ao quinto dia útil.
+
+A avaliação é idempotente: executar o processo mais de uma vez não duplica o mesmo
+alerta. Mudanças de severidade são registradas no histórico. Um alerta resolvido não é
+reaberto automaticamente enquanto a mesma condição persistir; uma nova competência
+gera uma nova referência de alerta.
+
+Por padrão, a avaliação ocorre diariamente às `00:10 UTC`. O agendamento pode ser
+configurado com `FINOPS_ALERTS_CRON` e `FINOPS_ALERTS_TIME_ZONE`, ou desabilitado com
+`FINOPS_ALERTS_SCHEDULING_ENABLED=false`.
 
 ## Segurança e isolamento por empresa
 
@@ -188,11 +210,10 @@ próprio relógio. A operação é idempotente:
 
 O corpo de sucesso é a representação completa e atualizada do alerta.
 
-Caso uma avaliação futura detecte novamente a mesma condição, a regra de reabertura será
-responsabilidade do motor de alertas. A reabertura deve preservar o mesmo `id`, mudar o
-status para `ATIVO`, limpar `resolvidoEm` e atualizar `atualizadoEm`, mantendo o histórico
-de negócio necessário para auditoria em estrutura própria. O endpoint de resolução não
-executa a avaliação.
+Caso uma avaliação futura detecte novamente a mesma condição, o alerta permanece
+resolvido. O motor não o reabre automaticamente. Uma condição de outra competência
+possui nova referência e pode gerar um novo alerta. O endpoint de resolução não executa
+a avaliação.
 
 ## Exemplos das três categorias
 

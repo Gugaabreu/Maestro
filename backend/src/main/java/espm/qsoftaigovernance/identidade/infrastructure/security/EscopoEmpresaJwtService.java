@@ -134,6 +134,22 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         return true;
     }
 
+    @Override
+    public String empresaAdministrada() {
+        var jwt = token();
+        var papeis = jwt.getClaimAsStringList("roles");
+        var empresaId = jwt.getClaimAsString("company_id");
+        var autorizado = empresaId != null && papeis != null
+                && papeis.contains(PapelAcesso.TENANT_ADMIN.name())
+                && usuarios.consultar(empresaId, jwt.getSubject())
+                .filter(usuario -> usuario.ativo() && usuario.perfil() == PapelAcesso.TENANT_ADMIN)
+                .isPresent();
+        if (!autorizado) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "tenant-admin-scope");
+        }
+        return empresaId;
+    }
+
     private static boolean papelDeColaborador(String papel) {
         return PapelAcesso.COLLABORATOR.name().equals(papel)
                 || PapelAcesso.TENANT_USER.name().equals(papel);
