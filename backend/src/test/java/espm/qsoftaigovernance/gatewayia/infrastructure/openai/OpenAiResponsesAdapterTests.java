@@ -36,6 +36,93 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OpenAiResponsesAdapterTests {
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "401,AUTENTICACAO,false", "403,ACESSO_NEGADO,false", "408,TEMPO_ESGOTADO,true",
+            "409,INDISPONIVEL,true", "422,REQUISICAO_INVALIDA,false", "500,INDISPONIVEL,true"
+    })
+    void classificaErrosHttpSemExporCorpo(int status, Tipo tipo, boolean temporaria) {
+        configurarResiliencia(Duration.ofSeconds(2), 1, Duration.ofMillis(1), 5, Duration.ofMillis(100));
+        servidor.createContext("/v1/responses", e -> responder(e, status, "corpo externo sigiloso"));
+        assertThatThrownBy(() -> gerar(new SolicitacaoIa(null, "Entrada", 10)))
+                .isInstanceOfSatisfying(FalhaProvedorIaException.class, erro -> {
+                    assertThat(erro.tipo()).isEqualTo(tipo);
+                    assertThat(erro.temporaria()).isEqualTo(temporaria);
+                    assertThat(erro.codigoExterno()).isNull();
+                    assertThat(erro.requisicaoExternaId()).isEqualTo("req_teste");
+                    assertThat(erro.getMessage()).doesNotContain("sigiloso");
+                });
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"rate_limit_exceeded", "insufficient_quota", "credit_balance_exhausted", "organization_spend_limit_exceeded"})
+    void distingueRateLimitTemporarioDeQuotaEsgotada(String codigo) {
+        configurarResiliencia(Duration.ofSeconds(2), 2, Duration.ofMillis(1), 5, Duration.ofMillis(100));
+        var chamadas = new AtomicInteger();
+        servidor.createContext("/v1/responses", e -> {
+            chamadas.incrementAndGet();
+            responder(e, 429, "{\"error\":{\"code\":\"" + codigo + "\"}}");
+        });
+        boolean temporario = codigo.equals("rate_limit_exceeded");
+        assertThatThrownBy(() -> gerar(new SolicitacaoIa(null, "Entrada", 10)))
+                .isInstanceOfSatisfying(FalhaProvedorIaException.class, erro -> {
+                    assertThat(erro.tipo()).isEqualTo(Tipo.LIMITE);
+                    assertThat(erro.temporaria()).isEqualTo(temporario);
+                });
+        assertThat(chamadas.get()).isEqualTo(temporario ? 2 : 1);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"{}", "null", "{\"input_tokens\":null}", "{\"output_tokens\":2}", "{\"input_tokens\":1,\"output_tokens\":2}"})
+    void aceitaUsoDeTokensParcialSemInventarTotais(String uso) {
+        var raiz = jsonMapper.readTree(respostaConcluida("resp_partial"));
+        ((tools.jackson.databind.node.ObjectNode) raiz).set("usage", jsonMapper.readTree(uso));
+        servidor.createContext("/v1/responses", e -> responder(e, 200, raiz.toString()));
+        var resposta=gerar(new SolicitacaoIa(null,"Entrada",10));
+        assertThat(resposta.resultado()).isEqualTo(Resultado.CONCLUIDA);
+        if (resposta.usoTokens()!=null) assertThat(resposta.usoTokens().total()).isNull();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"\"dez\"", "1.5", "-1"})
+    void rejeitaContadorDeTokensInvalido(String valor) {
+        String corpo=respostaConcluida("resp_invalid").replace("\"input_tokens\": 1", "\"input_tokens\": " + valor);
+        servidor.createContext("/v1/responses", e -> responder(e,200,corpo));
+        assertThatThrownBy(() -> gerar(new SolicitacaoIa(null,"Entrada",10)))
+                .isInstanceOfSatisfying(FalhaProvedorIaException.class, erro -> assertThat(erro.tipo()).isEqualTo(Tipo.RESPOSTA_INVALIDA));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"max_output_tokens,LIMITE_TOKENS_SAIDA", "content_filter,FILTRO_DE_CONTEUDO", "desconhecido,OUTRO"})
+    void preservaMotivoDeRespostaIncompleta(String motivo, MotivoTermino esperado) {
+        var corpo=respostaConcluida("resp_incomplete").replace("\"completed\"", "\"incomplete\"")
+                .replace("\"usage\":", "\"incomplete_details\":{\"reason\":\""+motivo+"\"},\"usage\":");
+        servidor.createContext("/v1/responses", e -> responder(e,200,corpo));
+        var resposta=gerar(new SolicitacaoIa(null,"Entrada",10));
+        assertThat(resposta.resultado()).isEqualTo(Resultado.INCOMPLETA);
+        assertThat(resposta.motivoTermino()).isEqualTo(esperado);
+    }
+
+    @Test void concatenaTextosIgnorandoOutrosTiposDeSaida() {
+        String corpo="""
+                {"id":"resp_multi","model":"modelo","status":"completed","output":[
+                  {"type":"reasoning"},
+                  {"type":"message","content":[{"type":"other"},{"type":"output_text","text":"Primeiro"},
+                    {"type":"output_text","text":2},{"type":"output_text","text":"Segundo"}]}]}
+                """;
+        servidor.createContext("/v1/responses",e -> responder(e,200,corpo));
+        assertThat(gerar(new SolicitacaoIa(null,"Entrada",10)).texto()).isEqualTo("Primeiro\nSegundo");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"{}", "not-json", "{\"status\":\"queued\"}",
+            "{\"status\":\"completed\",\"output\":[]}",
+            "{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"x\"}]}]}"})
+    void rejeitaRespostaSemContratoMinimo(String corpo) {
+        servidor.createContext("/v1/responses",e -> responder(e,200,corpo));
+        assertThatThrownBy(() -> gerar(new SolicitacaoIa(null,"Entrada",10))).isInstanceOf(FalhaProvedorIaException.class);
+    }
+
     private static final String CHAVE = "chave-controlada-do-teste";
     private static final ContextoUsoIa CONTEXTO = new ContextoUsoIa("empresa-teste", "usuario-teste", null);
 
