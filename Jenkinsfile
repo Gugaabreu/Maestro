@@ -6,13 +6,13 @@ pipeline {
     }
 
     stages {
-        stage('Testes Backend') {
-            steps {
-                dir('backend') {
-                    bat 'mvnw.cmd -B test'
-                }
-            }
+        stage('Testes e cobertura Backend') {
+    steps {
+        dir('backend') {
+            bat 'mvnw.cmd -B clean verify'
         }
+    }
+}
 
         stage('Testes Frontend') {
             steps {
@@ -25,12 +25,21 @@ pipeline {
         }
     }
 
-    post {
-        always {
-            junit(
-                testResults: 'backend/target/surefire-reports/*.xml',
-                allowEmptyResults: true
-            )
-        }
+post {
+    always {
+        junit(
+            testResults: 'backend/target/surefire-reports/*.xml',
+            allowEmptyResults: true
+        )
+
+        publishHTML([
+            reportDir: 'backend/target/site/jacoco',
+            reportFiles: 'index.html',
+            reportName: 'Cobertura JaCoCo',
+            keepAll: true,
+            alwaysLinkToLastBuild: true,
+            allowMissing: true
+        ])
     }
+}
 }
