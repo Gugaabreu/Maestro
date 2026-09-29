@@ -32,14 +32,17 @@ post {
             allowEmptyResults: true
         )
 
-        publishHTML([
-            reportDir: 'backend/target/site/jacoco',
-            reportFiles: 'index.html',
-            reportName: 'Cobertura JaCoCo',
-            keepAll: true,
-            alwaysLinkToLastBuild: true,
-            allowMissing: true
-        ])
+        recordCoverage(
+            tools: [[
+                parser: 'JACOCO',
+                pattern: 'backend/target/site/jacoco/jacoco.xml'
+            ]],
+            id: 'jacoco',
+            name: 'Cobertura JaCoCo',
+            sourceCodeRetention: 'LAST_BUILD',
+            enabledForFailure: true,
+            failOnError: true
+        )
     }
 }
 }
