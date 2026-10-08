@@ -1,0 +1,84 @@
+# Cobertura do backend no Jenkins
+
+## Execução
+
+No diretório `backend`, com JDK 25 e Maven 3.9.12 ou superior:
+
+```powershell
+.\mvnw.cmd -B clean verify
+```
+
+O comando executa os testes, produz `target/site/jacoco/index.html` e
+`target/site/jacoco/jacoco.xml` e exige pelo menos 86% de linhas e 70% de branches.
+Os limites estão nas propriedades `coverage.minimum.line` e
+`coverage.minimum.branch` do `pom.xml`. O comando `test` sozinho não verifica
+esses limites; use `verify` para reproduzir a integração contínua.
+
+No Jenkins, o job deve usar Pipeline script from SCM, a credencial já existente
+`github-maestro-read`, Script Path `Jenkinsfile` e a branch desejada.
+Durante a validação deste trabalho, a branch é `*/Jenkins`.
+
+O pipeline publica testes JUnit, cobertura e os arquivos do relatório.
+São necessários Pipeline, Git, JUnit, Coverage e Forensics API
+(`discoverReferenceBuild`). Os passos de frontend usam Node/npm; nenhum teste
+novo precisa de chave de provedor ou chamada externa à OpenAI.
+
+## Travamento e histórico
+
+- Maven reprova cobertura inferior a 86% de linhas ou 70% de branches.
+- Jenkins aplica os mesmos mínimos e reprova queda de linhas ou branches em
+  relação ao build de referência encontrado por `discoverReferenceBuild()`.
+- O primeiro build de um job sem referência só oferece a comparação absoluta;
+  a comparação de evolução depende de um relatório anterior utilizável.
+- Relatório ausente ou inválido é falha de pipeline.
+- A cobertura é somente do backend Java. Os testes de frontend continuam
+  executando no pipeline, mas não entram nesses percentuais.
+- Não foram adicionadas exclusões de classes para elevar a cobertura.
+
+## Cenários acrescentados
+
+| Teste | Comportamento protegido |
+|---|---|
+| `MetricasJpaPersistenceTests` | Persistir, limpar o contexto e reler as cinco entidades; campos opcionais, datas e decimais |
+| `MetricasOperacionaisTests` | Valores negativos ignorados, zeros registrados, contador não negativo e categorias de alerta |
+| `PoliticasIaJdbcServiceTests` | CRUD, isolamento por empresa, vigência, custo desconhecido, limites inclusivos e alerta de violação |
+| `OpenAiPropertiesTests` | URLs e limites de configuração, ausência e sigilo da credencial |
+| `OpenAiResponsesAdapterTests` | Erros HTTP, quota, retentativas, respostas parciais, contadores inválidos e motivos de interrupção |
+| `GatewayContratosTests` | Solicitações, estados de resposta, consistência dos tokens e precisão monetária |
+| `MetadadoUsoIaValidacaoTests` | Coerência dos estados, precisão e descarte de identificadores externos inadequados |
+| `ValidacaoConsultasGatewayTests` | Entradas inválidas rejeitadas antes de consultar ou bloquear registros |
+| `CatalogoModelosJdbcServiceTests` | Existência de empresa/modelo, autorização e preços parcialmente disponíveis |
+
+Os testes JPA usam H2 com migrations e rollback por teste. O round-trip é
+verificado depois de `flush` e `clear`, evitando que o cache de primeiro nível
+mascare problemas de mapeamento. Isso não substitui os perfis de integração
+PostgreSQL já existentes. Os testes JDBC de políticas usam um relógio fixo e
+participam da transação de teste; os testes de endpoints existentes continuam
+protegendo o fluxo via Spring.
+
+## Referência inicial e continuidade
+
+O build Jenkins #6 tinha 392 testes, 83,60% de linhas e 66,14% de branches.
+A primeira execução completa desta ampliação passou com 563 testes, 87,86% de
+linhas e 75,23% de branches. A ampliação final do catálogo deve ser comparada
+usando o relatório de uma nova execução `clean verify`, sem acumular resultados
+de execuções parciais.
+
+As cinco entidades de métricas passaram de 0% para 100% de linhas.
+`MetricasOperacionais` e `OpenAiProperties` atingiram 100% de branches;
+`PoliticasIaJdbcService`, 98,98%; `OpenAiResponsesAdapter`, 85%.
+
+Ainda existem caminhos não exercitados. Priorizar segurança multi-tenant
+(`EscopoEmpresaJwtService`), administração de usuários e resiliência antes de
+elevar os limites globais. Refatorações de serviços complexos devem ser feitas
+em mudanças próprias, protegidas pelos novos testes. Complexidade somada por
+arquivo não deve ser interpretada como complexidade de um único método.
+
+Para testar o próprio bloqueio sem modificar a configuração versionada, depois
+de gerar o relatório:
+
+```powershell
+.\mvnw.cmd -B jacoco:check@jacoco-check '-Dcoverage.minimum.line=1.00'
+```
+
+Com cobertura abaixo de 100%, esse comando deve terminar em `BUILD FAILURE`.
