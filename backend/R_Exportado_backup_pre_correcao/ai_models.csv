@@ -1,0 +1,26 @@
+model_id,ai_tool_id,model_name,model_family,input_price_usd_per_1k_tokens,output_price_usd_per_1k_tokens,tipo_cobranca
+M01,T01,gpt-4o,GPT,0.005,0.015,Por_Token
+M02,T01,gpt-4o-mini,GPT,1.5e-4,6e-4,Por_Token
+M03,T02,claude-opus-4,Claude,0.015,0.075,Por_Token
+M04,T02,claude-sonnet-4,Claude,0.003,0.015,Por_Token
+M05,T03,gemini-1.5-pro,Gemini,0.00125,0.005,Por_Token
+M06,T03,gemini-1.5-flash,Gemini,7.5e-5,3e-4,Por_Token
+M07,T04,gpt-4o-copilot,GPT,0.005,0.015,Por_Token
+M08,T05,copilot-codex,Codex,0,0,Licenca_Fixa
+M09,T06,amazon-q-dev-model,Amazon Titan,0,0,Licenca_Fixa
+M10,T07,tabnine-base,Proprietario,0,0,Licenca_Fixa
+M11,T08,gpt-4o-m365,GPT,0.005,0.015,Por_Token
+M12,T09,notion-ai-model,Proprietario,0,0,Licenca_Fixa
+M13,T10,gpt-4o,GPT,0.005,0.015,Por_Token
+M14,T10,gpt-35-turbo,GPT,5e-4,0.0015,Por_Token
+M15,T11,anthropic.claude-3-sonnet,Claude,0.003,0.015,Por_Token
+M16,T11,amazon.titan-text-premier,Amazon Titan,5e-4,0.0015,Por_Token
+M17,T12,gemini-1.5-pro,Gemini,0.00125,0.005,Por_Token
+M18,T12,text-bison,PaLM,5e-4,0.0015,Por_Token
+M19,T13,gpt-4o,GPT,0.005,0.015,Por_Token
+M20,T13,gpt-4o-mini,GPT,1.5e-4,6e-4,Por_Token
+M21,T13,gpt-3.5-turbo,GPT,5e-4,0.0015,Por_Token
+M22,T14,claude-opus-4,Claude,0.015,0.075,Por_Token
+M23,T14,claude-sonnet-4,Claude,0.003,0.015,Por_Token
+M24,T14,claude-haiku-3.5,Claude,8e-4,0.004,Por_Token
+M25,T15,zendesk-ai-base,Proprietario,0,0,Licenca_Fixa

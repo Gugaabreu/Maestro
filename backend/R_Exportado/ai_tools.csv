@@ -1,0 +1,16 @@
+"ai_tool_id","tool_name","provider","tool_category","licensing_type","is_subscription"
+"T01","ChatGPT Enterprise","OpenAI","Assistente Generativo","POR USUARIO (ASSINATURA)",TRUE
+"T02","Claude for Work","Anthropic","Assistente Generativo","POR USUARIO (ASSINATURA)",TRUE
+"T03","Gemini for Google Workspace","Google","Assistente Generativo","POR USUARIO (ASSINATURA)",TRUE
+"T04","Microsoft Copilot Chat","Microsoft","Assistente Generativo","POR USUARIO (ASSINATURA)",TRUE
+"T05","GitHub Copilot","GitHub / Microsoft","Copiloto de Desenvolvimento","POR USUARIO (ASSINATURA)",TRUE
+"T06","Amazon Q Developer","Amazon Web Services","Copiloto de Desenvolvimento","POR USUARIO (ASSINATURA)",TRUE
+"T07","Tabnine","Tabnine","Copiloto de Desenvolvimento","POR USUARIO (ASSINATURA)",TRUE
+"T08","Microsoft 365 Copilot","Microsoft","IA Integrada a Produtividade","POR USUARIO (ASSINATURA)",TRUE
+"T09","Notion AI","Notion Labs","IA Integrada a Produtividade","POR USUARIO (ASSINATURA)",TRUE
+"T10","Azure OpenAI Service","Microsoft Azure","Plataforma Corporativa de IA","CONSUMO (PAY-AS-YOU-GO)",FALSE
+"T11","AWS Bedrock","Amazon Web Services","Plataforma Corporativa de IA","CONSUMO (PAY-AS-YOU-GO)",FALSE
+"T12","Google Vertex AI","Google Cloud","Plataforma Corporativa de IA","CONSUMO (PAY-AS-YOU-GO)",FALSE
+"T13","OpenAI API","OpenAI","API de Modelo","CONSUMO (PAY-AS-YOU-GO)",FALSE
+"T14","Anthropic API","Anthropic","API de Modelo","CONSUMO (PAY-AS-YOU-GO)",FALSE
+"T15","Zendesk Answer Bot AI","Zendesk","IA Integrada a Produtividade","POR USUARIO (ASSINATURA)",TRUE
