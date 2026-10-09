@@ -58,6 +58,9 @@ class EstruturaOrganizacionalServiceBranchTests {
     void normalizaCamposDaEmpresaEPermiteQuantidadeZero() {
         service.cadastrarEmpresa(new EmpresaEntrada(" e1 ", " Empresa ", " Tecnologia ", " M ", 0));
         verify(repository).criarEmpresa("e1", "Empresa", "Tecnologia", "M", 0);
+
+        service.atualizarEmpresa("e1", new EmpresaAlteracao("Empresa 2", "Serviços", "G", 20));
+        verify(repository).atualizarEmpresa("e1", "Empresa 2", "Serviços", "G", 20);
     }
 
     @Test
@@ -103,6 +106,11 @@ class EstruturaOrganizacionalServiceBranchTests {
         ));
         verify(repository).criarColaborador("e1", "u1", "d1", "c1", "Pleno", data, null, true);
         verify(repository).atualizarColaborador("e1", "u1", "d1", "c1", "Senior", data, "CC-1", false);
+
+        service.cadastrarColaborador("e1", new ColaboradorEntrada(
+                "u2", "d1", "c1", "Junior", data, null, true
+        ));
+        verify(repository).criarColaborador("e1", "u2", "d1", "c1", "Junior", data, null, true);
     }
 
     @Test
