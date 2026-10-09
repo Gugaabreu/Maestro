@@ -15,6 +15,7 @@ import org.w3c.dom.NodeList;
 class CoverageQualityGateConfigurationTests {
 
     private static final BigDecimal MINIMUM_REQUIRED_LINE_COVERAGE = new BigDecimal("0.80");
+    private static final BigDecimal MINIMUM_REQUIRED_BRANCH_COVERAGE = new BigDecimal("0.80");
 
     @Test
     void mavenMantemGateDeLinhasAcimaDeOitentaPorCentoSemExclusoes() throws Exception {
@@ -39,6 +40,21 @@ class CoverageQualityGateConfigurationTests {
                 .contains("actions/upload-artifact@v4")
                 .contains("backend/target/site/jacoco/")
                 .contains("backend/target/surefire-reports/");
+    }
+
+    @Test
+    void mavenMantemGateDeBranchesEmOitentaPorCentoSemExclusoes() throws Exception {
+        Document pom = readPom();
+
+        BigDecimal configuredMinimum = new BigDecimal(textOfFirst(
+                pom.getDocumentElement(), "coverage.minimum.branch"
+        ));
+        assertThat(configuredMinimum).isGreaterThanOrEqualTo(MINIMUM_REQUIRED_BRANCH_COVERAGE);
+
+        Element jacocoPlugin = findPlugin(pom, "org.jacoco", "jacoco-maven-plugin");
+        assertThat(jacocoPlugin).isNotNull();
+        assertThat(jacocoPlugin.getElementsByTagName("excludes").getLength()).isZero();
+        assertThat(jacocoPlugin.getTextContent()).contains("BRANCH", "${coverage.minimum.branch}");
     }
 
     private static Document readPom() throws Exception {
