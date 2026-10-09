@@ -1,0 +1,286 @@
+package espm.qsoftaigovernance.identidade.infrastructure.security;
+
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
+import espm.qsoftaigovernance.identidade.application.AuditarAutorizacaoUseCase;
+import espm.qsoftaigovernance.identidade.application.PapelAcesso;
+import espm.qsoftaigovernance.identidade.application.RecursoForaDoEscopoException;
+import espm.qsoftaigovernance.identidade.application.spi.UsuarioAdministracaoRepository;
+import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Cargo;
+import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Colaborador;
+import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Departamento;
+import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Empresa;
+import espm.qsoftaigovernance.organizacao.application.GerenciaOrganizacionalUseCase;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class EscopoEmpresaJwtServiceTests {
+
+    private static final String EMPRESA = "empresa-a";
+    private static final String OUTRA_EMPRESA = "empresa-b";
+    private static final String USUARIO = "usuario-1";
+    private static final String DEPARTAMENTO = "departamento-1";
+    private static final String FUNCIONARIO = "funcionario-1";
+
+    private GerenciaOrganizacionalUseCase gerencia;
+    private UsuarioAdministracaoRepository usuarios;
+    private AuditarAutorizacaoUseCase auditoria;
+    private EscopoEmpresaJwtService service;
+
+    @BeforeEach
+    void preparar() {
+        gerencia = mock(GerenciaOrganizacionalUseCase.class);
+        usuarios = mock(UsuarioAdministracaoRepository.class);
+        auditoria = mock(AuditarAutorizacaoUseCase.class);
+        service = new EscopoEmpresaJwtService(gerencia, usuarios, auditoria);
+    }
+
+    @AfterEach
+    void limparContexto() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\u0000", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})
+    void identificadorMalformadoPreservaPrecedenciaDaValidacao(String empresaId) {
+        assertThatCode(() -> service.exigirAcesso(empresaId)).doesNotThrowAnyException();
+        assertThatCode(() -> service.exigirConsultaCatalogo(empresaId)).doesNotThrowAnyException();
+        assertThatCode(() -> service.exigirAdministracaoCatalogo(empresaId)).doesNotThrowAnyException();
+        verify(usuarios, never()).consultar(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void rejeitaQuandoNaoExisteJwtAutenticado() {
+        assertThatThrownBy(() -> service.exigirAcesso(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void permiteTenantAdminAtivoComPapelCompativel() {
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        usuarioAtivo(PapelAcesso.TENANT_ADMIN);
+
+        assertThatCode(() -> service.exigirAcesso(EMPRESA)).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"COLLABORATOR", "TENANT_USER"})
+    void permiteAliasesDeColaboradorCompativeis(String papelJwt) {
+        autenticar(EMPRESA, papelJwt);
+        usuarioAtivo(PapelAcesso.TENANT_USER);
+
+        assertThatCode(() -> service.exigirAcesso(EMPRESA)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void negaCrossTenantEPapelIncompativelEAudita() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.TENANT_ADMIN);
+
+        assertThatThrownBy(() -> service.exigirAcesso(OUTRA_EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+        verify(auditoria).registrarNegado(USUARIO, EMPRESA, "tenant-scope");
+    }
+
+    @Test
+    void negaUsuarioInativoMesmoComClaimValido() {
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        when(usuarios.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(
+                new UsuarioAdministracaoRepository.Usuario(
+                        USUARIO, EMPRESA, "Pessoa", "pessoa@example.com", false, PapelAcesso.TENANT_ADMIN
+                )
+        ));
+
+        assertThatThrownBy(() -> service.exigirAcesso(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void falhaDaAuditoriaNaoConverteNegativaEmPermissao() {
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        doThrow(new IllegalStateException("auditoria indisponivel"))
+                .when(auditoria).registrarNegado(USUARIO, EMPRESA, "tenant-scope");
+
+        assertThatThrownBy(() -> service.exigirAcesso(OUTRA_EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void consultaCatalogoPermitePlatformAdminSemEmpresa() {
+        autenticar(null, PapelAcesso.PLATFORM_ADMIN.name());
+
+        assertThatCode(() -> service.exigirConsultaCatalogo(EMPRESA)).doesNotThrowAnyException();
+        verify(usuarios, never()).consultar(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MANAGER", "COLLABORATOR"})
+    void consultaCatalogoPermitePerfisTenantEsperados(String papel) {
+        var perfil = PapelAcesso.valueOf(papel);
+        autenticar(EMPRESA, papel);
+        usuarioAtivo(perfil);
+
+        assertThatCode(() -> service.exigirConsultaCatalogo(EMPRESA)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void consultaCatalogoNegaTenantAdminEClaimAusente() {
+        autenticar(null, PapelAcesso.TENANT_ADMIN.name());
+
+        assertThatThrownBy(() -> service.exigirConsultaCatalogo(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void administracaoCatalogoEPoliticasExigePlatformAdmin() {
+        autenticar(EMPRESA, PapelAcesso.PLATFORM_ADMIN.name());
+        assertThatCode(() -> service.exigirAdministracaoCatalogo(EMPRESA)).doesNotThrowAnyException();
+        assertThatCode(() -> service.exigirAdministracaoPoliticas(EMPRESA)).doesNotThrowAnyException();
+
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        assertThatThrownBy(() -> service.exigirAdministracaoCatalogo(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void alertasRetornaEscopoGlobalParaPlatformAdmin() {
+        autenticar(null, PapelAcesso.PLATFORM_ADMIN.name());
+
+        var contexto = service.exigirAcessoAlertas(EMPRESA);
+
+        assertThat(contexto.usuarioId()).isEqualTo(USUARIO);
+        assertThat(contexto.departamentoId()).isNull();
+    }
+
+    @Test
+    void alertasRetornaDepartamentoDoGerenteAtivo() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(gerenteAtivo()));
+
+        var contexto = service.exigirAcessoAlertas(EMPRESA);
+
+        assertThat(contexto.departamentoId()).isEqualTo(DEPARTAMENTO);
+    }
+
+    @Test
+    void alertasNegaCrossTenantEGerenteSemVinculoAtivo() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(OUTRA_EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void gerenciaPermiteSomenteSeuDepartamento() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(gerenteAtivo()));
+
+        assertThatCode(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, "departamento-2"))
+                .isInstanceOf(RecursoForaDoEscopoException.class);
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, " "))
+                .isInstanceOf(RecursoForaDoEscopoException.class);
+    }
+
+    @Test
+    void gerenciaNegaPapelEmpresaEVinculoInvalidos() {
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
+                .isInstanceOf(RecursoForaDoEscopoException.class);
+    }
+
+    @Test
+    void funcionarioPrecisaExistirNoDepartamentoGerenciado() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(gerenteAtivo()));
+        when(gerencia.consultarFuncionario(EMPRESA, DEPARTAMENTO, FUNCIONARIO))
+                .thenReturn(Optional.of(colaborador(FUNCIONARIO, true)));
+
+        assertThatCode(() -> service.exigirGerenciaSobreFuncionario(EMPRESA, DEPARTAMENTO, FUNCIONARIO))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> service.exigirGerenciaSobreFuncionario(EMPRESA, DEPARTAMENTO, "ausente"))
+                .isInstanceOf(RecursoForaDoEscopoException.class);
+        assertThatThrownBy(() -> service.exigirGerenciaSobreFuncionario(EMPRESA, DEPARTAMENTO, " "))
+                .isInstanceOf(RecursoForaDoEscopoException.class);
+    }
+
+    @Test
+    void empresaAdministradaExigeTenantAdminAtivo() {
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        usuarioAtivo(PapelAcesso.TENANT_ADMIN);
+        assertThat(service.empresaAdministrada()).isEqualTo(EMPRESA);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        assertThatThrownBy(() -> service.empresaAdministrada())
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    private void autenticar(String empresaId, String... papeis) {
+        var builder = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .subject(USUARIO)
+                .issuedAt(Instant.parse("2026-01-01T00:00:00Z"))
+                .expiresAt(Instant.parse("2030-01-01T00:00:00Z"))
+                .claim("roles", List.of(papeis));
+        if (empresaId != null) {
+            builder.claim("company_id", empresaId);
+        }
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(builder.build()));
+    }
+
+    private void usuarioAtivo(PapelAcesso perfil) {
+        when(usuarios.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(
+                new UsuarioAdministracaoRepository.Usuario(
+                        USUARIO, EMPRESA, "Pessoa", "pessoa@example.com", true, perfil
+                )
+        ));
+    }
+
+    private GerenciaOrganizacionalUseCase.Gerente gerenteAtivo() {
+        return new GerenciaOrganizacionalUseCase.Gerente(colaborador(USUARIO, true), true);
+    }
+
+    private Colaborador colaborador(String id, boolean ativo) {
+        var empresa = new Empresa(EMPRESA, "Empresa", "Tecnologia", "M", 10);
+        var departamento = new Departamento(DEPARTAMENTO, "Engenharia", empresa);
+        var cargo = new Cargo("cargo-1", "Pessoa Desenvolvedora", empresa);
+        return new Colaborador(
+                id, empresa, departamento, cargo, "PLENO", LocalDate.of(2025, 1, 1), "CC-1", ativo
+        );
+    }
+}

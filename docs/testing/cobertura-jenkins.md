@@ -9,13 +9,14 @@ No diretório `backend`, com JDK 25 e Maven 3.9.12 ou superior:
 ```
 
 O comando executa os testes, produz `target/site/jacoco/index.html` e
-`target/site/jacoco/jacoco.xml` e exige pelo menos 86% de linhas e 70% de branches.
+`target/site/jacoco/jacoco.xml` e exige pelo menos 86% de linhas e 80% de branches.
 Os limites estão nas propriedades `coverage.minimum.line` e
 `coverage.minimum.branch` do `pom.xml`. O comando `test` sozinho não verifica
 esses limites; use `verify` para reproduzir a integração contínua.
 
 O requisito da Sprint 3 é de pelo menos 80% de linhas. O projeto mantém o limite
 mais rigoroso de 86% para preservar a margem já alcançada e impedir regressões.
+Para branches, o requisito e o quality gate da Sprint 3 são de 80%.
 
 ## Escopo e exclusões
 
@@ -48,7 +49,7 @@ novo precisa de chave de provedor ou chamada externa à OpenAI.
 
 ## Travamento e histórico
 
-- Maven reprova cobertura inferior a 86% de linhas ou 70% de branches.
+- Maven reprova cobertura inferior a 86% de linhas ou 80% de branches.
 - Jenkins aplica os mesmos mínimos e reprova queda de linhas ou branches em
   relação ao build de referência encontrado por `discoverReferenceBuild()`.
 - O primeiro build de um job sem referência só oferece a comparação absoluta;
@@ -71,6 +72,8 @@ novo precisa de chave de provedor ou chamada externa à OpenAI.
 | `MetadadoUsoIaValidacaoTests` | Coerência dos estados, precisão e descarte de identificadores externos inadequados |
 | `ValidacaoConsultasGatewayTests` | Entradas inválidas rejeitadas antes de consultar ou bloquear registros |
 | `CatalogoModelosJdbcServiceTests` | Existência de empresa/modelo, autorização e preços parcialmente disponíveis |
+| `EscopoEmpresaJwtServiceTests` | RBAC, isolamento cross-tenant, papéis permitidos e negados, departamento, funcionário e falha segura da auditoria |
+| `AutenticacaoServiceBranchTests` | Login, bloqueio, senha fora do limite, refresh, revogação, logout, origem ausente e configurações inválidas |
 
 Os testes JPA usam H2 com migrations e rollback por teste. O round-trip é
 verificado depois de `flush` e `clear`, evitando que o cache de primeiro nível
@@ -85,6 +88,9 @@ protegendo o fluxo via Spring.
 |---|---:|---:|---:|---|
 | Jenkins #6, antes da ampliação | 392 | 83,60% | 66,14% | Linhas acima de 80%, branches abaixo do gate atual |
 | Primeira execução completa após a ampliação | 563 | 87,86% | 75,23% | Aprovada nos gates de 86% e 70% |
+| Baseline da S3.13 | 563 | 87,86% | 75,23% | Referência anterior à elevação do gate de branches para 80% |
+| Jenkins #6 após primeira ampliação da S3.13 | — | — | 77,24% (1503/1946) | Abaixo do gate; faltavam 54 branches cobertos |
+| Jenkins #7 após segunda ampliação da S3.13 | — | 89,03% | 79,34% | Abaixo do gate por aproximadamente 13 branches |
 
 A ampliação final do catálogo deve ser comparada usando o relatório de uma nova
 execução `clean verify`, sem acumular resultados de execuções parciais. O XML e
@@ -94,11 +100,26 @@ As cinco entidades de métricas passaram de 0% para 100% de linhas.
 `MetricasOperacionais` e `OpenAiProperties` atingiram 100% de branches;
 `PoliticasIaJdbcService`, 98,98%; `OpenAiResponsesAdapter`, 85%.
 
-Ainda existem caminhos não exercitados. Priorizar segurança multi-tenant
-(`EscopoEmpresaJwtService`), administração de usuários e resiliência antes de
-elevar os limites globais. Refatorações de serviços complexos devem ser feitas
+Na S3.13, testes unitários direcionados passaram a cobrir 88 branches de
+`EscopoEmpresaJwtService` e 72 branches de `AutenticacaoService`. O percentual
+global oficial deve ser registrado a partir do próximo `clean verify` do Jenkins,
+sem somar relatórios de execuções parciais. Ainda existem caminhos não exercitados;
+administração de usuários e resiliência permanecem como prioridades. Refatorações
+de serviços complexos devem ser feitas
 em mudanças próprias, protegidas pelos novos testes. Complexidade somada por
 arquivo não deve ser interpretada como complexidade de um único método.
+
+Após o Jenkins #6 registrar 77,24%, foram acrescentados testes direcionados para
+`AdministrarUsuarioService` e `EstruturaOrganizacionalService`. A execução unitária
+passou a exercitar 53 e 36 branches dessas classes, respectivamente. Esses 89
+caminhos adicionais oferecem margem sobre os 54 que faltavam; o percentual global
+continua sujeito à confirmação por uma nova execução completa do Jenkins.
+
+Após o Jenkins #7 registrar 79,34%, foram cobertos mais 15 branches que ainda
+faltavam em `AdministrarUsuarioService` e `EstruturaOrganizacionalService`, além
+de 34 caminhos direcionados de `GerenciarMeuPerfilService`. A validação local
+das três suítes executou 39 testes sem falhas. O resultado oficial permanece o
+da próxima execução completa do Jenkins.
 
 Para testar o próprio bloqueio sem modificar a configuração versionada, depois
 de gerar o relatório:
