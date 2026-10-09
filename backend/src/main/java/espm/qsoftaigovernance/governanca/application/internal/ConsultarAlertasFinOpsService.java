@@ -47,17 +47,44 @@ public class ConsultarAlertasFinOpsService implements ConsultarAlertasFinOpsUseC
     }
 
     private static void validar(String empresaId, ConsultaAlertasFinOps consulta) {
-        if (empresaId == null || empresaId.isBlank() || consulta == null
-                || consulta.pagina() < 0 || consulta.pagina() > 1_000_000
-                || consulta.tamanho() < 1 || consulta.tamanho() > 100
-                || consulta.categorias() == null || consulta.severidades() == null) {
+        validarEmpresa(empresaId);
+        if (consulta == null) throw new ConsultaAlertasFinOpsInvalidaException();
+        validarPaginacao(consulta);
+        validarFiltros(consulta);
+        validarPeriodo(consulta);
+    }
+
+    private static void validarEmpresa(String empresaId) {
+        if (empresaId == null || empresaId.isBlank()) {
             throw new ConsultaAlertasFinOpsInvalidaException();
         }
+    }
+
+    private static void validarPaginacao(ConsultaAlertasFinOps consulta) {
+        if (consulta.pagina() < 0 || consulta.pagina() > 1_000_000) {
+            throw new ConsultaAlertasFinOpsInvalidaException();
+        }
+        if (consulta.tamanho() < 1 || consulta.tamanho() > 100) {
+            throw new ConsultaAlertasFinOpsInvalidaException();
+        }
+    }
+
+    private static void validarFiltros(ConsultaAlertasFinOps consulta) {
+        if (consulta.categorias() == null || consulta.severidades() == null) {
+            throw new ConsultaAlertasFinOpsInvalidaException();
+        }
+    }
+
+    private static void validarPeriodo(ConsultaAlertasFinOps consulta) {
         var inicio = consulta.periodoInicio();
         var fim = consulta.periodoFim();
-        if ((inicio == null) != (fim == null)
-                || (inicio != null && (inicio.isAfter(fim)
-                || ChronoUnit.MONTHS.between(inicio, fim) + 1 > 24))) {
+        if ((inicio == null) != (fim == null)) {
+            throw new ConsultaAlertasFinOpsInvalidaException();
+        }
+        if (inicio != null && inicio.isAfter(fim)) {
+            throw new ConsultaAlertasFinOpsInvalidaException();
+        }
+        if (inicio != null && ChronoUnit.MONTHS.between(inicio, fim) + 1 > 24) {
             throw new ConsultaAlertasFinOpsInvalidaException();
         }
     }
