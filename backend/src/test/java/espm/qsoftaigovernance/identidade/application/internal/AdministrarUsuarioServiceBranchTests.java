@@ -108,6 +108,8 @@ class AdministrarUsuarioServiceBranchTests {
 
     @Test
     void atualizacaoRejeitaUsuarioAusenteETransicoesDePerfil() {
+        assertThatThrownBy(() -> service.atualizar("e1", "u1", null))
+                .isInstanceOf(DadosUsuarioInvalidosException.class);
         when(usuarios.consultar("e1", "u1")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.atualizar("e1", "u1", atualizacao(PapelAcesso.COLLABORATOR, true, "d1")))
                 .isInstanceOf(UsuarioNaoEncontradoException.class);
@@ -132,6 +134,62 @@ class AdministrarUsuarioServiceBranchTests {
 
         assertThatThrownBy(() -> service.atualizar("e1", "u1", atualizacao(PapelAcesso.MANAGER, true, "d2")))
                 .isInstanceOf(DadosUsuarioInvalidosException.class);
+    }
+
+    @Test
+    void gerentePodeSerAtualizadoNoMesmoDepartamentoEDesativado() {
+        var colaboradorAtual = colaborador("u1", "d1", true);
+        var colaboradorAtualizado = colaborador("u1", "d1", false);
+        when(usuarios.consultar("e1", "u1")).thenReturn(Optional.of(usuario(PapelAcesso.MANAGER, true)));
+        when(organizacao.consultarColaborador("e1", "u1")).thenReturn(Optional.of(colaboradorAtual));
+        when(organizacao.atualizarColaborador(eq("e1"), eq("u1"), any())).thenReturn(colaboradorAtualizado);
+        when(usuarios.atualizar(
+                eq("u1"), eq("e1"), eq("Pessoa Teste"), eq("pessoa@example.com"),
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(PapelAcesso.MANAGER)
+        )).thenReturn(usuario(PapelAcesso.MANAGER, false));
+
+        var resultado = service.atualizar("e1", "u1", atualizacao(PapelAcesso.MANAGER, false, "d1"));
+
+        assertThat(resultado.ativo()).isFalse();
+        verify(gerencia).removerCondicaoPrincipal("e1", "u1");
+        verify(usuarios).revogarRefreshTokens("u1", AGORA);
+    }
+
+    @Test
+    void gerenteAtivoNoMesmoDepartamentoMantemCondicaoPrincipal() {
+        var colaborador = colaborador("u1", "d1", true);
+        when(usuarios.consultar("e1", "u1")).thenReturn(Optional.of(usuario(PapelAcesso.MANAGER, true)));
+        when(organizacao.consultarColaborador("e1", "u1")).thenReturn(Optional.of(colaborador));
+        when(organizacao.atualizarColaborador(eq("e1"), eq("u1"), any())).thenReturn(colaborador);
+        when(usuarios.atualizar(any(), any(), any(), any(), any(), eq(true), eq(PapelAcesso.MANAGER)))
+                .thenReturn(usuario(PapelAcesso.MANAGER, true));
+
+        service.atualizar("e1", "u1", atualizacao(PapelAcesso.MANAGER, true, "d1"));
+
+        verify(gerencia, never()).removerCondicaoPrincipal(any(), any());
+    }
+
+    @Test
+    void colaboradorPodeSerAtualizadoComSenhaOpcionalPreenchida() {
+        var colaborador = colaborador("u1", "d1", true);
+        when(usuarios.consultar("e1", "u1")).thenReturn(Optional.of(usuario(PapelAcesso.COLLABORATOR, true)));
+        when(organizacao.atualizarColaborador(eq("e1"), eq("u1"), any())).thenReturn(colaborador);
+        when(usuarios.atualizar(
+                eq("u1"), eq("e1"), eq("u1"), eq("pessoa@example.com"),
+                eq("nova-senha-segura"), eq(true), eq(PapelAcesso.COLLABORATOR)
+        )).thenReturn(usuario(PapelAcesso.COLLABORATOR, true));
+        var base = atualizacao(PapelAcesso.COLLABORATOR, true, "d1");
+        var comando = new AtualizarUsuario(
+                base.departamentoId(), base.cargoId(), base.senioridade(), base.dataContratacao(),
+                base.centroCusto(), null, base.email(), "nova-senha-segura", base.perfil(), base.ativo()
+        );
+
+        service.atualizar("e1", "u1", comando);
+
+        verify(usuarios).atualizar(
+                "u1", "e1", "u1", "pessoa@example.com", "nova-senha-segura", true,
+                PapelAcesso.COLLABORATOR
+        );
     }
 
     @Test
@@ -166,6 +224,30 @@ class AdministrarUsuarioServiceBranchTests {
         when(usuarios.consultar("e1", "u1")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.consultar("e1", "u1"))
                 .isInstanceOf(UsuarioNaoEncontradoException.class);
+    }
+
+    @Test
+    void consultaRetornaDetalheQuandoCadastrosSaoConsistentes() {
+        when(organizacao.consultarColaborador("e1", "u1"))
+                .thenReturn(Optional.of(colaborador("u1", "d1", true)));
+        when(usuarios.consultar("e1", "u1"))
+                .thenReturn(Optional.of(usuario(PapelAcesso.COLLABORATOR, true)));
+
+        assertThat(service.consultar("e1", "u1")).isPresent();
+    }
+
+    @Test
+    void validacaoDistingueEmailNuloVazioLongoESemArroba() {
+        var base = cadastro(PapelAcesso.COLLABORATOR, "senha-segura-1");
+        for (String email : new String[]{null, " ", "x".repeat(321), "sem-arroba"}) {
+            var comando = new CadastrarUsuario(
+                    base.id(), base.empresaId(), base.departamentoId(), base.cargoId(), base.senioridade(),
+                    base.dataContratacao(), base.centroCusto(), base.nomeCompleto(), email, base.senha(),
+                    base.perfil(), base.ativo()
+            );
+            assertThatThrownBy(() -> service.cadastrar(comando))
+                    .isInstanceOf(DadosUsuarioInvalidosException.class);
+        }
     }
 
     @Test
