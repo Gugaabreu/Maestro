@@ -89,6 +89,7 @@ protegendo o fluxo via Spring.
 | Jenkins #6, antes da ampliação | 392 | 83,60% | 66,14% | Linhas acima de 80%, branches abaixo do gate atual |
 | Primeira execução completa após a ampliação | 563 | 87,86% | 75,23% | Aprovada nos gates de 86% e 70% |
 | Baseline da S3.13 | 563 | 87,86% | 75,23% | Referência anterior à elevação do gate de branches para 80% |
+| Jenkins #6 após primeira ampliação da S3.13 | — | — | 77,24% (1503/1946) | Abaixo do gate; faltavam 54 branches cobertos |
 
 A ampliação final do catálogo deve ser comparada usando o relatório de uma nova
 execução `clean verify`, sem acumular resultados de execuções parciais. O XML e
@@ -106,6 +107,12 @@ administração de usuários e resiliência permanecem como prioridades. Refator
 de serviços complexos devem ser feitas
 em mudanças próprias, protegidas pelos novos testes. Complexidade somada por
 arquivo não deve ser interpretada como complexidade de um único método.
+
+Após o Jenkins #6 registrar 77,24%, foram acrescentados testes direcionados para
+`AdministrarUsuarioService` e `EstruturaOrganizacionalService`. A execução unitária
+passou a exercitar 53 e 36 branches dessas classes, respectivamente. Esses 89
+caminhos adicionais oferecem margem sobre os 54 que faltavam; o percentual global
+continua sujeito à confirmação por uma nova execução completa do Jenkins.
 
 Para testar o próprio bloqueio sem modificar a configuração versionada, depois
 de gerar o relatório:
