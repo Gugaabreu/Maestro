@@ -1,4 +1,4 @@
-# Cobertura do backend no Jenkins
+# Cobertura do backend no CI
 
 ## Execução
 
@@ -13,6 +13,29 @@ O comando executa os testes, produz `target/site/jacoco/index.html` e
 Os limites estão nas propriedades `coverage.minimum.line` e
 `coverage.minimum.branch` do `pom.xml`. O comando `test` sozinho não verifica
 esses limites; use `verify` para reproduzir a integração contínua.
+
+O requisito da Sprint 3 é de pelo menos 80% de linhas. O projeto mantém o limite
+mais rigoroso de 86% para preservar a margem já alcançada e impedir regressões.
+
+## Escopo e exclusões
+
+- O JaCoCo mede todas as classes compiladas de `backend/src/main/java` que possuem
+  código executável.
+- Não há configuração de `excludes` no plugin JaCoCo.
+- Código gerado, migrations SQL, arquivos de configuração e `package-info.java`
+  não são removidos por uma lista artificial para elevar o percentual; eles não
+  representam classes produtivas executáveis no relatório.
+- Testes devem verificar comportamento observável. Executar linhas sem validar
+  resultado, autorização, persistência ou erro não é aceito como estratégia de
+  cobertura.
+
+## GitHub Actions
+
+O workflow `.github/workflows/java-25-build.yml` executa `clean verify`, portanto
+o mesmo `jacoco:check` usado localmente reprova o build abaixo dos limites do
+`pom.xml`. Ao final, mesmo em caso de falha, o workflow tenta publicar o artefato
+`backend-jacoco-report`, contendo o relatório HTML/XML/CSV do JaCoCo e os
+relatórios do Surefire. O artefato é mantido por 14 dias.
 
 No Jenkins, o job deve usar Pipeline script from SCM, a credencial já existente
 `github-maestro-read`, Script Path `Jenkinsfile` e a branch desejada.
@@ -56,13 +79,16 @@ PostgreSQL já existentes. Os testes JDBC de políticas usam um relógio fixo e
 participam da transação de teste; os testes de endpoints existentes continuam
 protegendo o fluxo via Spring.
 
-## Referência inicial e continuidade
+## Baseline e continuidade
 
-O build Jenkins #6 tinha 392 testes, 83,60% de linhas e 66,14% de branches.
-A primeira execução completa desta ampliação passou com 563 testes, 87,86% de
-linhas e 75,23% de branches. A ampliação final do catálogo deve ser comparada
-usando o relatório de uma nova execução `clean verify`, sem acumular resultados
-de execuções parciais.
+| Referência | Testes | Linhas | Branches | Situação |
+|---|---:|---:|---:|---|
+| Jenkins #6, antes da ampliação | 392 | 83,60% | 66,14% | Linhas acima de 80%, branches abaixo do gate atual |
+| Primeira execução completa após a ampliação | 563 | 87,86% | 75,23% | Aprovada nos gates de 86% e 70% |
+
+A ampliação final do catálogo deve ser comparada usando o relatório de uma nova
+execução `clean verify`, sem acumular resultados de execuções parciais. O XML e
+o CSV do artefato são as fontes oficiais para registrar novos baselines.
 
 As cinco entidades de métricas passaram de 0% para 100% de linhas.
 `MetricasOperacionais` e `OpenAiProperties` atingiram 100% de branches;
