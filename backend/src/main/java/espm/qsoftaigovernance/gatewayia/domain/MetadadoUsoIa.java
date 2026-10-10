@@ -24,9 +24,7 @@ public record MetadadoUsoIa(
 ) {
 
     public MetadadoUsoIa {
-        if (id == null || ocorridoEm == null) {
-            throw new IllegalArgumentException("Identificador e timestamp do metadado são obrigatórios");
-        }
+        validarIdentificacao(id, ocorridoEm);
         tenantId = textoObrigatorio(tenantId, "tenant", 64);
         usuarioId = textoObrigatorio(usuarioId, "usuário", 64);
         provedor = textoObrigatorio(provedor, "provedor", 100);
@@ -35,13 +33,29 @@ public record MetadadoUsoIa(
         validarNaoNegativo(tokensSaida, "tokens de saída");
         validarDecimalNaoNegativo(custoUsd, "custo", 8);
         validarDecimalNaoNegativo(latenciaMs, "latência", 3);
-        if (status == null) {
-            throw new IllegalArgumentException("O status do metadado é obrigatório");
-        }
+        validarStatusObrigatorio(status);
         tipoErro = textoOpcional(tipoErro, "tipo de erro", 64);
         codigoErro = identificadorTecnicoOpcional(codigoErro, 100);
         requisicaoExternaId = identificadorTecnicoOpcional(requisicaoExternaId, 512);
+        validarCoerencia(status, latenciaMs, categoriaRisco, tipoErro, codigoErro);
+    }
 
+    private static void validarIdentificacao(UUID id, Instant ocorridoEm) {
+        if (id == null || ocorridoEm == null) {
+            throw new IllegalArgumentException("Identificador e timestamp do metadado são obrigatórios");
+        }
+    }
+
+    private static void validarStatusObrigatorio(Status status) {
+        if (status == null) {
+            throw new IllegalArgumentException("O status do metadado é obrigatório");
+        }
+    }
+
+    private static void validarCoerencia(
+            Status status, BigDecimal latenciaMs, CategoriaRisco categoriaRisco,
+            String tipoErro, String codigoErro
+    ) {
         if (status == Status.CONCLUIDA && latenciaMs == null) {
             throw new IllegalArgumentException("Uma chamada concluída deve possuir latência");
         }

@@ -91,33 +91,47 @@ public class AlertasFinOpsJdbcService implements AlertasFinOpsUseCase {
     @Transactional
     public Alerta alterarEstado(String empresaId, String departamentoId, UUID alertaId,
                                 String usuarioId, AlteracaoEstado alteracao) {
+        validarAlteracao(alteracao);
+        var parametros = parametrosEscopo(empresaId, departamentoId).addValue("alertaId", alertaId);
+        var atual = buscarStatusAtual(departamentoId, parametros);
+        validarTransicao(atual, alteracao.status());
+        if (atual == alteracao.status()) return consultarObrigatorio(empresaId, departamentoId, alertaId);
+
+        parametros.addValue("usuarioId", usuarioId)
+                .addValue("agora", Timestamp.from(clock.instant()))
+                .addValue("observacao", normalizarObservacao(alteracao.observacao()));
+        atualizarStatus(alteracao.status(), parametros);
+        return consultarObrigatorio(empresaId, departamentoId, alertaId);
+    }
+
+    private static void validarAlteracao(AlteracaoEstado alteracao) {
         if (alteracao == null || alteracao.status() == null || alteracao.status() == Status.ABERTO) {
             throw new AlertaFinOpsInvalidoException("O novo status deve ser RECONHECIDO ou RESOLVIDO");
         }
         if (alteracao.observacao() != null && alteracao.observacao().length() > 500) {
             throw new AlertaFinOpsInvalidoException("A observação deve possuir no máximo 500 caracteres");
         }
+    }
+
+    private Status buscarStatusAtual(String departamentoId, MapSqlParameterSource parametros) {
         var where = new StringBuilder(" WHERE a.company_id = :empresaId AND a.alert_id = :alertaId");
-        var parametros = parametrosEscopo(empresaId, departamentoId).addValue("alertaId", alertaId);
         acrescentarEscopoDepartamento(where, departamentoId);
         var bloqueados = jdbc.query("SELECT a.alert_status FROM ai_governance_alerts a" + where + " FOR UPDATE",
                 parametros, (resultado, linha) -> Status.valueOf(resultado.getString(1)));
         if (bloqueados.isEmpty()) {
             throw new AlertaFinOpsNaoEncontradoException();
         }
-        var atual = bloqueados.getFirst();
-        if (atual == Status.RESOLVIDO && alteracao.status() != Status.RESOLVIDO) {
+        return bloqueados.getFirst();
+    }
+
+    private static void validarTransicao(Status atual, Status solicitado) {
+        if (atual == Status.RESOLVIDO && solicitado != Status.RESOLVIDO) {
             throw new AlertaFinOpsInvalidoException("Um alerta resolvido não pode retornar a um estado anterior");
         }
-        if (atual == alteracao.status()) {
-            return consultar(empresaId, departamentoId, alertaId)
-                    .orElseThrow(AlertaFinOpsNaoEncontradoException::new);
-        }
+    }
 
-        parametros.addValue("usuarioId", usuarioId)
-                .addValue("agora", Timestamp.from(clock.instant()))
-                .addValue("observacao", normalizarObservacao(alteracao.observacao()));
-        if (alteracao.status() == Status.RECONHECIDO) {
+    private void atualizarStatus(Status status, MapSqlParameterSource parametros) {
+        if (status == Status.RECONHECIDO) {
             jdbc.update("""
                     UPDATE ai_governance_alerts
                     SET alert_status = 'RECONHECIDO', acknowledged_at = :agora, acknowledged_by = :usuarioId
@@ -131,6 +145,9 @@ public class AlertasFinOpsJdbcService implements AlertasFinOpsUseCase {
                     WHERE company_id = :empresaId AND alert_id = :alertaId
                     """, parametros);
         }
+    }
+
+    private Alerta consultarObrigatorio(String empresaId, String departamentoId, UUID alertaId) {
         return consultar(empresaId, departamentoId, alertaId)
                 .orElseThrow(AlertaFinOpsNaoEncontradoException::new);
     }

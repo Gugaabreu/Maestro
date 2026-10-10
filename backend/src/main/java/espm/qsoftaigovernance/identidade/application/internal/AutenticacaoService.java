@@ -68,33 +68,15 @@ public class AutenticacaoService implements AutenticacaoUseCase, ConsultarAudito
     @Override
     @Transactional(noRollbackFor = AutenticacaoInvalidaException.class)
     public Sessao autenticar(Credenciais credenciais, String origem) {
-        if (credenciais == null || credenciais.email() == null || credenciais.senha() == null) {
-            throw new AutenticacaoInvalidaException();
-        }
-
+        validarCredenciais(credenciais);
         var emailNormalizado = normalizarEmail(credenciais.email());
         var agora = clock.instant();
         var usuario = repository.buscarUsuarioPorEmailParaAtualizacao(emailNormalizado);
+        rejeitarSeBloqueado(usuario, emailNormalizado, origem, agora);
+        var senha = verificarSenha(credenciais.senha(), usuario);
 
-        if (usuario.filter(conta -> conta.estaBloqueadoEm(agora)).isPresent()) {
-            registrarEvento(usuario.orElseThrow(), emailNormalizado, LOGIN, BLOCKED, origem, agora);
-            throw new AutenticacaoInvalidaException();
-        }
-
-        var senhaDentroDoLimite = credenciais.senha().getBytes(StandardCharsets.UTF_8).length <= MAX_SENHA_BYTES;
-        var senhaValida = verificadorSenha.corresponde(
-                senhaDentroDoLimite ? credenciais.senha() : SENHA_COMPARACAO_INVALIDA,
-                usuario.map(AutenticacaoRepository.Usuario::senhaHash).orElse(null)
-        );
-
-        if (usuario.isEmpty() || !usuario.orElseThrow().ativo() || !senhaValida || !senhaDentroDoLimite) {
-            var bloqueioCriado = usuario.filter(AutenticacaoRepository.Usuario::ativo)
-                    .map(conta -> registrarFalha(conta, agora))
-                    .orElse(false);
-            registrarEvento(usuario.orElse(null), emailNormalizado, LOGIN, FAILURE, origem, agora);
-            if (bloqueioCriado) {
-                registrarEvento(usuario.orElseThrow(), emailNormalizado, LOGIN, BLOCKED, origem, agora);
-            }
+        if (!podeAutenticar(usuario, senha)) {
+            registrarFalhaAutenticacao(usuario, emailNormalizado, origem, agora);
             throw new AutenticacaoInvalidaException();
         }
 
@@ -102,6 +84,55 @@ public class AutenticacaoService implements AutenticacaoUseCase, ConsultarAudito
         repository.limparProtecaoLogin(conta.id());
         registrarEvento(conta, emailNormalizado, LOGIN, SUCCESS, origem, agora);
         return criarSessao(conta, agora);
+    }
+
+    private static void validarCredenciais(Credenciais credenciais) {
+        if (credenciais == null || credenciais.email() == null || credenciais.senha() == null) {
+            throw new AutenticacaoInvalidaException();
+        }
+    }
+
+    private void rejeitarSeBloqueado(
+            java.util.Optional<AutenticacaoRepository.Usuario> usuario,
+            String email, String origem, Instant agora
+    ) {
+        if (usuario.filter(conta -> conta.estaBloqueadoEm(agora)).isPresent()) {
+            registrarEvento(usuario.orElseThrow(), email, LOGIN, BLOCKED, origem, agora);
+            throw new AutenticacaoInvalidaException();
+        }
+    }
+
+    private ResultadoSenha verificarSenha(
+            String senha, java.util.Optional<AutenticacaoRepository.Usuario> usuario
+    ) {
+        var dentroDoLimite = senha.getBytes(StandardCharsets.UTF_8).length <= MAX_SENHA_BYTES;
+        var valorComparado = dentroDoLimite ? senha : SENHA_COMPARACAO_INVALIDA;
+        var corresponde = verificadorSenha.corresponde(
+                valorComparado, usuario.map(AutenticacaoRepository.Usuario::senhaHash).orElse(null)
+        );
+        return new ResultadoSenha(dentroDoLimite, corresponde);
+    }
+
+    private static boolean podeAutenticar(
+            java.util.Optional<AutenticacaoRepository.Usuario> usuario, ResultadoSenha senha
+    ) {
+        return usuario.isPresent()
+                && usuario.orElseThrow().ativo()
+                && senha.corresponde()
+                && senha.dentroDoLimite();
+    }
+
+    private void registrarFalhaAutenticacao(
+            java.util.Optional<AutenticacaoRepository.Usuario> usuario,
+            String email, String origem, Instant agora
+    ) {
+        var bloqueioCriado = usuario.filter(AutenticacaoRepository.Usuario::ativo)
+                .map(conta -> registrarFalha(conta, agora))
+                .orElse(false);
+        registrarEvento(usuario.orElse(null), email, LOGIN, FAILURE, origem, agora);
+        if (bloqueioCriado) {
+            registrarEvento(usuario.orElseThrow(), email, LOGIN, BLOCKED, origem, agora);
+        }
     }
 
     @Override
@@ -220,5 +251,8 @@ public class AutenticacaoService implements AutenticacaoUseCase, ConsultarAudito
             throw new IllegalArgumentException(nome + " deve ser positiva");
         }
         return duracao;
+    }
+
+    private record ResultadoSenha(boolean dentroDoLimite, boolean corresponde) {
     }
 }
