@@ -3,9 +3,10 @@
 ## Critério e ferramenta
 
 O baseline e a medição final utilizam o contador `COMPLEXITY` do relatório XML
-do JaCoCo em `backend/target/site/jacoco/jacoco.xml`. Como o projeto não possuía
-limite de complexidade por método configurado, foi adotado o máximo 10 definido
-na S3.14.
+do JaCoCo em `backend/target/site/jacoco/jacoco.xml`. Foi adotado o máximo 10
+definido na S3.14 e configurado um quality gate por método no
+`jacoco-maven-plugin`. O `verify` agora falha quando qualquer método ou
+construtor ultrapassa esse limite.
 
 A complexidade total de cada método corresponde à soma dos valores `missed` e
 `covered` do respectivo contador. A cobertura dos testes não altera esse total.
@@ -21,6 +22,24 @@ A complexidade total de cada método corresponde à soma dos valores `missed` e
 Todos os métodos selecionados ficaram abaixo do limite 10. Os métodos auxiliares
 criados para distribuir as decisões também ficaram no limite; portanto, a
 complexidade não foi apenas deslocada para outra função extensa.
+
+## Varredura global
+
+Depois dos três hotspots iniciais, a inspeção completa encontrou outros 15
+métodos e construtores acima de 10. Foram refatoradas validações de domínio,
+autenticação, JWT, filtro de importação, fluxo de importação, integração OpenAI,
+normalização organizacional e persistência de alertas.
+
+Resultado final obtido a partir do XML JaCoCo recriado após `clean`:
+
+- 1.369 métodos e construtores analisados;
+- zero itens com complexidade maior que 10;
+- maior complexidade final: 10;
+- seis itens no limite 10, todos protegidos pelo novo quality gate.
+
+O gate usa `element=METHOD`, `counter=COMPLEXITY`, `value=TOTALCOUNT` e
+`maximum=10`. Isso também abrange construtores, que aparecem como `<init>` no
+relatório JaCoCo.
 
 ## Preservação de comportamento
 
@@ -40,7 +59,11 @@ Execução direcionada:
 .\mvnw.cmd --batch-mode --no-transfer-progress "-Dtest=PoliticasIaValidacaoUnitariaTests,CsvMvpParserTests,ConsultarAlertasFinOpsServiceTests" test
 ```
 
-Resultado: 26 testes executados, sem falhas, erros ou testes ignorados.
+Resultado inicial: 26 testes executados, sem falhas, erros ou testes ignorados.
+
+Após a varredura global, foram executados 139 testes unitários e de
+caracterização das áreas alteradas: zero falhas, zero erros e zero ignorados. O
+projeto também foi recompilado do zero com sucesso (273 arquivos de produção).
 
 Os testes integrados preexistentes de políticas e alertas continuam sendo a
 referência de regressão no Jenkins. No ambiente local, a inicialização do
@@ -52,5 +75,6 @@ refatorações desta task.
 
 O Jenkins deve executar `clean verify`, publicar o relatório HTML/XML do JaCoCo
 e confirmar que os gates globais de 86% de linhas e 80% de branches não
-regrediram. O relatório HTML permite abrir cada classe e verificar a coluna
-`Cxty` por método.
+regrediram. Na mesma execução, o novo gate reprova qualquer método com
+complexidade maior que 10. O relatório HTML permite abrir cada classe e
+verificar a coluna `Cxty` por método.

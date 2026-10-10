@@ -144,25 +144,36 @@ public class JwtSecurityConfiguration {
     }
 
     private static OAuth2TokenValidatorResult validarClaimsObrigatorias(Jwt jwt) {
+        if (!claimsBasicasValidas(jwt)) return tokenInvalido();
         var papeis = jwt.getClaimAsStringList("roles");
-        if (!"access".equals(jwt.getClaimAsString("token_use"))
-                || jwt.getSubject() == null || jwt.getSubject().isBlank()
-                || papeis == null || papeis.size() != 1 || papeis.getFirst() == null) {
-            return tokenInvalido();
-        }
+        var papel = converterPapel(papeis.getFirst());
+        if (papel == null) return tokenInvalido();
+        return escopoValido(jwt, papel) ? OAuth2TokenValidatorResult.success() : tokenInvalido();
+    }
 
-        final PapelAcesso papel;
+    private static boolean claimsBasicasValidas(Jwt jwt) {
+        var papeis = jwt.getClaimAsStringList("roles");
+        return "access".equals(jwt.getClaimAsString("token_use"))
+                && jwt.getSubject() != null
+                && !jwt.getSubject().isBlank()
+                && papeis != null
+                && papeis.size() == 1
+                && papeis.getFirst() != null;
+    }
+
+    private static PapelAcesso converterPapel(String valor) {
         try {
-            papel = PapelAcesso.valueOf(papeis.getFirst());
+            return PapelAcesso.valueOf(valor);
         } catch (IllegalArgumentException exception) {
-            return tokenInvalido();
+            return null;
         }
+    }
 
+    private static boolean escopoValido(Jwt jwt, PapelAcesso papel) {
         var empresaId = jwt.getClaimAsString("company_id");
-        var escopoValido = papel == PapelAcesso.PLATFORM_ADMIN
+        return papel == PapelAcesso.PLATFORM_ADMIN
                 ? empresaId == null
                 : empresaId != null && !empresaId.isBlank();
-        return escopoValido ? OAuth2TokenValidatorResult.success() : tokenInvalido();
     }
 
     private static OAuth2TokenValidatorResult tokenInvalido() {

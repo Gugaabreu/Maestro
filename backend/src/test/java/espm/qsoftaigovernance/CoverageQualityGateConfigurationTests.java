@@ -16,6 +16,7 @@ class CoverageQualityGateConfigurationTests {
 
     private static final BigDecimal MINIMUM_REQUIRED_LINE_COVERAGE = new BigDecimal("0.80");
     private static final BigDecimal MINIMUM_REQUIRED_BRANCH_COVERAGE = new BigDecimal("0.80");
+    private static final int MAXIMUM_ALLOWED_METHOD_COMPLEXITY = 10;
 
     @Test
     void mavenMantemGateDeLinhasAcimaDeOitentaPorCentoSemExclusoes() throws Exception {
@@ -55,6 +56,21 @@ class CoverageQualityGateConfigurationTests {
         assertThat(jacocoPlugin).isNotNull();
         assertThat(jacocoPlugin.getElementsByTagName("excludes").getLength()).isZero();
         assertThat(jacocoPlugin.getTextContent()).contains("BRANCH", "${coverage.minimum.branch}");
+    }
+
+    @Test
+    void mavenReprovaMetodoComComplexidadeAcimaDeDez() throws Exception {
+        Document pom = readPom();
+
+        int configuredMaximum = Integer.parseInt(textOfFirst(
+                pom.getDocumentElement(), "complexity.maximum.method"
+        ));
+        assertThat(configuredMaximum).isLessThanOrEqualTo(MAXIMUM_ALLOWED_METHOD_COMPLEXITY);
+
+        Element jacocoPlugin = findPlugin(pom, "org.jacoco", "jacoco-maven-plugin");
+        assertThat(jacocoPlugin).isNotNull();
+        assertThat(jacocoPlugin.getTextContent())
+                .contains("METHOD", "COMPLEXITY", "TOTALCOUNT", "${complexity.maximum.method}");
     }
 
     private static Document readPom() throws Exception {

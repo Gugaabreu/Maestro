@@ -158,28 +158,31 @@ public class CsvMvpParser implements ArquivoCsvParser {
 
     private static void validarTipos(Map<String, String> registro, TipoArquivoCsv tipo) {
         for (Campo campo : tipo.campos().values()) {
-            var valor = registro.get(campo.nome());
-            if (valor == null || valor.isBlank()) {
-                if (campo.obrigatorio()) {
-                    throw new CampoInvalidoException(campo.nome() + " é obrigatório.");
-                }
-                continue;
-            }
-            try {
-                switch (campo.tipo()) {
-                    case TEXTO -> {
-                        // Presença já validada; limites específicos pertencem à etapa de persistência.
-                    }
-                    case INTEIRO -> new BigInteger(valor);
-                    case DECIMAL -> new BigDecimal(valor);
-                    case DATA -> LocalDate.parse(valor, DateTimeFormatter.ISO_LOCAL_DATE);
-                    case DATA_HORA -> LocalDateTime.parse(valor, DATA_HORA);
-                    case ANO_MES -> YearMonth.parse(valor);
-                    case BOOLEANO -> validarBooleano(valor);
-                }
-            } catch (NumberFormatException | DateTimeParseException exception) {
-                throw new CampoInvalidoException(campo.nome() + " possui formato inválido.");
-            }
+            validarCampo(registro.get(campo.nome()), campo);
+        }
+    }
+
+    private static void validarCampo(String valor, Campo campo) {
+        if (valor == null || valor.isBlank()) {
+            if (campo.obrigatorio()) throw new CampoInvalidoException(campo.nome() + " é obrigatório.");
+            return;
+        }
+        try {
+            converterTipo(valor, campo);
+        } catch (NumberFormatException | DateTimeParseException exception) {
+            throw new CampoInvalidoException(campo.nome() + " possui formato inválido.");
+        }
+    }
+
+    private static void converterTipo(String valor, Campo campo) {
+        switch (campo.tipo()) {
+            case TEXTO -> { /* Presença já validada; limites específicos ficam na persistência. */ }
+            case INTEIRO -> new BigInteger(valor);
+            case DECIMAL -> new BigDecimal(valor);
+            case DATA -> LocalDate.parse(valor, DateTimeFormatter.ISO_LOCAL_DATE);
+            case DATA_HORA -> LocalDateTime.parse(valor, DATA_HORA);
+            case ANO_MES -> YearMonth.parse(valor);
+            case BOOLEANO -> validarBooleano(valor);
         }
     }
 

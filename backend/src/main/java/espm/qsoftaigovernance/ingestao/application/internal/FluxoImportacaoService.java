@@ -69,52 +69,76 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
         var nomeArquivo = nomeSeguro(comando.nomeArquivo());
         var arquivo = parser.analisar(nomeArquivo, comando.conteudo(), comando.empresaId());
         var linhas = arquivo.linhas();
+        validarQuantidadeLinhas(linhas);
+
+        var hash = sha256(comando.conteudo());
+        var loteAnterior = obterLoteAnterior(comando, arquivo.tipo(), arquivo.versao());
+        var duplicado = persistirDuplicadoExistente(comando, nomeArquivo, arquivo, hash);
+        if (duplicado != null) return duplicado;
+        validarReprocessamento(comando, loteAnterior);
+
+        var linhasValidadas = validarLinhas(comando.empresaId(), arquivo.tipo(), linhas);
+        var agora = clock.instant();
+        var lote = criarLote(comando, nomeArquivo, arquivo, hash, loteAnterior, linhasValidadas, agora);
+        repository.salvar(lote, comando.usuarioId(), linhasValidadas);
+        return resolverIdempotenciaConcorrente(comando, nomeArquivo, arquivo, hash, lote, agora);
+    }
+
+    private static void validarQuantidadeLinhas(List<Linha> linhas) {
         if (linhas.size() > MAXIMO_LINHAS) {
             throw new ImportacaoException(ARQUIVO_MUITO_GRANDE,
                     "O arquivo deve possuir no máximo 10000 linhas de dados.");
         }
+    }
 
-        var hash = sha256(comando.conteudo());
-        var loteAnterior = obterLoteAnterior(comando, arquivo.tipo(), arquivo.versao());
+    private Lote persistirDuplicadoExistente(
+            AnalisarArquivoCommand comando, String nomeArquivo,
+            ArquivoCsvParser.Resultado arquivo, String hash
+    ) {
         var loteCanonico = repository.buscarPorChaveIdempotencia(
                 comando.empresaId(), arquivo.tipo(), arquivo.versao(), hash
         );
-        if (loteCanonico.isPresent()) {
-            var duplicado = novoLoteDuplicado(comando, nomeArquivo, loteCanonico.orElseThrow());
-            repository.salvar(duplicado, comando.usuarioId(), List.of());
-            return duplicado;
-        }
+        if (loteCanonico.isEmpty()) return null;
+        var duplicado = novoLoteDuplicado(comando, nomeArquivo, loteCanonico.orElseThrow());
+        repository.salvar(duplicado, comando.usuarioId(), List.of());
+        return duplicado;
+    }
+
+    private void validarReprocessamento(AnalisarArquivoCommand comando, Lote loteAnterior) {
         if (loteAnterior != null && repository.existeVersaoPosterior(comando.empresaId(), loteAnterior.id())) {
             throw new ImportacaoException(CONFLITO_DE_REPROCESSAMENTO,
                     "O lote anterior já possui uma versão posterior. Use a versão mais recente como referência.");
         }
+    }
 
-        var referenciasInvalidas = arquivo.tipo() == TipoArquivoCsv.AI_USAGE_LOGS
-                ? validarReferenciasEmLote(comando.empresaId(), linhas)
-                : Map.<String, List<String>>of();
-        var linhasValidadas = arquivo.tipo() == TipoArquivoCsv.AI_USAGE_LOGS
-                ? linhas.stream()
-                        .map(linha -> aplicarErrosDeReferencia(linha, referenciasInvalidas))
-                        .toList()
-                : linhas;
-        var validas = (int) linhasValidadas.stream().filter(Linha::valida).count();
-        var agora = clock.instant();
-        var lote = new Lote(
+    private List<Linha> validarLinhas(String empresaId, TipoArquivoCsv tipo, List<Linha> linhas) {
+        if (tipo != TipoArquivoCsv.AI_USAGE_LOGS) return linhas;
+        var referenciasInvalidas = validarReferenciasEmLote(empresaId, linhas);
+        return linhas.stream()
+                .map(linha -> aplicarErrosDeReferencia(linha, referenciasInvalidas))
+                .toList();
+    }
+
+    private static Lote criarLote(
+            AnalisarArquivoCommand comando, String nomeArquivo, ArquivoCsvParser.Resultado arquivo,
+            String hash, Lote loteAnterior, List<Linha> linhas, java.time.Instant agora
+    ) {
+        var validas = (int) linhas.stream().filter(Linha::valida).count();
+        return new Lote(
                 UUID.randomUUID().toString(), comando.empresaId(), nomeArquivo,
-                arquivo.tipo(), arquivo.versao(),
-                hash,
+                arquivo.tipo(), arquivo.versao(), hash,
                 loteAnterior == null ? 1 : loteAnterior.versaoProcessamento() + 1,
-                loteAnterior == null ? null : loteAnterior.id(),
-                null,
-                validas == linhasValidadas.size() ? PRONTO : COM_ERROS,
-                linhasValidadas.size(), validas, linhasValidadas.size() - validas,
-                agora, null, null
+                loteAnterior == null ? null : loteAnterior.id(), null,
+                validas == linhas.size() ? PRONTO : COM_ERROS,
+                linhas.size(), validas, linhas.size() - validas, agora, null, null
         );
-        repository.salvar(lote, comando.usuarioId(), linhasValidadas);
-        if (repository.registrarChaveIdempotencia(lote)) {
-            return lote;
-        }
+    }
 
+    private Lote resolverIdempotenciaConcorrente(
+            AnalisarArquivoCommand comando, String nomeArquivo, ArquivoCsvParser.Resultado arquivo,
+            String hash, Lote lote, java.time.Instant agora
+    ) {
+        if (repository.registrarChaveIdempotencia(lote)) return lote;
         var vencedor = repository.buscarPorChaveIdempotencia(
                         comando.empresaId(), arquivo.tipo(), arquivo.versao(), hash
                 )
