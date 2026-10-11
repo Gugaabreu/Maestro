@@ -1,6 +1,7 @@
 package espm.qsoftaigovernance.metricas;
 
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
+import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca.StatusCalculo;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
@@ -106,6 +108,20 @@ class MetricasSegurancaPersistenceTests {
     }
 
     @Test
+    void aprovacaoSemDepartamentosAplicaDenyByDefaultESinalizaCoberturaIncompleta() {
+        aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1));
+        inserirUso("SUI355-U6", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 12);
+
+        var resultado = consultar(EMPRESA);
+
+        assertThat(resultado.met09().chamadasForaPolitica()).isEqualTo(12);
+        assertThat(resultado.met09().cobertura().completa()).isFalse();
+        assertThat(resultado.met09().cobertura().comDadosObrigatorios()).isZero();
+        assertThat(resultado.met09().evidencias()).singleElement()
+                .extracting("regraAplicada").isEqualTo("DEPARTAMENTO_NAO_PERMITIDO");
+    }
+
+    @Test
     void eventosRelacionadosSaoPreservadosIndividualmenteENaoViraramIncidente() {
         aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1), DEPARTAMENTO);
         inserirUso("SUI355-U4", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 100);
@@ -143,6 +159,80 @@ class MetricasSegurancaPersistenceTests {
 
         assertThat(resultado.met09().chamadasTotais()).isZero();
         assertThat(resultado.met10().eventos()).isZero();
+    }
+
+    @Test
+    void filtrosDeFerramentaEDepartamentoLimitamNumeradorEDenominador() {
+        aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1), DEPARTAMENTO);
+        inserirUso("SUI355-U7", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 40);
+        inserirUso("SUI355-U8", EMPRESA, "SUI355-E2", OUTRO_DEPARTAMENTO, 60);
+        inserirEvento("SUI355-S4", EMPRESA, FUNCIONARIO, "POL-1", "Bloqueio", "Alta");
+        inserirEvento("SUI355-S5", EMPRESA, "SUI355-E2", "POL-2", "Bloqueio", "Média");
+
+        var resultado = metricas.consultar(EMPRESA, new ConsultaMetricasSeguranca(
+                INICIO, FIM, FERRAMENTA, DEPARTAMENTO
+        ));
+
+        assertThat(resultado.met09().chamadasTotais()).isEqualTo(40);
+        assertThat(resultado.met09().chamadasForaPolitica()).isZero();
+        assertThat(resultado.met10().chamadasTotais()).isEqualTo(40);
+        assertThat(resultado.met10().eventos()).isOne();
+        assertThat(resultado.met10().evidencias()).singleElement()
+                .extracting("politicaId").isEqualTo("POL-1");
+    }
+
+    @Test
+    void rejeitaTenantAusenteEmBrancoLongoOuComUnicodeMalformado() {
+        var consulta = new ConsultaMetricasSeguranca(INICIO, FIM, null, null);
+
+        assertThatThrownBy(() -> metricas.consultar(null, consulta))
+                .isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar(" ", consulta))
+                .isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar("A".repeat(65), consulta))
+                .isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar("TENANT\0INVALIDO", consulta))
+                .isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar("TENANT\uDC00", consulta))
+                .isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar("TENANT\uD800", consulta))
+                .isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar("TENANT\uD800A", consulta))
+                .isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+    }
+
+    @Test
+    void aceitaParSubstitutoUnicodeBemFormadoNoIdentificador() {
+        var resultado = metricas.consultar("TENANT-\uD83D\uDE80", new ConsultaMetricasSeguranca(
+                INICIO, FIM, null, null
+        ));
+
+        assertThat(resultado.met09().chamadasTotais()).isZero();
+    }
+
+    @Test
+    void rejeitaConsultaAusentePeriodosIncompletosOuIntervaloInvalido() {
+        assertThatThrownBy(() -> metricas.consultar(EMPRESA, null))
+                .isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar(
+                EMPRESA, new ConsultaMetricasSeguranca(null, FIM, null, null)
+        )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar(
+                EMPRESA, new ConsultaMetricasSeguranca(INICIO, null, null, null)
+        )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar(
+                EMPRESA, new ConsultaMetricasSeguranca(FIM, INICIO, null, null)
+        )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+    }
+
+    @Test
+    void rejeitaFiltrosInvalidos() {
+        assertThatThrownBy(() -> metricas.consultar(
+                EMPRESA, new ConsultaMetricasSeguranca(INICIO, FIM, " ", null)
+        )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar(
+                EMPRESA, new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, "D".repeat(65))
+        )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
     }
 
     private espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca consultar(String empresaId) {
