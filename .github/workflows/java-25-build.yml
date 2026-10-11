@@ -36,8 +36,16 @@ jobs:
       - name: Enable Maven Wrapper
         run: chmod +x mvnw
 
-      - name: Compile backend
-        run: ./mvnw --batch-mode --no-transfer-progress clean compile
+      - name: Run tests and enforce coverage quality gate
+        run: ./mvnw --batch-mode --no-transfer-progress clean verify
 
-      - name: Run unit tests
-        run: ./mvnw --batch-mode --no-transfer-progress test
+      - name: Publish JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco-report
+          path: |
+            backend/target/site/jacoco/
+            backend/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
