@@ -1,0 +1,207 @@
+package espm.qsoftaigovernance.metricas;
+
+import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
+import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
+import espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca.StatusCalculo;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@ActiveProfiles("test")
+@Transactional
+class MetricasSegurancaPersistenceTests {
+
+    private static final String EMPRESA = "SUI355-C";
+    private static final String OUTRA_EMPRESA = "SUI355-C2";
+    private static final String DEPARTAMENTO = "SUI355-D";
+    private static final String OUTRO_DEPARTAMENTO = "SUI355-D2";
+    private static final String FUNCIONARIO = "SUI355-E";
+    private static final String FERRAMENTA = "SUI355-T";
+    private static final String MODELO = "SUI355-M";
+    private static final LocalDateTime INICIO = LocalDateTime.of(2026, 7, 1, 0, 0);
+    private static final LocalDateTime FIM = LocalDateTime.of(2026, 8, 1, 0, 0);
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private ConsultarMetricasSegurancaUseCase metricas;
+
+    @BeforeEach
+    void prepararEstrutura() {
+        inserirEmpresa(EMPRESA, "Empresa SUI-355");
+        inserirEmpresa(OUTRA_EMPRESA, "Outra empresa SUI-355");
+        inserirDepartamento(DEPARTAMENTO, EMPRESA, "Engenharia");
+        inserirDepartamento(OUTRO_DEPARTAMENTO, EMPRESA, "Financeiro");
+        inserirDepartamento("SUI355-D3", OUTRA_EMPRESA, "Outro tenant");
+        inserirFuncionario(FUNCIONARIO, EMPRESA, DEPARTAMENTO);
+        inserirFuncionario("SUI355-E2", EMPRESA, OUTRO_DEPARTAMENTO);
+        inserirFuncionario("SUI355-E3", OUTRA_EMPRESA, "SUI355-D3");
+        jdbc.update("INSERT INTO ai_tools VALUES (?, ?, ?, ?, ?)",
+                FERRAMENTA, "Ferramenta SUI-355", "Fornecedor", "IA", "Uso");
+        jdbc.update("INSERT INTO ai_models VALUES (?, ?, ?, ?, ?, ?)",
+                MODELO, FERRAMENTA, "Modelo SUI-355", "Família", BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    @Test
+    void usoPermitidoNaoAumentaVolumeForaDaPolitica() {
+        aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1), DEPARTAMENTO);
+        inserirUso("SUI355-U1", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 40);
+
+        var resultado = consultar(EMPRESA);
+
+        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc1");
+        assertThat(resultado.met09().chamadasTotais()).isEqualTo(40);
+        assertThat(resultado.met09().chamadasForaPolitica()).isZero();
+        assertThat(resultado.met09().valor()).isEqualByComparingTo("0.00000000");
+        assertThat(resultado.met09().cobertura().completa()).isTrue();
+        assertThat(resultado.met09().evidencias()).singleElement()
+                .satisfies(evidencia -> {
+                    assertThat(evidencia.regraAplicada()).isEqualTo("PERMITIDO");
+                    assertThat(evidencia.chamadasForaPolitica()).isZero();
+                });
+    }
+
+    @Test
+    void usoBloqueadoEhPonderadoPorChamadasEFicaDetalhadoPorDepartamentoERegra() {
+        aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1), DEPARTAMENTO);
+        inserirUso("SUI355-U2", EMPRESA, "SUI355-E2", OUTRO_DEPARTAMENTO, 25);
+
+        var resultado = consultar(EMPRESA);
+
+        assertThat(resultado.met09().chamadasTotais()).isEqualTo(25);
+        assertThat(resultado.met09().chamadasForaPolitica()).isEqualTo(25);
+        assertThat(resultado.met09().valor()).isEqualByComparingTo("100.00000000");
+        assertThat(resultado.met09().evidencias()).singleElement()
+                .satisfies(evidencia -> {
+                    assertThat(evidencia.ferramentaId()).isEqualTo(FERRAMENTA);
+                    assertThat(evidencia.departamentoId()).isEqualTo(OUTRO_DEPARTAMENTO);
+                    assertThat(evidencia.regraAplicada()).isEqualTo("DEPARTAMENTO_NAO_PERMITIDO");
+                    assertThat(evidencia.chamadasForaPolitica()).isEqualTo(25);
+                });
+    }
+
+    @Test
+    void politicaAusenteAplicaDenyByDefaultESinalizaCoberturaIncompleta() {
+        inserirUso("SUI355-U3", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 10);
+
+        var resultado = consultar(EMPRESA);
+
+        assertThat(resultado.met09().chamadasForaPolitica()).isEqualTo(10);
+        assertThat(resultado.met09().cobertura().completa()).isFalse();
+        assertThat(resultado.met09().cobertura().comDadosObrigatorios()).isZero();
+        assertThat(resultado.met09().evidencias()).singleElement()
+                .extracting("regraAplicada").isEqualTo("APROVACAO_AUSENTE");
+    }
+
+    @Test
+    void eventosRelacionadosSaoPreservadosIndividualmenteENaoViraramIncidente() {
+        aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1), DEPARTAMENTO);
+        inserirUso("SUI355-U4", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 100);
+        inserirEvento("SUI355-S1", EMPRESA, FUNCIONARIO, "POL-1", "Bloqueio", "Alta");
+        inserirEvento("SUI355-S2", EMPRESA, FUNCIONARIO, "POL-1", "Bloqueio", "Alta");
+
+        var resultado = consultar(EMPRESA);
+
+        assertThat(resultado.met10().eventos()).isEqualTo(2);
+        assertThat(resultado.met10().chamadasTotais()).isEqualTo(100);
+        assertThat(resultado.met10().valor()).isEqualByComparingTo("200.00000000");
+        assertThat(resultado.met10().evidencias()).singleElement()
+                .satisfies(evidencia -> {
+                    assertThat(evidencia.politicaId()).isEqualTo("POL-1");
+                    assertThat(evidencia.eventos()).isEqualTo(2);
+                });
+    }
+
+    @Test
+    void denominadorZeroRetornaIndisponivelENaoZero() {
+        var resultado = consultar(EMPRESA);
+
+        assertThat(resultado.met09().status()).isEqualTo(StatusCalculo.INDISPONIVEL);
+        assertThat(resultado.met09().valor()).isNull();
+        assertThat(resultado.met10().status()).isEqualTo(StatusCalculo.INDISPONIVEL);
+        assertThat(resultado.met10().valor()).isNull();
+    }
+
+    @Test
+    void consultasSemprePermanecemNoTenantInformado() {
+        inserirUso("SUI355-U5", OUTRA_EMPRESA, "SUI355-E3", "SUI355-D3", 99);
+        inserirEvento("SUI355-S3", OUTRA_EMPRESA, "SUI355-E3", "POL-X", "Bloqueio", "Crítica");
+
+        var resultado = consultar(EMPRESA);
+
+        assertThat(resultado.met09().chamadasTotais()).isZero();
+        assertThat(resultado.met10().eventos()).isZero();
+    }
+
+    private espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca consultar(String empresaId) {
+        return metricas.consultar(empresaId, new ConsultaMetricasSeguranca(INICIO, FIM, null, null));
+    }
+
+    private void inserirEmpresa(String id, String nome) {
+        jdbc.update("INSERT INTO companies VALUES (?, ?, 'Tecnologia', 'Média', 10)", id, nome);
+    }
+
+    private void inserirDepartamento(String id, String empresaId, String nome) {
+        jdbc.update("""
+                INSERT INTO departments (department_id, company_id, department_name, department_name_normalized)
+                VALUES (?, ?, ?, ?)
+                """, id, empresaId, nome, nome.toLowerCase());
+    }
+
+    private void inserirFuncionario(String id, String empresaId, String departamentoId) {
+        jdbc.update("""
+                INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                                       hire_date, cost_center, active)
+                VALUES (?, ?, ?, 'Analista', 'Pleno', DATE '2026-01-01', 'CC', true)
+                """, id, empresaId, departamentoId);
+    }
+
+    private void inserirUso(String id, String empresaId, String funcionarioId, String departamentoId, int chamadas) {
+        jdbc.update("""
+                INSERT INTO ai_usage_logs (usage_id, occurred_at, employee_id, company_id, department_id,
+                                           ai_tool_id, model_id, application, request_count, input_tokens,
+                                           output_tokens, latency_ms, request_status, cost_center)
+                VALUES (?, TIMESTAMP '2026-07-10 12:00:00', ?, ?, ?, ?, ?, 'App', ?, 10, 5, 100, 'success', 'CC')
+                """, id, funcionarioId, empresaId, departamentoId, FERRAMENTA, MODELO, chamadas);
+    }
+
+    private void aprovarFerramenta(String status, LocalDate data, String... departamentos) {
+        jdbc.update("""
+                INSERT INTO approved_ai_tools (company_id, ai_tool_id, approval_status, approval_date)
+                VALUES (?, ?, ?, ?)
+                """, EMPRESA, FERRAMENTA, status, data);
+        var aprovacaoId = jdbc.queryForObject("""
+                SELECT approved_ai_tool_id FROM approved_ai_tools
+                WHERE company_id = ? AND ai_tool_id = ?
+                """, Long.class, EMPRESA, FERRAMENTA);
+        for (var departamento : departamentos) {
+            jdbc.update("""
+                    INSERT INTO approved_ai_tool_departments
+                        (approved_ai_tool_id, company_id, department_id)
+                    VALUES (?, ?, ?)
+                    """, aprovacaoId, EMPRESA, departamento);
+        }
+    }
+
+    private void inserirEvento(
+            String id, String empresaId, String funcionarioId, String politicaId, String tipo, String severidade
+    ) {
+        jdbc.update("""
+                INSERT INTO security_events (event_id, company_id, employee_id, occurred_at, ai_tool_id,
+                                             event_type, severity, policy_id, action_taken)
+                VALUES (?, ?, ?, TIMESTAMP '2026-07-11 10:00:00', ?, ?, ?, ?, 'Bloqueado')
+                """, id, empresaId, funcionarioId, FERRAMENTA, tipo, severidade, politicaId);
+    }
+}
