@@ -33,29 +33,46 @@ public class TentativaImportacaoFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest requisicao, HttpServletResponse resposta,
                                     FilterChain cadeia) throws ServletException, IOException {
-        if (!"POST".equals(requisicao.getMethod())
-                || !requisicao.getRequestURI().substring(requisicao.getContextPath().length())
-                        .equals("/api/v1/importacoes")) {
+        var contexto = contextoAuditoria(requisicao);
+        if (contexto == null) {
             cadeia.doFilter(requisicao, resposta);
             return;
         }
-        var autenticacao = SecurityContextHolder.getContext().getAuthentication();
-        if (!(autenticacao instanceof JwtAuthenticationToken token)) {
-            cadeia.doFilter(requisicao, resposta);
-            return;
-        }
-        var empresaId = token.getToken().getClaimAsString("company_id");
-        if (empresaId == null || empresaId.isBlank()) {
-            cadeia.doFilter(requisicao, resposta);
-            return;
-        }
-        var nomeDeclarado = requisicao.getHeader("X-Import-Source-Name");
-        var tentativaId = historico.iniciar(empresaId, token.getToken().getSubject(),
-                nomeDeclarado == null || nomeDeclarado.isBlank() ? "[não lido]" : nomeDeclarado);
+        var tentativaId = iniciarTentativa(contexto);
         historico.acompanhar(tentativaId);
         requisicao.setAttribute(ATRIBUTO_ID, tentativaId);
         resposta.setHeader("X-Import-Attempt-Id", tentativaId);
         metricas.iniciarImportacao();
+        executarComAuditoria(requisicao, resposta, cadeia, tentativaId);
+    }
+
+    private ContextoAuditoria contextoAuditoria(HttpServletRequest requisicao) {
+        if (!ehRequisicaoDeImportacao(requisicao)) return null;
+        var autenticacao = SecurityContextHolder.getContext().getAuthentication();
+        if (!(autenticacao instanceof JwtAuthenticationToken token)) return null;
+        var empresaId = token.getToken().getClaimAsString("company_id");
+        if (empresaId == null || empresaId.isBlank()) return null;
+        return new ContextoAuditoria(
+                empresaId, token.getToken().getSubject(), requisicao.getHeader("X-Import-Source-Name")
+        );
+    }
+
+    private static boolean ehRequisicaoDeImportacao(HttpServletRequest requisicao) {
+        if (!"POST".equals(requisicao.getMethod())) return false;
+        var caminho = requisicao.getRequestURI().substring(requisicao.getContextPath().length());
+        return caminho.equals("/api/v1/importacoes");
+    }
+
+    private String iniciarTentativa(ContextoAuditoria contexto) {
+        var nome = contexto.nomeDeclarado();
+        var nomeSeguro = nome == null || nome.isBlank() ? "[não lido]" : nome;
+        return historico.iniciar(contexto.empresaId(), contexto.usuarioId(), nomeSeguro);
+    }
+
+    private void executarComAuditoria(
+            HttpServletRequest requisicao, HttpServletResponse resposta,
+            FilterChain cadeia, String tentativaId
+    ) throws ServletException, IOException {
         var falhouComExcecao = false;
         try {
             cadeia.doFilter(requisicao, resposta);
@@ -64,25 +81,34 @@ public class TentativaImportacaoFilter extends OncePerRequestFilter {
             historico.falhar(tentativaId, "ERRO_INTERNO");
             throw exception;
         } finally {
-            var resultado = !falhouComExcecao && resposta.getStatus() < 400
-                    ? ResultadoOperacao.SUCCESS : ResultadoOperacao.ERROR;
-            try {
-                historico.pararAcompanhamento(tentativaId);
-                if (resposta.getStatus() >= 400) {
-                    var codigo = switch (resposta.getStatus()) {
-                        case 400 -> "REQUISICAO_INVALIDA";
-                        case 413 -> "ARQUIVO_MUITO_GRANDE";
-                        default -> "HTTP_" + resposta.getStatus();
-                    };
-                    historico.falhar(tentativaId, codigo);
-                }
-            } catch (RuntimeException exception) {
-                resultado = ResultadoOperacao.ERROR;
-                throw exception;
-            } finally {
-                metricas.concluirImportacao(resultado);
-            }
+            finalizarTentativa(tentativaId, resposta, falhouComExcecao);
         }
     }
 
+    private void finalizarTentativa(String tentativaId, HttpServletResponse resposta, boolean falhouComExcecao) {
+        var resultado = !falhouComExcecao && resposta.getStatus() < 400
+                ? ResultadoOperacao.SUCCESS : ResultadoOperacao.ERROR;
+        try {
+            historico.pararAcompanhamento(tentativaId);
+            registrarFalhaHttp(tentativaId, resposta.getStatus());
+        } catch (RuntimeException exception) {
+            resultado = ResultadoOperacao.ERROR;
+            throw exception;
+        } finally {
+            metricas.concluirImportacao(resultado);
+        }
+    }
+
+    private void registrarFalhaHttp(String tentativaId, int status) {
+        if (status < 400) return;
+        var codigo = switch (status) {
+            case 400 -> "REQUISICAO_INVALIDA";
+            case 413 -> "ARQUIVO_MUITO_GRANDE";
+            default -> "HTTP_" + status;
+        };
+        historico.falhar(tentativaId, codigo);
+    }
+
+    private record ContextoAuditoria(String empresaId, String usuarioId, String nomeDeclarado) {
+    }
 }
