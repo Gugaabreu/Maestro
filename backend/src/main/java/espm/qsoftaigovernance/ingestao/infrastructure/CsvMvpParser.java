@@ -158,28 +158,31 @@ public class CsvMvpParser implements ArquivoCsvParser {
 
     private static void validarTipos(Map<String, String> registro, TipoArquivoCsv tipo) {
         for (Campo campo : tipo.campos().values()) {
-            var valor = registro.get(campo.nome());
-            if (valor == null || valor.isBlank()) {
-                if (campo.obrigatorio()) {
-                    throw new CampoInvalidoException(campo.nome() + " é obrigatório.");
-                }
-                continue;
-            }
-            try {
-                switch (campo.tipo()) {
-                    case TEXTO -> {
-                        // Presença já validada; limites específicos pertencem à etapa de persistência.
-                    }
-                    case INTEIRO -> new BigInteger(valor);
-                    case DECIMAL -> new BigDecimal(valor);
-                    case DATA -> LocalDate.parse(valor, DateTimeFormatter.ISO_LOCAL_DATE);
-                    case DATA_HORA -> LocalDateTime.parse(valor, DATA_HORA);
-                    case ANO_MES -> YearMonth.parse(valor);
-                    case BOOLEANO -> validarBooleano(valor);
-                }
-            } catch (NumberFormatException | DateTimeParseException exception) {
-                throw new CampoInvalidoException(campo.nome() + " possui formato inválido.");
-            }
+            validarCampo(registro.get(campo.nome()), campo);
+        }
+    }
+
+    private static void validarCampo(String valor, Campo campo) {
+        if (valor == null || valor.isBlank()) {
+            if (campo.obrigatorio()) throw new CampoInvalidoException(campo.nome() + " é obrigatório.");
+            return;
+        }
+        try {
+            converterTipo(valor, campo);
+        } catch (NumberFormatException | DateTimeParseException exception) {
+            throw new CampoInvalidoException(campo.nome() + " possui formato inválido.");
+        }
+    }
+
+    private static void converterTipo(String valor, Campo campo) {
+        switch (campo.tipo()) {
+            case TEXTO -> { /* Presença já validada; limites específicos ficam na persistência. */ }
+            case INTEIRO -> new BigInteger(valor);
+            case DECIMAL -> new BigDecimal(valor);
+            case DATA -> LocalDate.parse(valor, DateTimeFormatter.ISO_LOCAL_DATE);
+            case DATA_HORA -> LocalDateTime.parse(valor, DATA_HORA);
+            case ANO_MES -> YearMonth.parse(valor);
+            case BOOLEANO -> validarBooleano(valor);
         }
     }
 
@@ -278,58 +281,97 @@ public class CsvMvpParser implements ArquivoCsvParser {
     }
 
     private static List<List<String>> lerCsv(String texto) {
-        var linhas = new ArrayList<List<String>>();
-        var linha = new ArrayList<String>();
-        var campo = new StringBuilder();
-        var entreAspas = false;
-        var aspasFechadas = false;
+        var estado = new EstadoCsv();
         for (var indice = 0; indice < texto.length(); indice++) {
             var atual = texto.charAt(indice);
-            if (entreAspas) {
-                if (atual == '"' && indice + 1 < texto.length() && texto.charAt(indice + 1) == '"') {
-                    campo.append('"');
-                    indice++;
-                } else if (atual == '"') {
-                    entreAspas = false;
-                    aspasFechadas = true;
-                } else {
-                    campo.append(atual);
-                }
-            } else if (aspasFechadas && atual != ',' && atual != '\n' && atual != '\r') {
-                throw new ImportacaoException(REQUISICAO_INVALIDA,
-                        "O arquivo CSV contém caracteres após o fechamento de aspas.");
-            } else if (atual == '"' && campo.isEmpty()) {
-                entreAspas = true;
-            } else if (atual == '"') {
-                throw new ImportacaoException(REQUISICAO_INVALIDA,
-                        "O arquivo CSV contém aspas em posição inválida.");
-            } else if (atual == ',') {
-                linha.add(campo.toString());
-                campo.setLength(0);
-                aspasFechadas = false;
-            } else if (atual == '\n' || atual == '\r') {
-                linha.add(campo.toString());
-                campo.setLength(0);
-                linhas.add(List.copyOf(linha));
-                validarQuantidadeRegistros(linhas.size());
-                linha.clear();
-                aspasFechadas = false;
-                if (atual == '\r' && indice + 1 < texto.length() && texto.charAt(indice + 1) == '\n') {
-                    indice++;
-                }
+            var possuiProximo = indice + 1 < texto.length();
+            var proximo = possuiProximo ? texto.charAt(indice + 1) : '\0';
+            if (estado.processar(atual, proximo, possuiProximo)) {
+                indice++;
+            }
+        }
+        return estado.finalizar();
+    }
+
+    private static final class EstadoCsv {
+        private final List<List<String>> linhas = new ArrayList<>();
+        private final List<String> linha = new ArrayList<>();
+        private final StringBuilder campo = new StringBuilder();
+        private boolean entreAspas;
+        private boolean aspasFechadas;
+
+        private boolean processar(char atual, char proximo, boolean possuiProximo) {
+            return entreAspas
+                    ? processarEntreAspas(atual, proximo, possuiProximo)
+                    : processarForaDeAspas(atual, proximo, possuiProximo);
+        }
+
+        private boolean processarEntreAspas(char atual, char proximo, boolean possuiProximo) {
+            if (atual == '"' && possuiProximo && proximo == '"') {
+                campo.append('"');
+                return true;
+            }
+            if (atual == '"') {
+                entreAspas = false;
+                aspasFechadas = true;
             } else {
                 campo.append(atual);
             }
+            return false;
         }
-        if (entreAspas) {
-            throw new ImportacaoException(REQUISICAO_INVALIDA, "O arquivo CSV contém aspas não finalizadas.");
+
+        private boolean processarForaDeAspas(char atual, char proximo, boolean possuiProximo) {
+            validarCaractereAposAspas(atual);
+            if (atual == '"') {
+                iniciarCampoComAspas();
+            } else if (atual == ',') {
+                finalizarCampo();
+            } else if (atual == '\n' || atual == '\r') {
+                finalizarLinha();
+                return atual == '\r' && possuiProximo && proximo == '\n';
+            } else {
+                campo.append(atual);
+            }
+            return false;
         }
-        if (!campo.isEmpty() || !linha.isEmpty()) {
+
+        private void validarCaractereAposAspas(char atual) {
+            if (aspasFechadas && atual != ',' && atual != '\n' && atual != '\r') {
+                throw new ImportacaoException(REQUISICAO_INVALIDA,
+                        "O arquivo CSV contém caracteres após o fechamento de aspas.");
+            }
+        }
+
+        private void iniciarCampoComAspas() {
+            if (!campo.isEmpty()) {
+                throw new ImportacaoException(REQUISICAO_INVALIDA,
+                        "O arquivo CSV contém aspas em posição inválida.");
+            }
+            entreAspas = true;
+        }
+
+        private void finalizarCampo() {
             linha.add(campo.toString());
+            campo.setLength(0);
+            aspasFechadas = false;
+        }
+
+        private void finalizarLinha() {
+            finalizarCampo();
             linhas.add(List.copyOf(linha));
             validarQuantidadeRegistros(linhas.size());
+            linha.clear();
         }
-        return linhas;
+
+        private List<List<String>> finalizar() {
+            if (entreAspas) {
+                throw new ImportacaoException(REQUISICAO_INVALIDA, "O arquivo CSV contém aspas não finalizadas.");
+            }
+            if (!campo.isEmpty() || !linha.isEmpty()) {
+                finalizarLinha();
+            }
+            return linhas;
+        }
     }
 
     private static void validarQuantidadeRegistros(int quantidade) {

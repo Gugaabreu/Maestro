@@ -318,31 +318,34 @@ public class OpenAiResponsesAdapter implements ProvedorIa {
         var status = resposta.statusCode();
         var codigo = extrairCodigoSeguro(resposta.body());
         var requisicaoExternaId = requisicaoId(resposta);
-        if (status == 401) {
-            return new FalhaProvedorIaException(Tipo.AUTENTICACAO, false, codigo, requisicaoExternaId, null);
-        }
-        if (status == 403) {
-            return new FalhaProvedorIaException(Tipo.ACESSO_NEGADO, false, codigo, requisicaoExternaId, null);
-        }
-        if (status == 408) {
-            return new FalhaProvedorIaException(Tipo.TEMPO_ESGOTADO, true, codigo, requisicaoExternaId, null);
-        }
-        if (status == 429) {
-            return new FalhaProvedorIaException(
-                    Tipo.LIMITE,
-                    codigo == null || !LIMITES_NAO_TEMPORARIOS.contains(codigo),
-                    codigo,
-                    requisicaoExternaId,
-                    null
-            );
-        }
-        if (status == 409) {
-            return new FalhaProvedorIaException(Tipo.INDISPONIVEL, true, codigo, requisicaoExternaId, null);
-        }
+        var especifico = mapearStatusEspecifico(status, codigo, requisicaoExternaId);
+        if (especifico != null) return especifico;
         if (status >= 400 && status < 500) {
             return new FalhaProvedorIaException(Tipo.REQUISICAO_INVALIDA, false, codigo, requisicaoExternaId, null);
         }
         return new FalhaProvedorIaException(Tipo.INDISPONIVEL, status >= 500, codigo, requisicaoExternaId, null);
+    }
+
+    private static FalhaProvedorIaException mapearStatusEspecifico(
+            int status, String codigo, String requisicaoExternaId
+    ) {
+        return switch (status) {
+            case 401 -> new FalhaProvedorIaException(
+                    Tipo.AUTENTICACAO, false, codigo, requisicaoExternaId, null);
+            case 403 -> new FalhaProvedorIaException(
+                    Tipo.ACESSO_NEGADO, false, codigo, requisicaoExternaId, null);
+            case 408 -> new FalhaProvedorIaException(
+                    Tipo.TEMPO_ESGOTADO, true, codigo, requisicaoExternaId, null);
+            case 409 -> new FalhaProvedorIaException(
+                    Tipo.INDISPONIVEL, true, codigo, requisicaoExternaId, null);
+            case 429 -> new FalhaProvedorIaException(
+                    Tipo.LIMITE, limiteTemporario(codigo), codigo, requisicaoExternaId, null);
+            default -> null;
+        };
+    }
+
+    private static boolean limiteTemporario(String codigo) {
+        return codigo == null || !LIMITES_NAO_TEMPORARIOS.contains(codigo);
     }
 
     private String extrairCodigoSeguro(String corpo) {

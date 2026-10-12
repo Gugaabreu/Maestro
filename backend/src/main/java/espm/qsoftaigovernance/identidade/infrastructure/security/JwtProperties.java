@@ -14,17 +14,27 @@ public record JwtProperties(
 ) {
 
     public JwtProperties {
+        validarSecret(secret);
+        validarIssuer(issuer);
+        validarDuracao(accessTokenTtl, "A expiração do access token deve ser positiva");
+        validarDuracao(refreshTokenTtl, "A expiração do refresh token deve ser positiva");
+    }
+
+    private static void validarSecret(String secret) {
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalArgumentException("AUTH_JWT_SECRET deve possuir ao menos 32 bytes");
         }
+    }
+
+    private static void validarIssuer(String issuer) {
         if (issuer == null || issuer.isBlank()) {
             throw new IllegalArgumentException("O emissor JWT é obrigatório");
         }
-        if (accessTokenTtl == null || accessTokenTtl.isNegative() || accessTokenTtl.isZero()) {
-            throw new IllegalArgumentException("A expiração do access token deve ser positiva");
-        }
-        if (refreshTokenTtl == null || refreshTokenTtl.isNegative() || refreshTokenTtl.isZero()) {
-            throw new IllegalArgumentException("A expiração do refresh token deve ser positiva");
+    }
+
+    private static void validarDuracao(Duration duracao, String mensagem) {
+        if (duracao == null || duracao.isNegative() || duracao.isZero()) {
+            throw new IllegalArgumentException(mensagem);
         }
     }
 }

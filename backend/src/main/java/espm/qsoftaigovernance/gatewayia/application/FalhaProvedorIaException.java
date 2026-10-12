@@ -1,9 +1,24 @@
 package espm.qsoftaigovernance.gatewayia.application;
 
 import java.util.Objects;
+import java.util.Map;
 
 /** Erro normalizado que evita propagar mensagens e tipos específicos do fornecedor. */
 public class FalhaProvedorIaException extends RuntimeException {
+
+    private static final Map<Tipo, String> MENSAGENS = Map.ofEntries(
+            Map.entry(Tipo.CONFIGURACAO, "O provedor de IA não está configurado"),
+            Map.entry(Tipo.AUTENTICACAO, "O provedor de IA rejeitou a autenticação"),
+            Map.entry(Tipo.ACESSO_NEGADO, "O provedor de IA negou o acesso"),
+            Map.entry(Tipo.REQUISICAO_INVALIDA, "A solicitação de IA é inválida"),
+            Map.entry(Tipo.LIMITE, "O limite do provedor de IA foi atingido"),
+            Map.entry(Tipo.INDISPONIVEL, "O provedor de IA está indisponível"),
+            Map.entry(Tipo.TEMPO_ESGOTADO, "O provedor de IA excedeu o tempo limite"),
+            Map.entry(Tipo.CIRCUITO_ABERTO, "O provedor de IA está temporariamente indisponível"),
+            Map.entry(Tipo.PROCESSAMENTO_FALHOU, "O provedor de IA não concluiu o processamento"),
+            Map.entry(Tipo.PROCESSAMENTO_CANCELADO, "O processamento da solicitação de IA foi cancelado"),
+            Map.entry(Tipo.RESPOSTA_INVALIDA, "O provedor de IA retornou uma resposta inválida")
+    );
 
     private final Tipo tipo;
     private final boolean temporaria;
@@ -49,19 +64,7 @@ public class FalhaProvedorIaException extends RuntimeException {
     }
 
     private static String mensagemSegura(Tipo tipo) {
-        return switch (Objects.requireNonNull(tipo, "O tipo da falha é obrigatório")) {
-            case CONFIGURACAO -> "O provedor de IA não está configurado";
-            case AUTENTICACAO -> "O provedor de IA rejeitou a autenticação";
-            case ACESSO_NEGADO -> "O provedor de IA negou o acesso";
-            case REQUISICAO_INVALIDA -> "A solicitação de IA é inválida";
-            case LIMITE -> "O limite do provedor de IA foi atingido";
-            case INDISPONIVEL -> "O provedor de IA está indisponível";
-            case TEMPO_ESGOTADO -> "O provedor de IA excedeu o tempo limite";
-            case CIRCUITO_ABERTO -> "O provedor de IA está temporariamente indisponível";
-            case PROCESSAMENTO_FALHOU -> "O provedor de IA não concluiu o processamento";
-            case PROCESSAMENTO_CANCELADO -> "O processamento da solicitação de IA foi cancelado";
-            case RESPOSTA_INVALIDA -> "O provedor de IA retornou uma resposta inválida";
-        };
+        return MENSAGENS.get(Objects.requireNonNull(tipo, "O tipo da falha é obrigatório"));
     }
 
     public enum Tipo {

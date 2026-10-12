@@ -175,26 +175,65 @@ public class PoliticasIaJdbcService implements PoliticasIaUseCase, AvaliadorPoli
 
     private static void validar(String empresaId, Entrada entrada) {
         validarId(empresaId);
-        if (entrada == null || entrada.nome() == null || entrada.nome().isBlank()
-                || entrada.nome().strip().length() > 150 || entrada.tipoRegra() == null
-                || entrada.inicioVigencia() == null || entrada.status() == null
-                || (entrada.fimVigencia() != null && !entrada.fimVigencia().isAfter(entrada.inicioVigencia()))) {
+        validarCamposBasicos(entrada);
+        validarEscopo(entrada);
+        validarRegra(entrada);
+    }
+
+    private static void validarCamposBasicos(Entrada entrada) {
+        if (entrada == null) throw new PoliticaInvalidaException();
+        validarNome(entrada.nome());
+        if (entrada.tipoRegra() == null) throw new PoliticaInvalidaException();
+        if (entrada.inicioVigencia() == null) throw new PoliticaInvalidaException();
+        if (entrada.status() == null) throw new PoliticaInvalidaException();
+        if (entrada.fimVigencia() != null && !entrada.fimVigencia().isAfter(entrada.inicioVigencia())) {
             throw new PoliticaInvalidaException();
         }
+    }
+
+    private static void validarNome(String nome) {
+        if (nome == null || nome.isBlank() || nome.strip().length() > 150) {
+            throw new PoliticaInvalidaException();
+        }
+    }
+
+    private static void validarEscopo(Entrada entrada) {
         var ferramenta = vazioParaNulo(entrada.ferramentaId());
         var modelo = vazioParaNulo(entrada.modeloId());
         if ((ferramenta == null) != (modelo == null)) throw new PoliticaInvalidaException();
-        if (ferramenta != null) { validarId(ferramenta); validarId(modelo); }
+        if (ferramenta != null) {
+            validarId(ferramenta);
+            validarId(modelo);
+        }
+    }
+
+    private static void validarRegra(Entrada entrada) {
         var correta = switch (entrada.tipoRegra()) {
-            case LIMITE_TOKENS_SAIDA -> entrada.maximoTokensSaida() != null && entrada.maximoTokensSaida() > 0
-                    && entrada.maximoCustoEstimadoUsd() == null && entrada.categoriaRiscoBloqueada() == null;
-            case LIMITE_CUSTO_ESTIMADO_USD -> entrada.maximoCustoEstimadoUsd() != null
-                    && entrada.maximoCustoEstimadoUsd().signum() >= 0 && entrada.maximoTokensSaida() == null
-                    && entrada.categoriaRiscoBloqueada() == null;
-            case CATEGORIA_RISCO_BLOQUEADA -> entrada.categoriaRiscoBloqueada() != null
-                    && entrada.maximoTokensSaida() == null && entrada.maximoCustoEstimadoUsd() == null;
+            case LIMITE_TOKENS_SAIDA -> regraTokensValida(entrada);
+            case LIMITE_CUSTO_ESTIMADO_USD -> regraCustoValida(entrada);
+            case CATEGORIA_RISCO_BLOQUEADA -> regraRiscoValida(entrada);
         };
         if (!correta) throw new PoliticaInvalidaException();
+    }
+
+    private static boolean regraTokensValida(Entrada entrada) {
+        return entrada.maximoTokensSaida() != null
+                && entrada.maximoTokensSaida() > 0
+                && entrada.maximoCustoEstimadoUsd() == null
+                && entrada.categoriaRiscoBloqueada() == null;
+    }
+
+    private static boolean regraCustoValida(Entrada entrada) {
+        return entrada.maximoCustoEstimadoUsd() != null
+                && entrada.maximoCustoEstimadoUsd().signum() >= 0
+                && entrada.maximoTokensSaida() == null
+                && entrada.categoriaRiscoBloqueada() == null;
+    }
+
+    private static boolean regraRiscoValida(Entrada entrada) {
+        return entrada.categoriaRiscoBloqueada() != null
+                && entrada.maximoTokensSaida() == null
+                && entrada.maximoCustoEstimadoUsd() == null;
     }
 
     private static void validarId(String id) {

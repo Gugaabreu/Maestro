@@ -25,18 +25,34 @@ public record OpenAiProperties(
         validarBaseUrl(baseUrl);
         apiKey = apiKey == null ? "" : apiKey.strip();
         modelo = SolicitacaoIa.normalizarModeloObrigatorio(modelo);
+        validarTimeout(timeout);
+        validarLimites(maximoCaracteresEntrada, maximoTokensSaida);
+        validarRetentativas(maximoTentativas, backoffInicial);
+        validarCircuito(limiarFalhasCircuito, duracaoCircuitoAberto);
+    }
+
+    private static void validarTimeout(Duration timeout) {
         if (timeout == null || timeout.isZero() || timeout.isNegative()) {
             throw new IllegalArgumentException("O timeout da OpenAI deve ser positivo");
         }
+    }
+
+    private static void validarLimites(int maximoCaracteresEntrada, int maximoTokensSaida) {
         if (maximoCaracteresEntrada <= 0 || maximoTokensSaida <= 0) {
             throw new IllegalArgumentException("Os limites de entrada e saída da OpenAI devem ser positivos");
         }
+    }
+
+    private static void validarRetentativas(int maximoTentativas, Duration backoffInicial) {
         if (maximoTentativas < 1 || maximoTentativas > 10) {
             throw new IllegalArgumentException("O máximo de tentativas da OpenAI deve estar entre 1 e 10");
         }
         if (backoffInicial == null || backoffInicial.isZero() || backoffInicial.isNegative()) {
             throw new IllegalArgumentException("O backoff inicial da OpenAI deve ser positivo");
         }
+    }
+
+    private static void validarCircuito(int limiarFalhasCircuito, Duration duracaoCircuitoAberto) {
         if (limiarFalhasCircuito < 1) {
             throw new IllegalArgumentException("O limiar de falhas do circuito da OpenAI deve ser positivo");
         }
@@ -68,17 +84,31 @@ public record OpenAiProperties(
     }
 
     private static void validarBaseUrl(URI baseUrl) {
-        if (baseUrl == null || !baseUrl.isAbsolute() || baseUrl.getHost() == null
-                || baseUrl.getRawQuery() != null || baseUrl.getRawFragment() != null
-                || baseUrl.getUserInfo() != null) {
+        if (!estruturaUrlValida(baseUrl)) {
             throw new IllegalArgumentException("A URL base da OpenAI é inválida");
         }
 
-        var https = "https".equalsIgnoreCase(baseUrl.getScheme());
-        var loopbackHttp = "http".equalsIgnoreCase(baseUrl.getScheme())
-                && ("127.0.0.1".equals(baseUrl.getHost()) || "localhost".equalsIgnoreCase(baseUrl.getHost()));
-        if (!https && !loopbackHttp) {
+        if (!protocoloPermitido(baseUrl)) {
             throw new IllegalArgumentException("A URL base da OpenAI deve usar HTTPS");
         }
+    }
+
+    private static boolean estruturaUrlValida(URI baseUrl) {
+        return baseUrl != null
+                && baseUrl.isAbsolute()
+                && baseUrl.getHost() != null
+                && baseUrl.getRawQuery() == null
+                && baseUrl.getRawFragment() == null
+                && baseUrl.getUserInfo() == null;
+    }
+
+    private static boolean protocoloPermitido(URI baseUrl) {
+        return "https".equalsIgnoreCase(baseUrl.getScheme()) || loopbackHttp(baseUrl);
+    }
+
+    private static boolean loopbackHttp(URI baseUrl) {
+        return "http".equalsIgnoreCase(baseUrl.getScheme())
+                && ("127.0.0.1".equals(baseUrl.getHost())
+                || "localhost".equalsIgnoreCase(baseUrl.getHost()));
     }
 }
