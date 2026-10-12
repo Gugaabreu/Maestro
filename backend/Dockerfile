@@ -3,7 +3,10 @@ FROM eclipse-temurin:25-jdk-alpine@sha256:09349d79941fd53bb3d487b393ca118d8853c0
 WORKDIR /workspace
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -B -ntp dependency:go-offline
+# O checkout no Windows pode preservar CRLF; o shell Alpine requer LF no shebang.
+RUN sed -i 's/\r$//' mvnw \
+    && chmod +x mvnw \
+    && ./mvnw -B -ntp dependency:go-offline
 
 COPY src src
 RUN ./mvnw -B -ntp -DskipTests package
