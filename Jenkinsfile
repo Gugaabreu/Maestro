@@ -61,7 +61,7 @@ pipeline {
                             [
                                 metric: 'BRANCH',
                                 baseline: 'PROJECT',
-                                threshold: 80.0,
+                                threshold: 85.0,
                                 criticality: 'FAILURE'
                             ],
                             [

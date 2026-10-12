@@ -9,14 +9,14 @@ No diretório `backend`, com JDK 25 e Maven 3.9.12 ou superior:
 ```
 
 O comando executa os testes, produz `target/site/jacoco/index.html` e
-`target/site/jacoco/jacoco.xml` e exige pelo menos 86% de linhas e 80% de branches.
+`target/site/jacoco/jacoco.xml` e exige pelo menos 86% de linhas e 85% de branches.
 Os limites estão nas propriedades `coverage.minimum.line` e
 `coverage.minimum.branch` do `pom.xml`. O comando `test` sozinho não verifica
 esses limites; use `verify` para reproduzir a integração contínua.
 
 O requisito da Sprint 3 é de pelo menos 80% de linhas. O projeto mantém o limite
 mais rigoroso de 86% para preservar a margem já alcançada e impedir regressões.
-Para branches, o requisito e o quality gate da Sprint 3 são de 80%.
+Para branches, o incremento S3.15 elevou o requisito e o quality gate para 85%.
 
 ## Escopo e exclusões
 
@@ -49,7 +49,7 @@ novo precisa de chave de provedor ou chamada externa à OpenAI.
 
 ## Travamento e histórico
 
-- Maven reprova cobertura inferior a 86% de linhas ou 80% de branches.
+- Maven reprova cobertura inferior a 86% de linhas ou 85% de branches.
 - Jenkins aplica os mesmos mínimos e reprova queda de linhas ou branches em
   relação ao build de referência encontrado por `discoverReferenceBuild()`.
 - O primeiro build de um job sem referência só oferece a comparação absoluta;
