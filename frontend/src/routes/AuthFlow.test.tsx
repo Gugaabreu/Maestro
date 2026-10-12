@@ -26,21 +26,41 @@ describe('fluxo integrado de autenticação', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('faz login, libera a rota protegida e revoga a sessão no logout', async () => {
-    fetchMock
-      .mockResolvedValueOnce(new Response(JSON.stringify({
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/login')) {
+        return new Response(JSON.stringify({
         accessToken: accessToken(), refreshToken: 'refresh-1', tokenType: 'Bearer',
         accessTokenExpiresAt: new Date(Date.now() + 300_000).toISOString(),
         refreshTokenExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-      }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
+        }), { status: 200 });
+      }
+      if (url.endsWith('/api/v1/me')) {
+        return new Response(JSON.stringify({
         id: 'EMP-001', nomeCompleto: 'Pessoa Teste', nomePreferencia: null,
         avatarDataUrl: null, email: 'pessoa@empresa.com', empresaId: 'COMP-001',
         empresaNome: 'Empresa Teste', departamentoId: 'DEP-001', departamentoNome: 'Produto',
         cargo: 'Analista', senioridade: 'Pleno', dataContratacao: '2025-03-10',
         centroCusto: null, gerenteNome: null, perfil: 'COLLABORATOR', ativo: true,
         ultimoAcesso: null,
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('/api/bff/dashboards/collaborator')) {
+        return new Response(JSON.stringify({
+          period: 'BIMONTHLY',
+          currentPeriod: { label: '01 ago – 30 set 2026', from: '2026-08-01', to: '2026-09-30' },
+          previousPeriod: { label: '01 jun – 31 jul 2026', from: '2026-06-01', to: '2026-07-31' },
+          metrics: {
+            aiCalls: { value: 18, previousValue: 15, status: 'AVAILABLE', coveragePercent: 100 },
+            tokensPerCall: { value: 340, previousValue: 360, status: 'AVAILABLE', coveragePercent: 100 },
+            successRate: { value: 95, previousValue: 93, status: 'AVAILABLE', coveragePercent: 100 },
+          },
+          dataSource: 'LIVE',
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.endsWith('/api/logout')) return new Response(null, { status: 204 });
+      throw new Error(`Requisição inesperada no teste: ${url} ${init?.method ?? 'GET'}`);
+    });
 
     render(
       <MemoryRouter initialEntries={['/login']}>
@@ -61,6 +81,8 @@ describe('fluxo integrado de autenticação', () => {
     expect(await screen.findByRole('heading', { name: 'Boas-vindas ao Maestro' })).toBeInTheDocument();
     expect(useAuthStore.getState().token).toBeNull();
     expect(sessionStorage.getItem('maestro.refreshToken')).toBeNull();
-    expect(JSON.parse(fetchMock.mock.calls[2][1].body as string)).toEqual({ refreshToken: 'refresh-1' });
+    const logoutCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/api/logout'));
+    expect(logoutCall).toBeDefined();
+    expect(JSON.parse(logoutCall?.[1]?.body as string)).toEqual({ refreshToken: 'refresh-1' });
   });
 });
