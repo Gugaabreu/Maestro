@@ -150,13 +150,18 @@ O backend utiliza um **monólito modular com Spring Modulith**, organizado por c
 
 Os limites estão documentados nos [diagramas C4](docs/architecture/c4/03-modulos-backend.md) e nas [decisões arquiteturais (ADRs)](docs/architecture/adr/README.md). Spring Modulith e ArchUnit verificam dependências permitidas, encapsulamento, camadas e ausência de ciclos no build.
 
-O diagrama abaixo distingue o fluxo local disponível das integrações ainda previstas:
+O frontend mantém chamadas diretas à API para autenticação e operações organizacionais.
+Consultas analíticas de dashboards passam pelo BFF separado; o BFF encaminha o JWT à API,
+que continua responsável por RBAC e isolamento multiempresa. A rota upstream de métricas
+será conectada após a publicação dos contratos da SUI-356.
 
 ```mermaid
 flowchart TD
     A["Insomnia / cliente HTTP local"] --> C["Backend Spring Boot / monólito modular"]
+    B["Frontend React"] -->|"REST/JSON + JWT — dashboards"| E["BFF Node.js 22 — aplicação separada"]
+    B -->|"REST/JSON + JWT — autenticação e operações core"| C
+    E -. "REST/JSON + JWT — rotas SUI-356 pendentes" .-> C
     C --> D[("PostgreSQL 17")]
-    B["Frontend React - previsto"] -. "API REST" .-> C
     C -. "Adapter implementado; fluxo público pendente" .-> F["OpenAI Responses API"]
 ```
 

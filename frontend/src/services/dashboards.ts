@@ -7,35 +7,35 @@
  */
 import { apiRequest } from './api';
 
-/** Common filters accepted by the future dashboard endpoints. */
+export type DashboardPeriod = 'BIMONTHLY' | 'QUARTERLY' | 'SEMESTERLY';
+
+/** Shared period filter accepted by the dashboard BFF routes. */
 export interface DashboardFilters {
-  from?: string;
-  to?: string;
+  period?: DashboardPeriod;
 }
 
 function queryString(filters?: DashboardFilters) {
   // URLSearchParams codifica corretamente os parâmetros e evita montar a URL
   // manualmente com concatenações frágeis.
   const params = new URLSearchParams();
-  if (filters?.from) params.set('from', filters.from);
-  if (filters?.to) params.set('to', filters.to);
+  if (filters?.period) params.set('period', filters.period);
 
   const query = params.toString();
   return query ? `?${query}` : '';
 }
 
 /**
- * Each dashboard will declare its response type when its real API contract is
- * agreed. The server derives company and authorization scope from the JWT.
+ * Dashboard responses come through the BFF. The server derives identity and
+ * organization scope from the authenticated token.
  */
 export function getAdminDashboard<T>(filters?: DashboardFilters) {
-  return apiRequest<T>(`/api/dashboards/admin${queryString(filters)}`);
+  return apiRequest<T>(`/api/bff/dashboards/company-admin${queryString(filters)}`);
 }
 
 export function getManagerDashboard<T>(filters?: DashboardFilters) {
-  return apiRequest<T>(`/api/dashboards/manager${queryString(filters)}`);
+  return apiRequest<T>(`/api/bff/dashboards/manager${queryString(filters)}`);
 }
 
 export function getCollaboratorDashboard<T>(filters?: DashboardFilters) {
-  return apiRequest<T>(`/api/dashboards/collaborator${queryString(filters)}`);
+  return apiRequest<T>(`/api/bff/dashboards/collaborator${queryString(filters)}`);
 }
