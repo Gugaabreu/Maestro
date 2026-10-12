@@ -15,7 +15,7 @@ import org.w3c.dom.NodeList;
 class CoverageQualityGateConfigurationTests {
 
     private static final BigDecimal MINIMUM_REQUIRED_LINE_COVERAGE = new BigDecimal("0.80");
-    private static final BigDecimal MINIMUM_REQUIRED_BRANCH_COVERAGE = new BigDecimal("0.80");
+    private static final BigDecimal MINIMUM_REQUIRED_BRANCH_COVERAGE = new BigDecimal("0.85");
     private static final int MAXIMUM_ALLOWED_METHOD_COMPLEXITY = 10;
 
     @Test
@@ -44,7 +44,7 @@ class CoverageQualityGateConfigurationTests {
     }
 
     @Test
-    void mavenMantemGateDeBranchesEmOitentaPorCentoSemExclusoes() throws Exception {
+    void mavenMantemGateDeBranchesEmOitentaECincoPorCentoSemExclusoes() throws Exception {
         Document pom = readPom();
 
         BigDecimal configuredMinimum = new BigDecimal(textOfFirst(

@@ -93,6 +93,51 @@ class EscopoEmpresaJwtServiceTests {
     }
 
     @Test
+    void permiteAliasesDeColaboradorEmAmbasAsCombinacoes() {
+        autenticar(EMPRESA, PapelAcesso.TENANT_USER.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        assertThatCode(() -> service.exigirAcesso(EMPRESA)).doesNotThrowAnyException();
+
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        usuarioAtivo(PapelAcesso.TENANT_USER);
+        assertThatCode(() -> service.exigirAcesso(EMPRESA)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void acessoNegaClaimsAusentesUsuarioInexistenteEPerfilIncompativel() {
+        autenticarSemPapeis(EMPRESA);
+        assertThatThrownBy(() -> service.exigirAcesso(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        when(usuarios.consultar(EMPRESA, USUARIO)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.exigirAcesso(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        assertThatThrownBy(() -> service.exigirAcesso(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void acessoNegaEmpresaAusenteEPapeisIncompativeisComPerfilValido() {
+        autenticar(null, PapelAcesso.TENANT_ADMIN.name());
+        assertThatThrownBy(() -> service.exigirAcesso(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.TENANT_ADMIN);
+        assertThatThrownBy(() -> service.exigirAcesso(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        assertThatThrownBy(() -> service.exigirAcesso(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
     void negaCrossTenantEPapelIncompativelEAudita() {
         autenticar(EMPRESA, PapelAcesso.MANAGER.name());
         usuarioAtivo(PapelAcesso.TENANT_ADMIN);
@@ -152,12 +197,50 @@ class EscopoEmpresaJwtServiceTests {
     }
 
     @Test
+    void consultaCatalogoNegaPapelAusenteUsuarioInativoEClaimDivergente() {
+        autenticarSemPapeis(EMPRESA);
+        assertThatThrownBy(() -> service.exigirConsultaCatalogo(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        when(usuarios.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(
+                new UsuarioAdministracaoRepository.Usuario(
+                        USUARIO, EMPRESA, "Pessoa", "pessoa@example.com", false, PapelAcesso.MANAGER
+                )
+        ));
+        assertThatThrownBy(() -> service.exigirConsultaCatalogo(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        assertThatThrownBy(() -> service.exigirConsultaCatalogo(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void consultaCatalogoNegaEmpresaDivergente() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+
+        assertThatThrownBy(() -> service.exigirConsultaCatalogo(OUTRA_EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
     void administracaoCatalogoEPoliticasExigePlatformAdmin() {
         autenticar(EMPRESA, PapelAcesso.PLATFORM_ADMIN.name());
         assertThatCode(() -> service.exigirAdministracaoCatalogo(EMPRESA)).doesNotThrowAnyException();
         assertThatCode(() -> service.exigirAdministracaoPoliticas(EMPRESA)).doesNotThrowAnyException();
 
         autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        assertThatThrownBy(() -> service.exigirAdministracaoCatalogo(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void administracaoCatalogoNegaJwtSemPapeis() {
+        autenticarSemPapeis(EMPRESA);
+
         assertThatThrownBy(() -> service.exigirAdministracaoCatalogo(EMPRESA))
                 .isInstanceOf(AcessoEmpresaNegadoException.class);
     }
@@ -196,6 +279,49 @@ class EscopoEmpresaJwtServiceTests {
     }
 
     @Test
+    void alertasNegaClaimsAusentesUsuarioInativoEGerenteInativo() {
+        autenticarSemPapeis(EMPRESA);
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        when(usuarios.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(
+                new UsuarioAdministracaoRepository.Usuario(
+                        USUARIO, EMPRESA, "Pessoa", "pessoa@example.com", false, PapelAcesso.MANAGER
+                )
+        ));
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(
+                new GerenciaOrganizacionalUseCase.Gerente(colaborador(USUARIO, false), true)
+        ));
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void alertasNegaIdentificadorPapelEmpresaEPerfilInvalidos() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(" "))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(null, PapelAcesso.MANAGER.name());
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        assertThatThrownBy(() -> service.exigirAcessoAlertas(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
     void gerenciaPermiteSomenteSeuDepartamento() {
         autenticar(EMPRESA, PapelAcesso.MANAGER.name());
         usuarioAtivo(PapelAcesso.MANAGER);
@@ -220,6 +346,49 @@ class EscopoEmpresaJwtServiceTests {
         when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
                 .isInstanceOf(RecursoForaDoEscopoException.class);
+    }
+
+    @Test
+    void gerenciaNegaClaimsAusentesUsuarioInativoEGerenteInativo() {
+        autenticarSemPapeis(EMPRESA);
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        when(usuarios.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(
+                new UsuarioAdministracaoRepository.Usuario(
+                        USUARIO, EMPRESA, "Pessoa", "pessoa@example.com", false, PapelAcesso.MANAGER
+                )
+        ));
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(
+                new GerenciaOrganizacionalUseCase.Gerente(colaborador(USUARIO, false), true)
+        ));
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
+                .isInstanceOf(RecursoForaDoEscopoException.class);
+    }
+
+    @Test
+    void gerenciaNegaIdentificadorEmpresaEPapelEPerfilInvalidos() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        assertThatThrownBy(() -> service.exigirGerencia(" ", DEPARTAMENTO))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(null, PapelAcesso.MANAGER.name());
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        assertThatThrownBy(() -> service.exigirGerencia(EMPRESA, DEPARTAMENTO))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
     }
 
     @Test
@@ -250,6 +419,40 @@ class EscopoEmpresaJwtServiceTests {
                 .isInstanceOf(AcessoEmpresaNegadoException.class);
     }
 
+    @Test
+    void empresaAdministradaNegaClaimsAusentesUsuarioAusenteEInativo() {
+        autenticarSemPapeis(EMPRESA);
+        assertThatThrownBy(() -> service.empresaAdministrada())
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(null, PapelAcesso.TENANT_ADMIN.name());
+        assertThatThrownBy(() -> service.empresaAdministrada())
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        when(usuarios.consultar(EMPRESA, USUARIO)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.empresaAdministrada())
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        when(usuarios.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(
+                new UsuarioAdministracaoRepository.Usuario(
+                        USUARIO, EMPRESA, "Pessoa", "pessoa@example.com", false,
+                        PapelAcesso.TENANT_ADMIN
+                )
+        ));
+        assertThatThrownBy(() -> service.empresaAdministrada())
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void empresaAdministradaNegaPerfilDivergenteMesmoComClaimDeAdmin() {
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+
+        assertThatThrownBy(() -> service.empresaAdministrada())
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
     private void autenticar(String empresaId, String... papeis) {
         var builder = Jwt.withTokenValue("token")
                 .header("alg", "none")
@@ -257,6 +460,18 @@ class EscopoEmpresaJwtServiceTests {
                 .issuedAt(Instant.parse("2026-01-01T00:00:00Z"))
                 .expiresAt(Instant.parse("2030-01-01T00:00:00Z"))
                 .claim("roles", List.of(papeis));
+        if (empresaId != null) {
+            builder.claim("company_id", empresaId);
+        }
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(builder.build()));
+    }
+
+    private void autenticarSemPapeis(String empresaId) {
+        var builder = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .subject(USUARIO)
+                .issuedAt(Instant.parse("2026-01-01T00:00:00Z"))
+                .expiresAt(Instant.parse("2030-01-01T00:00:00Z"));
         if (empresaId != null) {
             builder.claim("company_id", empresaId);
         }
