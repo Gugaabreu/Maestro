@@ -36,18 +36,25 @@ Comando executado:
 .\mvnw.cmd --batch-mode --no-transfer-progress "-Dtest=EscopoEmpresaJwtServiceTests,CsvMvpParserTests,GerenciarGerenteServiceBranchTests,CoverageQualityGateConfigurationTests" test jacoco:report
 ```
 
-Resultado: 93 testes, zero falhas, zero erros e zero ignorados.
+Resultado após o reforço decorrente do primeiro build do Jenkins: 99 testes,
+zero falhas, zero erros e zero ignorados.
 
 | Hotspot | Branches cobertos | Branches totais | Cobertura direcionada |
 |---|---:|---:|---:|
 | `CsvMvpParser` e `EstadoCsv` | 103 | 116 | 88,79% |
 | `GerenciarGerenteService` | 37 | 38 | 97,37% |
-| `EscopoEmpresaJwtService` | 108 | 128 | 84,38% |
+| `EscopoEmpresaJwtService` | 125 | 128 | 97,66% |
 
 Comparando relatórios direcionados durante o desenvolvimento, os novos cenários
-exercitaram 97 branches adicionais: 40 no parser, 37 na gestão de gerentes e 20
+exercitaram 114 branches adicionais: 40 no parser, 37 na gestão de gerentes e 37
 no escopo JWT. Esse valor oferece margem sobre os 63 caminhos exigidos pelo
 baseline, mas não substitui a medição oficial de uma execução limpa e completa.
+
+O primeiro build completo após a implementação registrou 84,59%, uma evolução
+de 2,70 pontos percentuais, mas ainda aproximadamente nove branches abaixo do
+gate. Em resposta, seis cenários adicionais de autorização passaram a cobrir 17
+branches residuais do escopo JWT: empresa ou papel ausente, identificador
+inválido, claim incompatível, perfil divergente e acesso administrativo negado.
 
 ## Quality gates e complexidade
 
