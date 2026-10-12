@@ -115,4 +115,30 @@ class NormalizadorBaseTratadaTests {
         assertThat(consumo.moedaOriginal()).isEqualTo("USD");
         assertThat(consumo.custoNormalizadoUsd()).isEqualByComparingTo("10.25");
     }
+
+    @Test
+    void cobreLimitesDaNotaCamposObrigatoriosENumerosInvalidos() {
+        assertThat(NormalizadorBaseTratada.normalizarNotaTreinamento("100", "CONCLUIDO"))
+                .isEqualByComparingTo("100");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> NormalizadorBaseTratada.normalizarNotaTreinamento("-0.01", "CONCLUIDO"));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> NormalizadorBaseTratada.normalizarNotaTreinamento("100.01", "CONCLUIDO"));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> NormalizadorBaseTratada.normalizarNotaTreinamento(" ", "CONCLUIDO"));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> NormalizadorBaseTratada.normalizarQuantidadeRevisoes("texto", true));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> NormalizadorBaseTratada.normalizarPrecoPorMilTokens("-1", "POR_TOKEN"));
+    }
+
+    @Test
+    void rejeitaCodigosAusentesECanonizaAcentosEEspacos() {
+        assertThat(NormalizadorBaseTratada.normalizarNotaTreinamento("80", "concluído"))
+                .isEqualByComparingTo("80");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> NormalizadorBaseTratada.derivarAssinatura(null));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> NormalizadorBaseTratada.normalizarPrecoPorMilTokens("1", " "));
+    }
 }

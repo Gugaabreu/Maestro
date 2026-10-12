@@ -2,6 +2,8 @@ package espm.qsoftaigovernance.governanca.application.internal;
 
 import espm.qsoftaigovernance.governanca.application.ConsultaAlertasFinOps;
 import espm.qsoftaigovernance.governanca.application.ConsultaAlertasFinOpsInvalidaException;
+import espm.qsoftaigovernance.governanca.application.AlertaFinOpsNaoEncontradoException;
+import espm.qsoftaigovernance.governanca.application.AlertaIdInvalidoException;
 import espm.qsoftaigovernance.governanca.application.spi.AlertaFinOpsRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -59,6 +61,21 @@ class ConsultarAlertasFinOpsServiceTests {
         assertInvalid("empresa", consulta(null, YearMonth.of(2026, 1), 0, 20));
         assertInvalid("empresa", consulta(YearMonth.of(2026, 2), YearMonth.of(2026, 1), 0, 20));
         assertInvalid("empresa", consulta(YearMonth.of(2024, 1), YearMonth.of(2026, 1), 0, 20));
+    }
+
+    @Test
+    void detalhamentoValidaEmpresaPresencaEFormatoDoAlerta() {
+        assertThatThrownBy(() -> service.detalhar(null, "00000000-0000-0000-0000-000000000001"))
+                .isInstanceOf(ConsultaAlertasFinOpsInvalidaException.class);
+        assertThatThrownBy(() -> service.detalhar(" ", "00000000-0000-0000-0000-000000000001"))
+                .isInstanceOf(ConsultaAlertasFinOpsInvalidaException.class);
+        assertThatThrownBy(() -> service.detalhar("empresa", null))
+                .isInstanceOf(ConsultaAlertasFinOpsInvalidaException.class);
+        assertThatThrownBy(() -> service.detalhar("empresa", "nao-e-uuid"))
+                .isInstanceOf(AlertaIdInvalidoException.class);
+        assertThatThrownBy(() -> service.detalhar(
+                "empresa", "00000000-0000-0000-0000-000000000001"
+        )).isInstanceOf(AlertaFinOpsNaoEncontradoException.class);
     }
 
     private ConsultaAlertasFinOps consulta(YearMonth inicio, YearMonth fim, int pagina, int tamanho) {
