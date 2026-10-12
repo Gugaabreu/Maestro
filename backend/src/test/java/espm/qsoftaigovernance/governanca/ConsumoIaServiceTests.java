@@ -3,6 +3,7 @@ package espm.qsoftaigovernance.governanca;
 import espm.qsoftaigovernance.governanca.application.RegistrarConsumoIaCommand;
 import espm.qsoftaigovernance.governanca.application.ConsumoIaDuplicadoException;
 import espm.qsoftaigovernance.governanca.application.ConsumoIaInvalidoException;
+import espm.qsoftaigovernance.governanca.application.ConsultaConsumoIaInvalidaException;
 import espm.qsoftaigovernance.governanca.application.PaginaConsumoIa;
 import espm.qsoftaigovernance.governanca.application.internal.ConsultarConsumoIaService;
 import espm.qsoftaigovernance.governanca.application.internal.RegistrarConsumoIaService;
@@ -277,6 +278,23 @@ class ConsumoIaServiceTests {
                         "EMPRESA-1", INSTANTE_BASE, INSTANTE_BASE.plusDays(1), 0, 101
                 ))
                 .withMessage("O tamanho da página deve estar entre 1 e 100");
+    }
+
+    @Test
+    void rejeitaIdentificadoresInvalidosNaConsultaPorFuncionario() {
+        var consulta = new ConsultarConsumoIaService(new RegistroConsumoIaRepositoryEmMemoria());
+        for (String departamento : new String[]{null, " ", "x".repeat(65)}) {
+            assertThatThrownBy(() -> consulta.consultarPorFuncionarioEDepartamento(
+                    "EMPRESA-1", departamento, "FUNCIONARIO-1", INSTANTE_BASE,
+                    INSTANTE_BASE.plusDays(1), 0, 20
+            )).isInstanceOf(ConsultaConsumoIaInvalidaException.class);
+        }
+        for (String funcionario : new String[]{null, " ", "x".repeat(65)}) {
+            assertThatThrownBy(() -> consulta.consultarPorFuncionarioEDepartamento(
+                    "EMPRESA-1", "DEPARTAMENTO-1", funcionario, INSTANTE_BASE,
+                    INSTANTE_BASE.plusDays(1), 0, 20
+            )).isInstanceOf(ConsultaConsumoIaInvalidaException.class);
+        }
     }
 
     @Test
