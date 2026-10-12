@@ -7,8 +7,9 @@ Java, Maven ou Node instalados na máquina. O ambiente contém:
 
 - PostgreSQL 17 com volume persistente e health check;
 - backend Java 25, com Flyway e health check do banco;
-- frontend React servido pelo Nginx, com proxy interno de `/api` para o backend;
-- smoke test que verifica os três serviços e todas as migrations versionadas.
+- BFF Node.js 22 separado, com health check próprio;
+- frontend React servido pelo Nginx, com proxy de `/api` para o backend e `/api/bff` para o BFF;
+- smoke test que verifica os quatro serviços e todas as migrations versionadas.
 
 Este ambiente é exclusivo para desenvolvimento, demonstração e homologação local. As
 portas são publicadas apenas em `127.0.0.1`.
@@ -58,9 +59,13 @@ Variáveis relevantes do Compose:
 | `AUTH_JWT_SECRET` | Sim | valor conhecido no exemplo | Assinatura JWT exclusiva do ambiente local |
 | `POSTGRES_PORT` | Não | `5432` | Porta PostgreSQL publicada no host |
 | `BACKEND_PORT` | Não | `8080` | Porta HTTP do backend no host |
+| `BFF_PORT` | Não | `3001` | Porta local do BFF |
 | `FRONTEND_PORT` | Não | `5173` | Porta HTTP do frontend no host |
 | `VITE_API_URL` | Não | vazio | Mantém `/api` na mesma origem do frontend |
 | `VITE_EMPRESA_ID` | Não | vazio | Empresa exibida pela tela; o backend valida o mesmo tenant no JWT |
+| `METRICS_API_COLLABORATOR_PATH` | Não, até a SUI-356 publicar a rota | vazio | Caminho da API de métricas usado pelo BFF para colaborador |
+| `METRICS_API_MANAGER_PATH` | Não, até a SUI-356 publicar a rota | vazio | Caminho da API de métricas usado pelo BFF para gestor |
+| `METRICS_API_COMPANY_ADMIN_PATH` | Não, até a SUI-356 publicar a rota | vazio | Caminho da API de métricas usado pelo BFF para admin da empresa |
 | `OPENAI_API_KEY` | Não | vazio | Somente para chamada real ao provedor |
 
 As demais variáveis e valores seguros estão documentados em `backend/.env.example`.
@@ -73,21 +78,22 @@ docker compose --env-file backend/.env ps
 ```
 
 O PostgreSQL fica disponível primeiro. Quando ele estiver saudável, o backend inicia,
-conecta-se ao banco e aplica automaticamente as migrations Flyway. O frontend inicia
-somente depois que o health check do backend estiver saudável.
+conecta-se ao banco e aplica automaticamente as migrations Flyway. O BFF inicia depois do
+backend e o frontend inicia quando backend e BFF estiverem saudáveis.
 
 Endereços padrão:
 
 - frontend: `http://127.0.0.1:5173`;
 - frontend health: `http://127.0.0.1:5173/health`;
 - backend health: `http://127.0.0.1:8080/actuator/health`;
+- BFF health: `http://127.0.0.1:3001/health`;
 - PostgreSQL: `127.0.0.1:5432`.
 
 ## Smoke test reproduzível
 
 O comando abaixo valida o Compose, constrói e inicia os serviços, aguarda os health checks,
-confirma que `/api` atravessa o Nginx e recebe `401` do backend sem autenticação, e compara
-a quantidade aplicada pelo Flyway com os arquivos de migration do repositório:
+confirma que `/api` atravessa o Nginx e recebe `401` do backend e que `/api/bff` recebe `401`
+do BFF sem autenticação, e compara a quantidade aplicada pelo Flyway com as migrations:
 
 ```powershell
 pwsh ./scripts/environment/Test-Sprint2Environment.ps1
@@ -101,9 +107,13 @@ locais existentes:
 pwsh ./scripts/environment/Test-Sprint2Environment.ps1 -ResetData
 ```
 
-O resultado esperado possui `status: SUCCESS`, os serviços `postgres`, `backend` e
-`frontend`, os dois health checks ativos, `apiProxyStatus: 401` e o mesmo número de
-migrations aplicadas e versionadas.
+O resultado esperado possui `status: SUCCESS`, os serviços `postgres`, `backend`, `bff` e
+`frontend`, os três health checks ativos, `apiProxyStatus: 401`, `bffProxyStatus: 401` e o
+mesmo número de migrations aplicadas e versionadas.
+
+Os caminhos upstream dos dashboards permanecem vazios no exemplo até a SUI-356 publicar
+as rotas oficiais. BFF e frontend ficam saudáveis, mas a consulta de cada visão responde
+`503` enquanto sua variável `METRICS_API_*_PATH` não estiver configurada.
 
 O mesmo smoke é executado em ambiente Linux limpo pelo workflow
 `.github/workflows/docker-environment.yml`. A validação manual local continua útil para
@@ -131,7 +141,7 @@ Confira os containers e processos que já utilizam as portas:
 
 ```powershell
 docker compose --env-file backend/.env ps
-Get-NetTCPConnection -State Listen | Where-Object LocalPort -In 5432, 8080, 5173
+Get-NetTCPConnection -State Listen | Where-Object LocalPort -In 5432, 8080, 3001, 5173
 ```
 
 Altere somente as portas publicadas em `backend/.env`, por exemplo:
@@ -139,6 +149,7 @@ Altere somente as portas publicadas em `backend/.env`, por exemplo:
 ```dotenv
 POSTGRES_PORT=5433
 BACKEND_PORT=8081
+BFF_PORT=3002
 FRONTEND_PORT=5174
 ```
 
