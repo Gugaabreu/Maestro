@@ -28,7 +28,6 @@ import static espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase
 import static espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase.StatusLote.DUPLICADO;
 import static espm.qsoftaigovernance.ingestao.application.FluxoImportacaoUseCase.StatusLote.PRONTO;
 import static espm.qsoftaigovernance.ingestao.application.ImportacaoException.Tipo.ARQUIVO_MUITO_GRANDE;
-import static espm.qsoftaigovernance.ingestao.application.ImportacaoException.Tipo.CONFLITO_DE_REPROCESSAMENTO;
 import static espm.qsoftaigovernance.ingestao.application.ImportacaoException.Tipo.CONFLITO_NA_CONFIRMACAO;
 import static espm.qsoftaigovernance.ingestao.application.ImportacaoException.Tipo.LOTE_NAO_CANCELAVEL;
 import static espm.qsoftaigovernance.ingestao.application.ImportacaoException.Tipo.LOTE_NAO_CONFIRMAVEL;
@@ -47,6 +46,7 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
     private final RegistrarConsumoIaUseCase registrarConsumo;
     private final HistoricoImportacaoUseCase historico;
     private final Clock clock;
+    private final ControleIdempotenciaImportacao idempotencia;
 
     public FluxoImportacaoService(
             ArquivoCsvParser parser,
@@ -60,6 +60,7 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
         this.registrarConsumo = registrarConsumo;
         this.historico = historico;
         this.clock = clock;
+        this.idempotencia = new ControleIdempotenciaImportacao(repository, clock);
     }
 
     @Override
@@ -72,42 +73,22 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
         validarQuantidadeLinhas(linhas);
 
         var hash = sha256(comando.conteudo());
-        var loteAnterior = obterLoteAnterior(comando, arquivo.tipo(), arquivo.versao());
-        var duplicado = persistirDuplicadoExistente(comando, nomeArquivo, arquivo, hash);
+        var loteAnterior = idempotencia.obterLoteAnterior(comando, arquivo.tipo(), arquivo.versao());
+        var duplicado = idempotencia.persistirDuplicadoExistente(comando, nomeArquivo, arquivo, hash);
         if (duplicado != null) return duplicado;
-        validarReprocessamento(comando, loteAnterior);
+        idempotencia.validarReprocessamento(comando, loteAnterior);
 
         var linhasValidadas = validarLinhas(comando.empresaId(), arquivo.tipo(), linhas);
         var agora = clock.instant();
         var lote = criarLote(comando, nomeArquivo, arquivo, hash, loteAnterior, linhasValidadas, agora);
         repository.salvar(lote, comando.usuarioId(), linhasValidadas);
-        return resolverIdempotenciaConcorrente(comando, nomeArquivo, arquivo, hash, lote, agora);
+        return idempotencia.resolverConcorrencia(comando, nomeArquivo, arquivo, hash, lote, agora);
     }
 
     private static void validarQuantidadeLinhas(List<Linha> linhas) {
         if (linhas.size() > MAXIMO_LINHAS) {
             throw new ImportacaoException(ARQUIVO_MUITO_GRANDE,
                     "O arquivo deve possuir no máximo 10000 linhas de dados.");
-        }
-    }
-
-    private Lote persistirDuplicadoExistente(
-            AnalisarArquivoCommand comando, String nomeArquivo,
-            ArquivoCsvParser.Resultado arquivo, String hash
-    ) {
-        var loteCanonico = repository.buscarPorChaveIdempotencia(
-                comando.empresaId(), arquivo.tipo(), arquivo.versao(), hash
-        );
-        if (loteCanonico.isEmpty()) return null;
-        var duplicado = novoLoteDuplicado(comando, nomeArquivo, loteCanonico.orElseThrow());
-        repository.salvar(duplicado, comando.usuarioId(), List.of());
-        return duplicado;
-    }
-
-    private void validarReprocessamento(AnalisarArquivoCommand comando, Lote loteAnterior) {
-        if (loteAnterior != null && repository.existeVersaoPosterior(comando.empresaId(), loteAnterior.id())) {
-            throw new ImportacaoException(CONFLITO_DE_REPROCESSAMENTO,
-                    "O lote anterior já possui uma versão posterior. Use a versão mais recente como referência.");
         }
     }
 
@@ -132,20 +113,6 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
                 validas == linhas.size() ? PRONTO : COM_ERROS,
                 linhas.size(), validas, linhas.size() - validas, agora, null, null
         );
-    }
-
-    private Lote resolverIdempotenciaConcorrente(
-            AnalisarArquivoCommand comando, String nomeArquivo, ArquivoCsvParser.Resultado arquivo,
-            String hash, Lote lote, java.time.Instant agora
-    ) {
-        if (repository.registrarChaveIdempotencia(lote)) return lote;
-        var vencedor = repository.buscarPorChaveIdempotencia(
-                        comando.empresaId(), arquivo.tipo(), arquivo.versao(), hash
-                )
-                .orElseThrow(() -> new IllegalStateException(
-                        "A chave de idempotência foi ocupada sem um lote canônico disponível."));
-        repository.marcarComoDuplicado(comando.empresaId(), lote.id(), vencedor);
-        return novoLoteDuplicado(comando, nomeArquivo, vencedor, lote.id(), agora);
     }
 
     @Override
@@ -260,53 +227,6 @@ public class FluxoImportacaoService implements FluxoImportacaoUseCase {
         return repository.buscar(empresaId, loteId)
                 .orElseThrow(() -> new ImportacaoException(LOTE_NAO_ENCONTRADO,
                         "O lote de importação não foi encontrado."));
-    }
-
-    private Lote obterLoteAnterior(
-            AnalisarArquivoCommand comando,
-            TipoArquivoCsv tipoArquivo,
-            String versaoEsquema
-    ) {
-        if (comando.loteAnteriorId() == null) {
-            return null;
-        }
-        validarIdentificador(comando.loteAnteriorId(), "loteAnteriorId", 36);
-        var anterior = repository.buscarParaAtualizacao(comando.empresaId(), comando.loteAnteriorId())
-                .orElseThrow(() -> new ImportacaoException(LOTE_NAO_ENCONTRADO,
-                        "O lote anterior não foi encontrado no tenant informado."));
-        if (anterior.status() == DUPLICADO) {
-            throw new ImportacaoException(CONFLITO_DE_REPROCESSAMENTO,
-                    "Um lote duplicado não pode ser usado como origem de uma nova versão.");
-        }
-        if (anterior.tipoArquivo() != tipoArquivo || !anterior.versaoEsquema().equals(versaoEsquema)) {
-            throw new ImportacaoException(CONFLITO_DE_REPROCESSAMENTO,
-                    "A nova versão deve possuir o mesmo tipo de arquivo e versão de esquema do lote anterior.");
-        }
-        return anterior;
-    }
-
-    private Lote novoLoteDuplicado(
-            AnalisarArquivoCommand comando,
-            String nomeArquivo,
-            Lote loteCanonico
-    ) {
-        return novoLoteDuplicado(
-                comando, nomeArquivo, loteCanonico, UUID.randomUUID().toString(), clock.instant()
-        );
-    }
-
-    private static Lote novoLoteDuplicado(
-            AnalisarArquivoCommand comando,
-            String nomeArquivo,
-            Lote loteCanonico,
-            String loteId,
-            java.time.Instant criadoEm
-    ) {
-        return new Lote(
-                loteId, comando.empresaId(), nomeArquivo, loteCanonico.tipoArquivo(),
-                loteCanonico.versaoEsquema(), loteCanonico.sha256(), loteCanonico.versaoProcessamento(),
-                null, loteCanonico.id(), DUPLICADO, 0, 0, 0, criadoEm, null, null
-        );
     }
 
     private static void validarUpload(AnalisarArquivoCommand comando) {
