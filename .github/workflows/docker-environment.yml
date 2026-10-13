@@ -11,6 +11,7 @@ on:
       - "backend/.mvn/**"
       - "backend/mvnw"
       - "backend/src/main/**"
+      - "bff/**"
       - "frontend/Dockerfile"
       - "frontend/.dockerignore"
       - "frontend/nginx.conf"
@@ -36,6 +37,7 @@ on:
       - "backend/.mvn/**"
       - "backend/mvnw"
       - "backend/src/main/**"
+      - "bff/**"
       - "frontend/Dockerfile"
       - "frontend/.dockerignore"
       - "frontend/nginx.conf"
@@ -72,7 +74,7 @@ jobs:
 
       - name: Show diagnostics on failure
         if: failure()
-        run: docker compose --env-file backend/.env.example logs --tail 100 postgres backend frontend
+        run: docker compose --env-file backend/.env.example logs --tail 100 postgres backend bff frontend
 
       - name: Remove validation environment
         if: always()
