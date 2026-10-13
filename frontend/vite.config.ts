@@ -13,8 +13,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      // Requisições /api são encaminhadas ao backend local durante o
-      // desenvolvimento, evitando configurar a URL completa nos componentes.
+      // A rota mais específica encaminha dashboards pelo BFF independente.
+      '/api/bff': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+      // Requisições /api que não pertencem ao BFF seguem para o backend local.
       '/api': { 
         target: 'http://localhost:8080',
         changeOrigin: true,

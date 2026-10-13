@@ -76,11 +76,14 @@ try {
     Invoke-Compose -CommandArguments @('up', '--build', '--detach')
 
     $backendPort = Get-PublishedPort -Service 'backend' -ContainerPort 8080
+    $bffPort = Get-PublishedPort -Service 'bff' -ContainerPort 3000
     $frontendPort = Get-PublishedPort -Service 'frontend' -ContainerPort 80
     $backendUrl = "http://127.0.0.1:$backendPort/actuator/health"
+    $bffUrl = "http://127.0.0.1:$bffPort/health"
     $frontendUrl = "http://127.0.0.1:$frontendPort/health"
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $backendHealthy = $false
+    $bffHealthy = $false
     $frontendHealthy = $false
 
     do {
@@ -92,18 +95,25 @@ try {
         }
 
         try {
+            $bffHealth = Invoke-RestMethod -Uri $bffUrl -TimeoutSec 5
+            $bffHealthy = $bffHealth.status -eq 'UP'
+        } catch {
+            $bffHealthy = $false
+        }
+
+        try {
             $frontendHealth = Invoke-WebRequest -UseBasicParsing -Uri $frontendUrl -TimeoutSec 5
             $frontendHealthy = $frontendHealth.StatusCode -eq 200
         } catch {
             $frontendHealthy = $false
         }
 
-        if (-not ($backendHealthy -and $frontendHealthy)) {
+        if (-not ($backendHealthy -and $bffHealthy -and $frontendHealthy)) {
             Start-Sleep -Seconds 2
         }
-    } while ([DateTime]::UtcNow -lt $deadline -and -not ($backendHealthy -and $frontendHealthy))
+    } while ([DateTime]::UtcNow -lt $deadline -and -not ($backendHealthy -and $bffHealthy -and $frontendHealthy))
 
-    if (-not ($backendHealthy -and $frontendHealthy)) {
+    if (-not ($backendHealthy -and $bffHealthy -and $frontendHealthy)) {
         throw "Os health checks não ficaram disponíveis em até $TimeoutSeconds segundos."
     }
 
@@ -112,8 +122,13 @@ try {
         throw "O proxy /api do frontend retornou HTTP $apiProxyStatus; era esperado HTTP 401 do backend."
     }
 
+    $bffProxyStatus = Get-HttpStatusCode -Uri "http://127.0.0.1:$frontendPort/api/bff/dashboards/collaborator"
+    if ($bffProxyStatus -ne 401) {
+        throw "O proxy /api/bff do frontend retornou HTTP $bffProxyStatus; era esperado HTTP 401 do BFF."
+    }
+
     $runningServices = @(Invoke-Compose -CaptureOutput -CommandArguments @('ps', '--services', '--status', 'running'))
-    foreach ($service in @('postgres', 'backend', 'frontend')) {
+    foreach ($service in @('postgres', 'backend', 'bff', 'frontend')) {
         if ($service -notin $runningServices) {
             throw "O serviço '$service' não está em execução."
         }
@@ -132,10 +147,12 @@ try {
 
     [ordered]@{
         status = 'SUCCESS'
-        services = @('postgres', 'backend', 'frontend')
+        services = @('postgres', 'backend', 'bff', 'frontend')
         backendHealth = $backendHealth.status
+        bffHealth = $bffHealth.status
         frontendHealth = 'UP'
         apiProxyStatus = $apiProxyStatus
+        bffProxyStatus = $bffProxyStatus
         appliedMigrations = $appliedMigrations
         expectedMigrations = $expectedMigrations
     } | ConvertTo-Json
@@ -143,7 +160,7 @@ try {
     Write-Warning 'Estado atual dos serviços:'
     & docker compose --env-file $resolvedEnvironmentFile ps
     Write-Warning 'Últimas linhas dos logs:'
-    & docker compose --env-file $resolvedEnvironmentFile logs --tail 80 postgres backend frontend
+    & docker compose --env-file $resolvedEnvironmentFile logs --tail 80 postgres backend bff frontend
     Write-Error "Smoke test da Sprint 2 falhou. $($_.Exception.Message)"
     exit 1
 }
