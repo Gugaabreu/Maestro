@@ -4,14 +4,14 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
+import { ApiError } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import {
   getCollaboratorDashboard,
-  type CollaboratorDashboardData,
-  type CollaboratorMetric,
+  type DashboardData,
+  type DashboardMetric,
   type DashboardPeriod,
-} from '../../services/collaboratorDashboard';
-import { getCollaboratorDashboardDemo } from '../../services/collaboratorDashboardDemo';
+} from '../../services/dashboards';
 
 const periods: Array<{ value: DashboardPeriod; label: string; shortLabel: string }> = [
   { value: 'BIMONTHLY', label: 'Bimestre', shortLabel: '2 meses' },
@@ -63,12 +63,12 @@ const metricDefinitions: MetricDefinition[] = [
   },
 ];
 
-function metricValue(metric: CollaboratorMetric, definition: MetricDefinition) {
+function metricValue(metric: DashboardMetric, definition: MetricDefinition) {
   if (metric.status !== 'AVAILABLE' || metric.value === null) return 'Sem dados';
   return definition.format(metric.value);
 }
 
-function trendFor(metric: CollaboratorMetric, definition: MetricDefinition) {
+function trendFor(metric: DashboardMetric, definition: MetricDefinition) {
   if (metric.status !== 'AVAILABLE' || metric.value === null || metric.previousValue === null) return null;
   const difference = metric.value - metric.previousValue;
   if (difference === 0) return { label: 'Sem variação', tone: 'neutral' as const, icon: null };
@@ -91,7 +91,7 @@ function MetricCard({
   definition, metric, previousPeriodLabel,
 }: {
   definition: MetricDefinition;
-  metric: CollaboratorMetric;
+  metric: DashboardMetric;
   previousPeriodLabel: string;
 }) {
   const Icon = definition.icon;
@@ -145,31 +145,44 @@ function LoadingState() {
   );
 }
 
+function dashboardError(error: unknown) {
+  if (error instanceof ApiError && error.status === 401) {
+    return { title: 'Sessão expirada', message: 'Entre novamente para consultar seus indicadores.', retry: false };
+  }
+  if (error instanceof ApiError && error.status === 403) {
+    return { title: 'Acesso negado', message: 'Seu perfil não possui acesso a este painel.', retry: false };
+  }
+  if (error instanceof ApiError && [400, 422].includes(error.status)) {
+    return { title: 'Filtro inválido', message: error.message, retry: false };
+  }
+  return {
+    title: 'Não foi possível carregar o painel',
+    message: error instanceof Error ? error.message : 'Não foi possível carregar seus indicadores.',
+    retry: true,
+  };
+}
+
 export function CollaboratorDashboard() {
   const user = useAuthStore((state) => state.user);
   const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
-  const [dashboard, setDashboard] = useState<CollaboratorDashboardData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const demoMode = import.meta.env.VITE_DASHBOARD_DEMO_MODE === 'true';
-
   const loadDashboard = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      const data = demoMode
-        ? await getCollaboratorDashboardDemo(period)
-        : await getCollaboratorDashboard(period, signal);
+      const data = await getCollaboratorDashboard({ period }, signal);
       if (!signal?.aborted) setDashboard(data);
     } catch (caughtError) {
       if (!signal?.aborted) {
         setDashboard(null);
-        setError(caughtError instanceof Error ? caughtError.message : 'Não foi possível carregar seus indicadores.');
+        setError(caughtError);
       }
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [demoMode, period]);
+  }, [period]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -178,6 +191,7 @@ export function CollaboratorDashboard() {
   }, [loadDashboard]);
 
   const firstName = useMemo(() => user?.name.trim().split(/\s+/)[0] ?? '', [user?.name]);
+  const failure = error ? dashboardError(error) : null;
 
   if (!user) return null;
 
@@ -218,13 +232,6 @@ export function CollaboratorDashboard() {
           </div>
         </div>
 
-        {dashboard?.dataSource === 'DEMO' && (
-          <div role="status" className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <Info size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <p><span className="font-semibold">Dados demonstrativos.</span> Estes valores são sintéticos e servem apenas para apresentar o fluxo da tela.</p>
-          </div>
-        )}
-
         <section aria-labelledby="period-title" className="mt-7 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
@@ -260,15 +267,17 @@ export function CollaboratorDashboard() {
           )}
         </div>
 
-        {loading ? <div className="mt-4"><LoadingState /></div> : error ? (
+        {loading ? <div className="mt-4"><LoadingState /></div> : failure ? (
           <div role="alert" className="mt-4 flex flex-col items-start gap-3 rounded-2xl border border-rose-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-semibold text-rose-800">Não foi possível carregar o painel</p>
-              <p className="mt-1 text-sm text-slate-600">{error}</p>
+              <p className="text-sm font-semibold text-rose-800">{failure.title}</p>
+              <p className="mt-1 text-sm text-slate-600">{failure.message}</p>
             </div>
-            <button type="button" onClick={() => void loadDashboard()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white transition hover:bg-maestro-teal">
-              <RefreshCw size={15} aria-hidden="true" /> Tentar novamente
-            </button>
+            {failure.retry && (
+              <button type="button" onClick={() => void loadDashboard()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white transition hover:bg-maestro-teal">
+                <RefreshCw size={15} aria-hidden="true" /> Tentar novamente
+              </button>
+            )}
           </div>
         ) : dashboard ? (
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">

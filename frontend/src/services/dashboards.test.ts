@@ -12,9 +12,9 @@ describe('serviços de dashboard via BFF', () => {
     await getManagerDashboard({ period: 'QUARTERLY' });
     await getCollaboratorDashboard({ period: 'SEMESTERLY' });
 
-    expect(apiRequest).toHaveBeenNthCalledWith(1, '/api/bff/dashboards/company-admin?period=BIMONTHLY');
-    expect(apiRequest).toHaveBeenNthCalledWith(2, '/api/bff/dashboards/manager?period=QUARTERLY');
-    expect(apiRequest).toHaveBeenNthCalledWith(3, '/api/bff/dashboards/collaborator?period=SEMESTERLY');
+    expect(apiRequest).toHaveBeenNthCalledWith(1, '/api/bff/dashboards/company-admin?period=BIMONTHLY', { signal: undefined });
+    expect(apiRequest).toHaveBeenNthCalledWith(2, '/api/bff/dashboards/manager?period=QUARTERLY', { signal: undefined });
+    expect(apiRequest).toHaveBeenNthCalledWith(3, '/api/bff/dashboards/collaborator?period=SEMESTERLY', { signal: undefined });
   });
 
   it('não envia parâmetros de identidade ou escopo organizacional', async () => {
