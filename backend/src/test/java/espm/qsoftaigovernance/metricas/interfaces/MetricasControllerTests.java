@@ -98,6 +98,19 @@ class MetricasControllerTests {
     }
 
     @Test
+    void administradorPodeAplicarFiltroDeDepartamentoExplicito() throws Exception {
+        http.perform(get("/api/v1/empresas/EMP-1/metricas")
+                        .param("inicio", "2026-07-01T00:00:00")
+                        .param("fim", "2026-08-01T00:00:00")
+                        .param("departamentoId", "DEP-2"))
+                .andExpect(status().isOk());
+
+        var consulta = ArgumentCaptor.forClass(espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca.class);
+        verify(metricas).consultar(eq("EMP-1"), consulta.capture());
+        assertThat(consulta.getValue().departamentoId()).isEqualTo("DEP-2");
+    }
+
+    @Test
     void rejeitaPeriodoIncompletoOuDepartamentoForaDoEscopoDoGestor() throws Exception {
         http.perform(get("/api/v1/empresas/EMP-1/metricas").param("inicio", "2026-07-01T00:00:00"))
                 .andExpect(status().isBadRequest())
@@ -111,6 +124,20 @@ class MetricasControllerTests {
                         .param("departamentoId", "DEP-2"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+    }
+
+    @Test
+    void rejeitaInicioAusenteEIntervaloSemOrdemCronologica() throws Exception {
+        http.perform(get("/api/v1/empresas/EMP-1/metricas")
+                        .param("fim", "2026-08-01T00:00:00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
+
+        http.perform(get("/api/v1/empresas/EMP-1/metricas")
+                        .param("inicio", "2026-08-01T00:00:00")
+                        .param("fim", "2026-07-01T00:00:00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
     }
 
     @Test

@@ -212,6 +212,22 @@ class MetricasSegurancaPersistenceTests {
     }
 
     @Test
+    void resumoMvpAplicaFiltrosDeFerramentaEDepartamentoSemMisturarEscopos() {
+        inserirUso("SUI355-U10", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 15);
+        inserirUso("SUI355-U11", EMPRESA, "SUI355-E2", OUTRO_DEPARTAMENTO, 25);
+
+        var apenasFerramenta = metricasMvp.resumir(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, null));
+        var apenasDepartamento = metricasMvp.resumir(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, DEPARTAMENTO));
+
+        assertThat(apenasFerramenta.chamadas()).isEqualTo(40);
+        assertThat(apenasDepartamento.chamadas()).isEqualTo(15);
+        assertThat(apenasDepartamento.usuariosAtivos()).isOne();
+        assertThat(apenasDepartamento.registrosFaturamento()).isZero();
+    }
+
+    @Test
     void rejeitaTenantAusenteEmBrancoLongoOuComUnicodeMalformado() {
         var consulta = new ConsultaMetricasSeguranca(INICIO, FIM, null, null);
 
