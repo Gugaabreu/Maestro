@@ -83,6 +83,21 @@ class MetricasControllerTests {
     }
 
     @Test
+    void encaminhaPeriodoEFiltroDeFerramentaAutorizadosAoCasoDeUso() throws Exception {
+        http.perform(get("/api/v1/empresas/EMP-1/metricas")
+                        .param("inicio", "2026-07-01T00:00:00")
+                        .param("fim", "2026-08-01T00:00:00")
+                        .param("ferramentaId", "TOOL-1"))
+                .andExpect(status().isOk());
+
+        var consulta = ArgumentCaptor.forClass(espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca.class);
+        verify(metricas).consultar(eq("EMP-1"), consulta.capture());
+        assertThat(consulta.getValue().inicioInclusivo()).isEqualTo(LocalDateTime.of(2026, 7, 1, 0, 0));
+        assertThat(consulta.getValue().fimExclusivo()).isEqualTo(LocalDateTime.of(2026, 8, 1, 0, 0));
+        assertThat(consulta.getValue().ferramentaId()).isEqualTo("TOOL-1");
+    }
+
+    @Test
     void rejeitaPeriodoIncompletoOuDepartamentoForaDoEscopoDoGestor() throws Exception {
         http.perform(get("/api/v1/empresas/EMP-1/metricas").param("inicio", "2026-07-01T00:00:00"))
                 .andExpect(status().isBadRequest())

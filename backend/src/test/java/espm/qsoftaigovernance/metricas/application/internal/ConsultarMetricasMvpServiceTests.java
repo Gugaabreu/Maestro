@@ -43,6 +43,45 @@ class ConsultarMetricasMvpServiceTests {
         assertThat(resultado.metricas().get(7).valor()).isEqualByComparingTo("20.00000000");
     }
 
+    @Test
+    void retornaInconclusivoParaMetricasDeCustoQuandoFonteNaoPermiteORecorte() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 2, 0, 0),
+                LocalDateTime.of(2026, 8, 1, 0, 0), null, "DEP-1");
+        when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
+                10, 10, new BigDecimal("100"), new BigDecimal("50"), 1, 1,
+                0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
+        when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
+
+        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+
+        assertThat(resultado.metricas().subList(4, 8)).allSatisfy(metrica -> {
+            assertThat(metrica.estado()).isEqualTo(espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.INCONCLUSIVO);
+            assertThat(metrica.valor()).isNull();
+        });
+    }
+
+    @Test
+    void naoTransformaDenominadorAusenteEmZero() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
+                LocalDateTime.of(2026, 8, 1, 0, 0), null, null);
+        when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
+                0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0,
+                0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
+        when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
+
+        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+
+        assertThat(resultado.metricas().get(0).valor()).isEqualByComparingTo("0");
+        assertThat(resultado.metricas().subList(1, 8)).allSatisfy(metrica -> {
+            assertThat(metrica.estado()).isEqualTo(espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.INCONCLUSIVO);
+            assertThat(metrica.valor()).isNull();
+        });
+    }
+
     private static ResultadoMetricasSeguranca seguranca(ConsultaMetricasSeguranca consulta) {
         var cobertura = new ResultadoMetricasSeguranca.Cobertura(100, 100, new BigDecimal("100"), true, "ok");
         return new ResultadoMetricasSeguranca("1.0-rc1", consulta.inicioInclusivo(), consulta.fimExclusivo(),
