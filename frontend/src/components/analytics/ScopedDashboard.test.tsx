@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../services/api';
 import type { DashboardData, DashboardPeriod } from '../../services/dashboards';
@@ -73,5 +73,29 @@ describe('ScopedDashboard', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Tentar novamente/ }));
     expect(await screen.findByText('120')).toBeInTheDocument();
+  });
+
+  it('cancela a repetição anterior ao trocar o período e não sobrescreve o resultado novo', async () => {
+    let resolveRetry!: (value: DashboardData) => void;
+    const retryResult = new Promise<DashboardData>((resolve) => { resolveRetry = resolve; });
+    const quarterlyDashboard: DashboardData = {
+      ...dashboard,
+      period: 'QUARTERLY',
+      metrics: { ...dashboard.metrics, aiCalls: { ...dashboard.metrics.aiCalls, value: 300 } },
+    };
+    const load = vi.fn()
+      .mockRejectedValueOnce(new ApiError('Serviço indisponível', 503))
+      .mockReturnValueOnce(retryResult)
+      .mockResolvedValueOnce(quarterlyDashboard);
+    renderDashboard(load);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tentar novamente/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trimestre' }));
+    expect(await screen.findByText('300')).toBeInTheDocument();
+
+    await act(async () => resolveRetry(dashboard));
+    expect(screen.getByText('300')).toBeInTheDocument();
+    expect(screen.queryByText('120')).not.toBeInTheDocument();
+    expect(vi.mocked(load).mock.calls[1][1]?.aborted).toBe(true);
   });
 });
