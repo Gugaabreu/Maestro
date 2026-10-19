@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../services/api';
 import type { DashboardData, DashboardPeriod } from '../../services/dashboards';
@@ -63,6 +63,30 @@ describe('ScopedDashboard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('não possui acesso');
     expect(screen.queryByRole('button', { name: /Tentar novamente/ })).not.toBeInTheDocument();
     expect(screen.queryByText('120')).not.toBeInTheDocument();
+  });
+
+  it('trata sessão expirada e filtro inválido como erros sem repetição automática', async () => {
+    const load = vi.fn().mockRejectedValueOnce(new ApiError('Sessão expirada.', 401));
+    renderDashboard(load);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sessão expirada');
+    expect(screen.queryByRole('button', { name: /Tentar novamente/ })).not.toBeInTheDocument();
+
+    cleanup();
+    const invalidLoad = vi.fn().mockRejectedValue(new ApiError('Período inválido.', 400));
+    renderDashboard(invalidLoad);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Filtro inválido');
+    expect(screen.getByRole('alert')).toHaveTextContent('Período inválido.');
+  });
+
+  it('mostra carregamento enquanto a consulta ainda está pendente', async () => {
+    let resolveDashboard!: (value: DashboardData) => void;
+    const load = vi.fn().mockReturnValue(new Promise<DashboardData>((resolve) => { resolveDashboard = resolve; }));
+    renderDashboard(load);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando indicadores');
+    await act(async () => resolveDashboard(dashboard));
+    expect(await screen.findByText('120')).toBeInTheDocument();
   });
 
   it('permite repetir uma consulta quando o serviço está indisponível', async () => {
