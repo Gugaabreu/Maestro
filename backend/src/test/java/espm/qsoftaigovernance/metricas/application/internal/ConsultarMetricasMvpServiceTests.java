@@ -1,0 +1,54 @@
+package espm.qsoftaigovernance.metricas.application.internal;
+
+import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
+import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
+import espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca;
+import espm.qsoftaigovernance.metricas.application.spi.MetricasMvpRepository;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class ConsultarMetricasMvpServiceTests {
+    @Test
+    void calculaAsDezMetricasComMesmaEmpresaEPeriodo() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
+                LocalDateTime.of(2026, 8, 1, 0, 0), null, null);
+        when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
+                100, 90, new BigDecimal("1000"), new BigDecimal("500"), 10, 20,
+                1, 1, new BigDecimal("50"), new BigDecimal("10"), 1, new BigDecimal("100")));
+        when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
+
+        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+
+        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc5");
+        assertThat(resultado.metricas()).hasSize(10);
+        assertThat(resultado.metricas()).extracting(item -> item.metricId()).containsExactly(
+                "MET-01", "MET-02", "MET-03", "MET-04", "MET-05", "MET-06", "MET-07", "MET-08", "MET-09", "MET-10");
+        assertThat(resultado.metricas().get(0).valor()).isEqualByComparingTo("100");
+        assertThat(resultado.metricas().get(1).valor()).isEqualByComparingTo("50.00000000");
+        assertThat(resultado.metricas().get(2).valor()).isEqualByComparingTo("15.00000000");
+        assertThat(resultado.metricas().get(3).valor()).isEqualByComparingTo("90.00000000");
+        assertThat(resultado.metricas().get(4).valor()).isEqualByComparingTo("50");
+        assertThat(resultado.metricas().get(5).valor()).isEqualByComparingTo("0.50000000");
+        assertThat(resultado.metricas().get(6).valor()).isEqualByComparingTo("50.00000000");
+        assertThat(resultado.metricas().get(7).valor()).isEqualByComparingTo("20.00000000");
+    }
+
+    private static ResultadoMetricasSeguranca seguranca(ConsultaMetricasSeguranca consulta) {
+        var cobertura = new ResultadoMetricasSeguranca.Cobertura(100, 100, new BigDecimal("100"), true, "ok");
+        return new ResultadoMetricasSeguranca("1.0-rc1", consulta.inicioInclusivo(), consulta.fimExclusivo(),
+                new ResultadoMetricasSeguranca.MetricaUsoForaPolitica("MET-09", "r", 100, 0, BigDecimal.ZERO,
+                        "PERCENTUAL", ResultadoMetricasSeguranca.StatusCalculo.DISPONIVEL, cobertura, List.of()),
+                new ResultadoMetricasSeguranca.MetricaEventosSeguranca("MET-10", "r", 0, 100, BigDecimal.ZERO,
+                        "EVENTOS_POR_10000_CHAMADAS", ResultadoMetricasSeguranca.StatusCalculo.DISPONIVEL, cobertura, List.of()));
+    }
+}

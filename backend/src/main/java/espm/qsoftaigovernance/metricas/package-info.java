@@ -3,6 +3,6 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Métricas e Maturidade",
-        allowedDependencies = "organizacao::api"
+        allowedDependencies = {"organizacao::api", "identidade::api"}
 )
 package espm.qsoftaigovernance.metricas;
