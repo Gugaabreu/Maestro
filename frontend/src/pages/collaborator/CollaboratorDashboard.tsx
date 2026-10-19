@@ -2,13 +2,12 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, CalendarRange, CheckCircle2,
   CircleAlert, Info, RefreshCw, ShieldCheck, Sparkles,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
-import { ApiError } from '../../services/api';
+import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { useAuthStore } from '../../store/authStore';
 import {
   getCollaboratorDashboard,
-  type DashboardData,
   type DashboardMetric,
   type DashboardPeriod,
 } from '../../services/dashboards';
@@ -145,53 +144,18 @@ function LoadingState() {
   );
 }
 
-function dashboardError(error: unknown) {
-  if (error instanceof ApiError && error.status === 401) {
-    return { title: 'Sessão expirada', message: 'Entre novamente para consultar seus indicadores.', retry: false };
-  }
-  if (error instanceof ApiError && error.status === 403) {
-    return { title: 'Acesso negado', message: 'Seu perfil não possui acesso a este painel.', retry: false };
-  }
-  if (error instanceof ApiError && [400, 422].includes(error.status)) {
-    return { title: 'Filtro inválido', message: error.message, retry: false };
-  }
-  return {
-    title: 'Não foi possível carregar o painel',
-    message: error instanceof Error ? error.message : 'Não foi possível carregar seus indicadores.',
-    retry: true,
-  };
-}
-
 export function CollaboratorDashboard() {
   const user = useAuthStore((state) => state.user);
   const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
-  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  const loadDashboard = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getCollaboratorDashboard({ period }, signal);
-      if (!signal?.aborted) setDashboard(data);
-    } catch (caughtError) {
-      if (!signal?.aborted) {
-        setDashboard(null);
-        setError(caughtError);
-      }
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [period]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadDashboard(controller.signal);
-    return () => controller.abort();
-  }, [loadDashboard]);
+  const load = useCallback(
+    (selectedPeriod: DashboardPeriod, signal?: AbortSignal) =>
+      getCollaboratorDashboard({ period: selectedPeriod }, signal),
+    [],
+  );
+  const { dashboard, error, loading, retry } = useDashboardQuery(load, period);
 
   const firstName = useMemo(() => user?.name.trim().split(/\s+/)[0] ?? '', [user?.name]);
-  const failure = error ? dashboardError(error) : null;
+  const failure = error ? dashboardFailure(error, true) : null;
 
   if (!user) return null;
 
@@ -274,7 +238,7 @@ export function CollaboratorDashboard() {
               <p className="mt-1 text-sm text-slate-600">{failure.message}</p>
             </div>
             {failure.retry && (
-              <button type="button" onClick={() => void loadDashboard()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white transition hover:bg-maestro-teal">
+              <button type="button" onClick={() => void retry()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white transition hover:bg-maestro-teal">
                 <RefreshCw size={15} aria-hidden="true" /> Tentar novamente
               </button>
             )}
