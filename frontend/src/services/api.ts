@@ -125,6 +125,10 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       payload = parseResponse ? await parseResponse(response) : await response.json();
     } catch (error) {
       if (response.ok) {
+        // Validadores de contrato podem lançar ApiError com um status mais
+        // preciso que o HTTP 2xx recebido. Preservá-lo permite à interface
+        // tratar resposta incompatível como falha controlada.
+        if (error instanceof ApiError) throw error;
         throw new ApiError(
           'A resposta do servidor não contém JSON válido.',
           response.status,

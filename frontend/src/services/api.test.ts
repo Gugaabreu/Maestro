@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../store/authStore';
-import { apiRequest } from './api';
+import { ApiError, apiRequest } from './api';
 
 describe('apiRequest', () => {
   const fetchMock = vi.fn();
@@ -110,6 +110,15 @@ describe('apiRequest', () => {
       message: 'A resposta do servidor não contém JSON válido.',
       status: 200,
     });
+  });
+
+  it('preserva o erro de validação emitido pelo parser de contrato', async () => {
+    fetchMock.mockResolvedValue(Response.json({ metrics: {} }));
+    const contractError = new ApiError('Contrato incompatível.', 502);
+
+    await expect(apiRequest('/api/dashboard', {
+      parseResponse: async () => { throw contractError; },
+    })).rejects.toBe(contractError);
   });
 
   it('preserva o cancelamento para o chamador', async () => {
