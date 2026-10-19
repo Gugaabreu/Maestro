@@ -1,0 +1,17 @@
+package espm.qsoftaigovernance.metricas.application.spi;
+
+import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
+
+import java.math.BigDecimal;
+
+/** Porta de leitura agregada; a infraestrutura nunca retorna dados de prompt ou resposta. */
+public interface MetricasMvpRepository {
+    Resumo resumir(String empresaId, ConsultaMetricasSeguranca consulta);
+
+    record Resumo(
+            long chamadas, long chamadasComSucesso, BigDecimal tokensEntrada, BigDecimal tokensSaida,
+            long usuariosAtivosComUso, long usuariosAtivos,
+            long registrosFaturamento, long registrosFaturamentoUsd, BigDecimal custoUsd,
+            BigDecimal custoSemModeloUsd, long registrosOrcamento, BigDecimal orcamentoUsd
+    ) { }
+}
