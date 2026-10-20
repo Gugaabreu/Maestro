@@ -1,0 +1,101 @@
+openapi: 3.1.0
+info:
+  title: MAESTRO Metrics API
+  version: 1.0-rc1
+  description: |
+    Authenticated query for MET-01 through MET-10. The default period is the
+    last complete calendar month. MET-05 through MET-08 require a complete
+    monthly period and USD billing. They are inconclusive for a department
+    filter because the billing source has no reliable department dimension.
+paths:
+  /api/v1/empresas/{empresaId}/metricas:
+    get:
+      summary: Query metrics for an authorized tenant
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          schema: { type: string, format: date-time }
+        - in: query
+          name: fim
+          schema: { type: string, format: date-time }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Metrics and metadata for the requested period.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricasResponse' }
+        '400':
+          description: Invalid period or filter combination.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401':
+          description: Missing or invalid bearer token.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403':
+          description: Unauthorized company or department scope.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    MetricasResponse:
+      type: object
+      required: [formulaVersion, periodo, metricas]
+      properties:
+        formulaVersion: { type: string, example: '1.0-rc5' }
+        periodo: { $ref: '#/components/schemas/Periodo' }
+        metricas:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items: { $ref: '#/components/schemas/Metrica' }
+    Periodo:
+      type: object
+      required: [inicioInclusivo, fimExclusivo]
+      properties:
+        inicioInclusivo: { type: string, format: date-time }
+        fimExclusivo: { type: string, format: date-time }
+    Metrica:
+      type: object
+      required: [metricId, unidade, status, cobertura]
+      properties:
+        metricId: { type: string, pattern: '^MET-(0[1-9]|10)$' }
+        valor:
+          type: [number, 'null']
+        unidade: { type: string, example: percentual }
+        status: { type: string, enum: [CONCLUSIVO, INCONCLUSIVO] }
+        cobertura: { $ref: '#/components/schemas/Cobertura' }
+    Cobertura:
+      type: object
+      required: [total, comDadosObrigatorios, percentual, completa, observacao]
+      properties:
+        total: { type: integer, format: int64, minimum: 0 }
+        comDadosObrigatorios: { type: integer, format: int64, minimum: 0 }
+        percentual:
+          type: [number, 'null']
+        completa: { type: boolean }
+        observacao: { type: string }
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        codigo: { type: string }

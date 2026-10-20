@@ -171,6 +171,26 @@ class EscopoEmpresaJwtServiceTests {
     }
 
     @Test
+    void consultaMetricasRestringeGestorAoDepartamentoEPermiteAdministradoresNoEscopoCorreto() {
+        autenticar(null, PapelAcesso.PLATFORM_ADMIN.name());
+        assertThat(service.exigirConsultaMetricas(EMPRESA).departamentoId()).isNull();
+
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        usuarioAtivo(PapelAcesso.TENANT_ADMIN);
+        assertThat(service.exigirConsultaMetricas(EMPRESA).departamentoId()).isNull();
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(gerenteAtivo()));
+        assertThat(service.exigirConsultaMetricas(EMPRESA).departamentoId()).isEqualTo(DEPARTAMENTO);
+
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        assertThatThrownBy(() -> service.exigirConsultaMetricas(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
     void consultaCatalogoPermitePlatformAdminSemEmpresa() {
         autenticar(null, PapelAcesso.PLATFORM_ADMIN.name());
 

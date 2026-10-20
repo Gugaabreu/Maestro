@@ -121,6 +121,28 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     @Override
+    public ContextoMetricas exigirConsultaMetricas(String empresaId) {
+        var jwt = token();
+        var papeis = jwt.getClaimAsStringList("roles");
+        if (papeis != null && papeis.contains(PapelAcesso.PLATFORM_ADMIN.name())) {
+            return new ContextoMetricas(null);
+        }
+        var usuario = usuarioAtivoDaEmpresa(jwt, empresaId);
+        if (usuario.perfil() == PapelAcesso.TENANT_ADMIN
+                && papeis != null && papeis.contains(PapelAcesso.TENANT_ADMIN.name())) {
+            return new ContextoMetricas(null);
+        }
+        if (usuario.perfil() == PapelAcesso.MANAGER
+                && papeis != null && papeis.contains(PapelAcesso.MANAGER.name())) {
+            var gerente = gerencia.consultar(empresaId, jwt.getSubject())
+                    .filter(item -> item.funcionario().ativo())
+                    .orElseThrow(() -> negar(jwt, new AcessoEmpresaNegadoException(), "metrics-manager-scope"));
+            return new ContextoMetricas(gerente.funcionario().departamento().id());
+        }
+        throw negar(jwt, new AcessoEmpresaNegadoException(), "metrics-scope");
+    }
+
+    @Override
     public void exigirGerencia(String empresaId, String departamentoId) {
         var jwt = token();
         var papeis = jwt.getClaimAsStringList("roles");
@@ -174,6 +196,18 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
             // A indisponibilidade da trilha não pode transformar uma negativa segura em acesso permitido.
         }
         return exception;
+    }
+
+    private UsuarioAdministracaoRepository.Usuario usuarioAtivoDaEmpresa(
+            org.springframework.security.oauth2.jwt.Jwt jwt, String empresaId
+    ) {
+        var empresaAutenticada = jwt.getClaimAsString("company_id");
+        if (!possuiFormatoDeIdentificador(empresaId) || !empresaId.equals(empresaAutenticada)) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "metrics-tenant-scope");
+        }
+        return usuarios.consultar(empresaId, jwt.getSubject())
+                .filter(UsuarioAdministracaoRepository.Usuario::ativo)
+                .orElseThrow(() -> negar(jwt, new AcessoEmpresaNegadoException(), "metrics-user-scope"));
     }
 
     private static org.springframework.security.oauth2.jwt.Jwt token() {

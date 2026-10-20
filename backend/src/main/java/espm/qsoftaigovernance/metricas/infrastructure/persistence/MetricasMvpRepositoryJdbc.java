@@ -1,0 +1,81 @@
+package espm.qsoftaigovernance.metricas.infrastructure.persistence;
+
+import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
+import espm.qsoftaigovernance.metricas.application.spi.MetricasMvpRepository;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.math.BigDecimal;
+
+@Repository
+public class MetricasMvpRepositoryJdbc implements MetricasMvpRepository {
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public MetricasMvpRepositoryJdbc(NamedParameterJdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    @Override
+    public Resumo resumir(String empresaId, ConsultaMetricasSeguranca consulta) {
+        var parametros = new MapSqlParameterSource().addValue("empresaId", empresaId)
+                .addValue("inicio", consulta.inicioInclusivo()).addValue("fim", consulta.fimExclusivo())
+                .addValue("mesInicio", consulta.inicioInclusivo().toLocalDate().withDayOfMonth(1))
+                .addValue("mesFim", consulta.fimExclusivo().toLocalDate().withDayOfMonth(1));
+        var filtroUso = filtroUso(consulta, parametros);
+        var uso = jdbc.queryForMap("""
+                SELECT COALESCE(SUM(u.request_count), 0) chamadas,
+                       COALESCE(SUM(CASE WHEN LOWER(u.request_status) = 'success' THEN u.request_count ELSE 0 END), 0) sucesso,
+                       COALESCE(SUM(CASE WHEN u.request_status IS NOT NULL AND TRIM(u.request_status) <> '' THEN u.request_count ELSE 0 END), 0) com_status,
+                       COALESCE(SUM(u.input_tokens), 0) entrada, COALESCE(SUM(u.output_tokens), 0) saida,
+                       COALESCE(SUM(CASE WHEN u.input_tokens IS NOT NULL AND u.output_tokens IS NOT NULL THEN u.request_count ELSE 0 END), 0) com_tokens,
+                       COUNT(DISTINCT CASE WHEN e.active THEN u.employee_id END) ativos_com_uso
+                FROM ai_usage_logs u JOIN employees e ON e.company_id = u.company_id AND e.employee_id = u.employee_id
+                WHERE u.company_id = :empresaId AND u.occurred_at >= :inicio AND u.occurred_at < :fim
+                """ + filtroUso, parametros);
+        var ativos = jdbc.queryForObject("SELECT COUNT(*) FROM employees WHERE company_id = :empresaId AND active = TRUE"
+                + filtroDepartamento(consulta, parametros), parametros, Long.class);
+        if (consulta.departamentoId() != null) return resumoSemCustos(uso, ativos);
+        var filtroFerramenta = filtroFerramenta(consulta, parametros, "b");
+        var billing = jdbc.queryForMap("""
+                SELECT COUNT(*) total, COALESCE(SUM(CASE WHEN currency = 'USD' THEN total_cost ELSE 0 END), 0) custo_usd,
+                       COALESCE(SUM(CASE WHEN currency = 'USD' AND model_id IS NULL THEN total_cost ELSE 0 END), 0) sem_modelo,
+                       COALESCE(SUM(CASE WHEN currency = 'USD' THEN 1 ELSE 0 END), 0) validos
+                FROM ai_billing b WHERE b.company_id = :empresaId AND b.billing_month >= :mesInicio
+                AND b.billing_month < :mesFim
+                """ + filtroFerramenta, parametros);
+        var orcamento = jdbc.queryForMap("""
+                SELECT COUNT(*) total, COALESCE(SUM(budget_amount), 0) valor FROM ai_budgets
+                WHERE company_id = :empresaId AND (budget_year * 100 + budget_month) >= :anoMesInicio
+                AND (budget_year * 100 + budget_month) < :anoMesFim
+                """, parametros.addValue("anoMesInicio", anoMes(consulta.inicioInclusivo()))
+                .addValue("anoMesFim", anoMes(consulta.fimExclusivo())));
+        return new Resumo(numeroLongo(uso, "chamadas"), numeroLongo(uso, "sucesso"), numeroLongo(uso, "com_status"),
+                decimal(uso, "entrada"), decimal(uso, "saida"), numeroLongo(uso, "com_tokens"),
+                numeroLongo(uso, "ativos_com_uso"), ativos, numeroLongo(billing, "total"), numeroLongo(billing, "validos"),
+                decimal(billing, "custo_usd"), decimal(billing, "sem_modelo"), numeroLongo(orcamento, "total"), decimal(orcamento, "valor"));
+    }
+
+    private static Resumo resumoSemCustos(java.util.Map<String, Object> uso, long ativos) {
+        return new Resumo(numeroLongo(uso, "chamadas"), numeroLongo(uso, "sucesso"), numeroLongo(uso, "com_status"),
+                decimal(uso, "entrada"), decimal(uso, "saida"), numeroLongo(uso, "com_tokens"),
+                numeroLongo(uso, "ativos_com_uso"), ativos, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO);
+    }
+    private static String filtroUso(ConsultaMetricasSeguranca c, MapSqlParameterSource p) {
+        var s = new StringBuilder();
+        if (c.ferramentaId() != null) { s.append(" AND u.ai_tool_id = :ferramentaId"); p.addValue("ferramentaId", c.ferramentaId()); }
+        if (c.departamentoId() != null) { s.append(" AND u.department_id = :departamentoId"); p.addValue("departamentoId", c.departamentoId()); }
+        return s.toString();
+    }
+    private static String filtroDepartamento(ConsultaMetricasSeguranca c, MapSqlParameterSource p) {
+        if (c.departamentoId() == null) return "";
+        if (!p.hasValue("departamentoId")) p.addValue("departamentoId", c.departamentoId());
+        return " AND department_id = :departamentoId";
+    }
+    private static String filtroFerramenta(ConsultaMetricasSeguranca c, MapSqlParameterSource p, String alias) {
+        if (c.ferramentaId() == null) return "";
+        if (!p.hasValue("ferramentaId")) p.addValue("ferramentaId", c.ferramentaId());
+        return " AND " + alias + ".ai_tool_id = :ferramentaId";
+    }
+    private static int anoMes(java.time.LocalDateTime data) { return data.getYear() * 100 + data.getMonthValue(); }
+    private static long numeroLongo(java.util.Map<String, Object> map, String chave) { return ((Number) map.get(chave.toUpperCase())).longValue(); }
+    private static BigDecimal decimal(java.util.Map<String, Object> map, String chave) { return new BigDecimal(map.get(chave.toUpperCase()).toString()); }
+}
