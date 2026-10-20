@@ -7,6 +7,7 @@ import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.identidade.application.PapelAcesso;
 import espm.qsoftaigovernance.identidade.application.RecursoForaDoEscopoException;
 import espm.qsoftaigovernance.identidade.application.spi.UsuarioAdministracaoRepository;
+import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase;
 import espm.qsoftaigovernance.organizacao.application.GerenciaOrganizacionalUseCase;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -17,15 +18,18 @@ import org.springframework.stereotype.Service;
 public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
 
     private final GerenciaOrganizacionalUseCase gerencia;
+    private final EstruturaOrganizacionalUseCase estrutura;
     private final UsuarioAdministracaoRepository usuarios;
     private final AuditarAutorizacaoUseCase auditoria;
 
     public EscopoEmpresaJwtService(
             GerenciaOrganizacionalUseCase gerencia,
+            EstruturaOrganizacionalUseCase estrutura,
             UsuarioAdministracaoRepository usuarios,
             AuditarAutorizacaoUseCase auditoria
     ) {
         this.gerencia = gerencia;
+        this.estrutura = estrutura;
         this.usuarios = usuarios;
         this.auditoria = auditoria;
     }
@@ -124,22 +128,90 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     public ContextoMetricas exigirConsultaMetricas(String empresaId) {
         var jwt = token();
         var papeis = jwt.getClaimAsStringList("roles");
-        if (papeis != null && papeis.contains(PapelAcesso.PLATFORM_ADMIN.name())) {
-            return new ContextoMetricas(null);
+        if (possuiPapel(papeis, PapelAcesso.PLATFORM_ADMIN)) {
+            if (!possuiFormatoDeIdentificador(empresaId)
+                    || estrutura.consultarEmpresa(empresaId).isEmpty()) {
+                throw negarMetricas(
+                        jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-platform-company-scope"
+                );
+            }
+            return new ContextoMetricas(null, null, null, jwt.getSubject());
         }
         var usuario = usuarioAtivoDaEmpresa(jwt, empresaId);
-        if (usuario.perfil() == PapelAcesso.TENANT_ADMIN
-                && papeis != null && papeis.contains(PapelAcesso.TENANT_ADMIN.name())) {
-            return new ContextoMetricas(null);
+        return switch (usuario.perfil()) {
+            case TENANT_ADMIN -> contextoAdministradorEmpresa(jwt, papeis, empresaId);
+            case MANAGER -> contextoGestor(jwt, papeis, empresaId);
+            case COLLABORATOR -> contextoColaborador(jwt, papeis, empresaId);
+            default -> throw negarMetricas(jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-scope");
+        };
+    }
+
+    @Override
+    public ContextoMetricas exigirConsultaMetricas(String empresaId, String departamentoSolicitado) {
+        var contexto = exigirConsultaMetricas(empresaId);
+        if (departamentoSolicitado == null) return contexto;
+        var jwt = token();
+        if (contexto.departamentoPermitidoId() != null
+                && !contexto.departamentoPermitidoId().equals(departamentoSolicitado)) {
+            throw negarMetricas(jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-department-scope");
         }
-        if (usuario.perfil() == PapelAcesso.MANAGER
-                && papeis != null && papeis.contains(PapelAcesso.MANAGER.name())) {
-            var gerente = gerencia.consultar(empresaId, jwt.getSubject())
-                    .filter(item -> item.funcionario().ativo())
-                    .orElseThrow(() -> negar(jwt, new AcessoEmpresaNegadoException(), "metrics-manager-scope"));
-            return new ContextoMetricas(gerente.funcionario().departamento().id());
+        if (contexto.departamentoPermitidoId() == null
+                && estrutura.consultarDepartamento(empresaId, departamentoSolicitado).isEmpty()) {
+            throw negarMetricas(jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-department-scope");
         }
-        throw negar(jwt, new AcessoEmpresaNegadoException(), "metrics-scope");
+        if (contexto.departamentoPermitidoId() == null) {
+            return new ContextoMetricas(
+                    contexto.funcionarioId(), departamentoSolicitado, null, contexto.usuarioIdAuditoria()
+            );
+        }
+        return contexto;
+    }
+
+    private ContextoMetricas contextoAdministradorEmpresa(
+            org.springframework.security.oauth2.jwt.Jwt jwt, java.util.List<String> papeis, String empresaId
+    ) {
+        exigirPapelMetricas(jwt, papeis, PapelAcesso.TENANT_ADMIN, empresaId);
+        return new ContextoMetricas(null, null, null, null);
+    }
+
+    private ContextoMetricas contextoGestor(
+            org.springframework.security.oauth2.jwt.Jwt jwt, java.util.List<String> papeis, String empresaId
+    ) {
+        exigirPapelMetricas(jwt, papeis, PapelAcesso.MANAGER, empresaId);
+        var gerente = gerencia.consultar(empresaId, jwt.getSubject())
+                .filter(item -> item.funcionario().ativo())
+                .orElseThrow(() -> negarMetricas(
+                        jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-manager-scope"
+                ));
+        var departamentoId = gerente.funcionario().departamento().id();
+        return new ContextoMetricas(null, departamentoId, departamentoId, null);
+    }
+
+    private ContextoMetricas contextoColaborador(
+            org.springframework.security.oauth2.jwt.Jwt jwt, java.util.List<String> papeis, String empresaId
+    ) {
+        exigirPapelMetricas(jwt, papeis, PapelAcesso.COLLABORATOR, empresaId);
+        var colaborador = estrutura.consultarColaborador(empresaId, jwt.getSubject())
+                .filter(EstruturaOrganizacionalUseCase.Colaborador::ativo)
+                .orElseThrow(() -> negarMetricas(
+                        jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-collaborator-scope"
+                ));
+        return new ContextoMetricas(colaborador.id(), null, colaborador.departamento().id(), null);
+    }
+
+    private void exigirPapelMetricas(
+            org.springframework.security.oauth2.jwt.Jwt jwt,
+            java.util.List<String> papeis,
+            PapelAcesso esperado,
+            String empresaId
+    ) {
+        if (!possuiPapel(papeis, esperado)) {
+            throw negarMetricas(jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-scope");
+        }
+    }
+
+    private static boolean possuiPapel(java.util.List<String> papeis, PapelAcesso papel) {
+        return papeis != null && papeis.contains(papel.name());
     }
 
     @Override
@@ -198,16 +270,34 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         return exception;
     }
 
+    private RuntimeException negarMetricas(
+            org.springframework.security.oauth2.jwt.Jwt jwt,
+            String empresaAlvoId,
+            RuntimeException exception,
+            String origem
+    ) {
+        try {
+            auditoria.registrarNegado(
+                    jwt.getSubject(), jwt.getClaimAsString("company_id"), empresaAlvoId, origem
+            );
+        } catch (RuntimeException auditoriaIndisponivel) {
+            // A indisponibilidade da trilha nao pode transformar uma negativa segura em acesso permitido.
+        }
+        return exception;
+    }
+
     private UsuarioAdministracaoRepository.Usuario usuarioAtivoDaEmpresa(
             org.springframework.security.oauth2.jwt.Jwt jwt, String empresaId
     ) {
         var empresaAutenticada = jwt.getClaimAsString("company_id");
         if (!possuiFormatoDeIdentificador(empresaId) || !empresaId.equals(empresaAutenticada)) {
-            throw negar(jwt, new AcessoEmpresaNegadoException(), "metrics-tenant-scope");
+            throw negarMetricas(jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-tenant-scope");
         }
         return usuarios.consultar(empresaId, jwt.getSubject())
                 .filter(UsuarioAdministracaoRepository.Usuario::ativo)
-                .orElseThrow(() -> negar(jwt, new AcessoEmpresaNegadoException(), "metrics-user-scope"));
+                .orElseThrow(() -> negarMetricas(
+                        jwt, empresaId, new AcessoEmpresaNegadoException(), "metrics-user-scope"
+                ));
     }
 
     private static org.springframework.security.oauth2.jwt.Jwt token() {

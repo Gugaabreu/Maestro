@@ -38,6 +38,7 @@ public interface ConsultarAuditoriaAutenticacaoUseCase {
     record Evento(
             UUID id,
             String tenantId,
+            String empresaAlvoId,
             String usuarioId,
             String email,
             TipoEvento tipo,

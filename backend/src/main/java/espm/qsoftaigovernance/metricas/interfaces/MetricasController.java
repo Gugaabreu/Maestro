@@ -1,7 +1,6 @@
 package espm.qsoftaigovernance.metricas.interfaces;
 
-import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
-import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
@@ -32,14 +31,13 @@ import java.util.List;
 public class MetricasController {
 
     private final ConsultarMetricasMvpUseCase metricas;
-    private final EscopoEmpresaUseCase escopo;
     private final Clock clock;
 
     public MetricasController(
-            ConsultarMetricasMvpUseCase metricas, EscopoEmpresaUseCase escopo, Clock clock
+            ConsultarMetricasMvpUseCase metricas,
+            Clock clock
     ) {
         this.metricas = metricas;
-        this.escopo = escopo;
         this.clock = clock;
     }
 
@@ -52,24 +50,29 @@ public class MetricasController {
             @RequestParam(required = false) @Size(max = 64) String departamentoId
     ) {
         validarEmpresaId(empresaId);
+        validarFiltroOpcional(ferramentaId, "ferramenta");
+        validarFiltroOpcional(departamentoId, "departamento");
         var periodo = Periodo.resolver(inicio, fim, clock);
-        var contexto = escopo.exigirConsultaMetricas(empresaId);
-        var departamentoEfetivo = departamentoAutorizado(departamentoId, contexto.departamentoId());
         var resultado = metricas.consultar(empresaId,
-                new ConsultaMetricasSeguranca(periodo.inicio(), periodo.fim(), ferramentaId, departamentoEfetivo));
+                new ConsultaMetricasSeguranca(
+                        periodo.inicio(), periodo.fim(), ferramentaId,
+                        departamentoId, null
+                ));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(RespostaMetricas.de(resultado));
     }
 
     private static void validarEmpresaId(String empresaId) {
-        if (empresaId == null || empresaId.isBlank() || empresaId.length() > 64) {
+        if (!FormatoIdentificador.valido(empresaId, 64)) {
             throw new ConsultaMetricasSegurancaInvalidaException("Identificador de empresa invalido.");
         }
     }
 
-    private static String departamentoAutorizado(String solicitado, String autorizado) {
-        if (autorizado == null) return solicitado;
-        if (solicitado == null || autorizado.equals(solicitado)) return autorizado;
-        throw new AcessoEmpresaNegadoException();
+    private static void validarFiltroOpcional(String valor, String nome) {
+        if (valor != null && !FormatoIdentificador.valido(valor, 64)) {
+            throw new ConsultaMetricasSegurancaInvalidaException(
+                    "Identificador de " + nome + " invalido."
+            );
+        }
     }
 
     private record Periodo(LocalDateTime inicio, LocalDateTime fim) {

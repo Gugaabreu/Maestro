@@ -10,6 +10,8 @@ public interface MetricasSegurancaRepository {
 
     List<EventosAgrupados> agruparEventos(String empresaId, ConsultaMetricasSeguranca consulta);
 
+    boolean existemEventosSemDepartamento(String empresaId, ConsultaMetricasSeguranca consulta);
+
     record UsoClassificado(
             String ferramentaId,
             String departamentoId,

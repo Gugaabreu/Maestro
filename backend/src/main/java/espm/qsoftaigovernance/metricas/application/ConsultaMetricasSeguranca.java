@@ -7,6 +7,15 @@ public record ConsultaMetricasSeguranca(
         LocalDateTime inicioInclusivo,
         LocalDateTime fimExclusivo,
         String ferramentaId,
-        String departamentoId
+        String departamentoId,
+        String funcionarioId
 ) {
+    public ConsultaMetricasSeguranca(
+            LocalDateTime inicioInclusivo,
+            LocalDateTime fimExclusivo,
+            String ferramentaId,
+            String departamentoId
+    ) {
+        this(inicioInclusivo, fimExclusivo, ferramentaId, departamentoId, null);
+    }
 }

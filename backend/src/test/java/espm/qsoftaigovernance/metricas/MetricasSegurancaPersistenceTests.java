@@ -67,7 +67,7 @@ class MetricasSegurancaPersistenceTests {
 
         var resultado = consultar(EMPRESA);
 
-        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc1");
+        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc2");
         assertThat(resultado.met09().chamadasTotais()).isEqualTo(40);
         assertThat(resultado.met09().chamadasForaPolitica()).isZero();
         assertThat(resultado.met09().valor()).isEqualByComparingTo("0.00000000");
@@ -230,6 +230,86 @@ class MetricasSegurancaPersistenceTests {
     }
 
     @Test
+    void escopoDoColaboradorNaoAgregaDadosDeOutroUsuario() {
+        aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1), DEPARTAMENTO, OUTRO_DEPARTAMENTO);
+        inserirUso("SUI355-U12", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 15);
+        inserirUso("SUI355-U13", EMPRESA, "SUI355-E2", OUTRO_DEPARTAMENTO, 25);
+        inserirEvento("SUI355-S6", EMPRESA, FUNCIONARIO, "POL-1", "Bloqueio", "Alta");
+        inserirEvento("SUI355-S7", EMPRESA, "SUI355-E2", "POL-2", "Bloqueio", "MÃ©dia");
+        var consulta = new ConsultaMetricasSeguranca(
+                INICIO, FIM, FERRAMENTA, DEPARTAMENTO, FUNCIONARIO
+        );
+
+        var seguranca = metricas.consultar(EMPRESA, consulta);
+        var resumo = metricasMvp.resumir(EMPRESA, consulta);
+
+        assertThat(seguranca.met09().chamadasTotais()).isEqualTo(15);
+        assertThat(seguranca.met10().eventos()).isOne();
+        assertThat(seguranca.met10().evidencias()).singleElement()
+                .extracting("politicaId").isEqualTo("POL-1");
+        assertThat(resumo.chamadas()).isEqualTo(15);
+        assertThat(resumo.usuariosAtivos()).isOne();
+        assertThat(resumo.registrosFaturamento()).isZero();
+    }
+
+    @Test
+    void transferenciaNaoMoveEventosHistoricosEntreDepartamentos() {
+        inserirEvento("SUI355-S8", EMPRESA, FUNCIONARIO, "POL-1", "Bloqueio", "Alta");
+        jdbc.update("UPDATE employees SET department_id = ? WHERE company_id = ? AND employee_id = ?",
+                OUTRO_DEPARTAMENTO, EMPRESA, FUNCIONARIO);
+
+        var departamentoOriginal = metricas.consultar(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, DEPARTAMENTO));
+        var departamentoAtual = metricas.consultar(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, OUTRO_DEPARTAMENTO));
+
+        assertThat(departamentoOriginal.met10().eventos()).isOne();
+        assertThat(departamentoAtual.met10().eventos()).isZero();
+    }
+
+    @Test
+    void eventoLegadoSemDepartamentoNaoEhAtribuidoAoDepartamentoAtual() {
+        jdbc.update("""
+                INSERT INTO security_events (event_id, company_id, employee_id, department_id,
+                                             occurred_at, ai_tool_id, event_type, severity,
+                                             policy_id, action_taken)
+                VALUES ('SUI355-LEGACY', ?, ?, NULL, TIMESTAMP '2026-07-11 10:00:00', ?,
+                        'Bloqueio', 'Alta', 'POL-LEGACY', 'Bloqueado')
+                """, EMPRESA, FUNCIONARIO, FERRAMENTA);
+        jdbc.update("UPDATE employees SET department_id = ? WHERE company_id = ? AND employee_id = ?",
+                OUTRO_DEPARTAMENTO, EMPRESA, FUNCIONARIO);
+        inserirUso("SUI355-U-LEGACY", EMPRESA, FUNCIONARIO, OUTRO_DEPARTAMENTO, 10);
+
+        var empresa = metricas.consultar(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, null));
+        var departamentoAtual = metricas.consultar(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, OUTRO_DEPARTAMENTO));
+
+        assertThat(empresa.met10().eventos()).isOne();
+        assertThat(departamentoAtual.met10().eventos()).isZero();
+        assertThat(departamentoAtual.met10().valor()).isNull();
+        assertThat(departamentoAtual.met10().status()).isEqualTo(StatusCalculo.INDISPONIVEL);
+        assertThat(departamentoAtual.met10().cobertura().completa()).isFalse();
+        assertThat(departamentoAtual.met10().cobertura().total()).isZero();
+        assertThat(departamentoAtual.met10().cobertura().comDadosObrigatorios()).isZero();
+        assertThat(departamentoAtual.met10().cobertura().observacao())
+                .contains("eventos sem atribuição departamental");
+    }
+
+    @Test
+    void colaboradorMantemOProprioHistoricoDepoisDeMudarDeDepartamento() {
+        inserirUso("SUI355-U14", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 15);
+        jdbc.update("UPDATE employees SET department_id = ? WHERE company_id = ? AND employee_id = ?",
+                OUTRO_DEPARTAMENTO, EMPRESA, FUNCIONARIO);
+
+        var consulta = new ConsultaMetricasSeguranca(INICIO, FIM, null, null, FUNCIONARIO);
+        var resumo = metricasMvp.resumir(EMPRESA, consulta);
+
+        assertThat(resumo.chamadas()).isEqualTo(15);
+        assertThat(resumo.usuariosAtivos()).isOne();
+    }
+
+    @Test
     void rejeitaTenantAusenteEmBrancoLongoOuComUnicodeMalformado() {
         var consulta = new ConsultaMetricasSeguranca(INICIO, FIM, null, null);
 
@@ -280,6 +360,9 @@ class MetricasSegurancaPersistenceTests {
         )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
         assertThatThrownBy(() -> metricas.consultar(
                 EMPRESA, new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, "D".repeat(65))
+        )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar(
+                EMPRESA, new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, null, " ")
         )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
     }
 
@@ -337,9 +420,12 @@ class MetricasSegurancaPersistenceTests {
             String id, String empresaId, String funcionarioId, String politicaId, String tipo, String severidade
     ) {
         jdbc.update("""
-                INSERT INTO security_events (event_id, company_id, employee_id, occurred_at, ai_tool_id,
+                INSERT INTO security_events (event_id, company_id, employee_id, department_id,
+                                             occurred_at, ai_tool_id,
                                              event_type, severity, policy_id, action_taken)
-                VALUES (?, ?, ?, TIMESTAMP '2026-07-11 10:00:00', ?, ?, ?, ?, 'Bloqueado')
-                """, id, empresaId, funcionarioId, FERRAMENTA, tipo, severidade, politicaId);
+                SELECT ?, ?, ?, department_id, TIMESTAMP '2026-07-11 10:00:00', ?, ?, ?, ?, 'Bloqueado'
+                FROM employees WHERE company_id = ? AND employee_id = ?
+                """, id, empresaId, funcionarioId, FERRAMENTA, tipo, severidade, politicaId,
+                empresaId, funcionarioId);
     }
 }
