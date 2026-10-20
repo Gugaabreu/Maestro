@@ -87,6 +87,7 @@ public class ConsultarMetricasSegurancaService implements ConsultarMetricasSegur
         }
         validarFiltro(consulta.ferramentaId(), "ferramenta");
         validarFiltro(consulta.departamentoId(), "departamento");
+        validarFiltro(consulta.funcionarioId(), "funcionÃ¡rio");
     }
 
     private static void validarFiltro(String valor, String nome) {

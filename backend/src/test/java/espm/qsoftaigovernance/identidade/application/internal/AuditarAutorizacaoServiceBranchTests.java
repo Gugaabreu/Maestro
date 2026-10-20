@@ -47,4 +47,24 @@ class AuditarAutorizacaoServiceBranchTests {
         );
         assertThat(origem.getValue()).hasSize(128);
     }
+
+    @Test
+    void registraAutorizacaoPermitidaNaTrilhaExistente() {
+        var repository = mock(AutenticacaoRepository.class);
+        var service = new AuditarAutorizacaoService(repository, Clock.systemUTC());
+
+        service.registrarPermitido("admin-global", "empresa", "metrics-platform-admin-scope");
+
+        verify(repository).registrarEventoAutenticacao(
+                any(), org.mockito.ArgumentMatchers.eq("admin-global"),
+                org.mockito.ArgumentMatchers.eq("empresa"), isNull(),
+                org.mockito.ArgumentMatchers.eq(
+                        espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.TipoEvento.AUTHORIZATION
+                ),
+                org.mockito.ArgumentMatchers.eq(
+                        espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.ResultadoEvento.SUCCESS
+                ),
+                org.mockito.ArgumentMatchers.eq("metrics-platform-admin-scope"), any()
+        );
+    }
 }
