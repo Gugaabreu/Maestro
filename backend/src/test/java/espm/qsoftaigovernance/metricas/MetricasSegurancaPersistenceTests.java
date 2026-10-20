@@ -4,6 +4,7 @@ import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca.StatusCalculo;
+import espm.qsoftaigovernance.metricas.application.spi.MetricasMvpRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,9 @@ class MetricasSegurancaPersistenceTests {
 
     @Autowired
     private ConsultarMetricasSegurancaUseCase metricas;
+
+    @Autowired
+    private MetricasMvpRepository metricasMvp;
 
     @BeforeEach
     void prepararEstrutura() {
@@ -179,6 +183,50 @@ class MetricasSegurancaPersistenceTests {
         assertThat(resultado.met10().eventos()).isOne();
         assertThat(resultado.met10().evidencias()).singleElement()
                 .extracting("politicaId").isEqualTo("POL-1");
+    }
+
+    @Test
+    void resumoMvpUsaTenantPeriodoEFaturamentoUsdParaAsMetricasUmAteOito() {
+        aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1), DEPARTAMENTO);
+        inserirUso("SUI355-U9", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 40);
+        jdbc.update("""
+                INSERT INTO ai_billing (billing_id, company_id, billing_month, provider, ai_tool_id, model_id,
+                                        cost_center, usage_quantity, total_cost, currency)
+                VALUES ('SUI355-B1', ?, DATE '2026-07-01', 'Provider', ?, ?, 'CC', 40, 20.0000, 'USD')
+                """, EMPRESA, FERRAMENTA, MODELO);
+        jdbc.update("""
+                INSERT INTO ai_budgets (company_id, cost_center, budget_year, budget_month, budget_amount)
+                VALUES (?, 'CC', 2026, 7, 100.0000)
+                """, EMPRESA);
+
+        var resumo = metricasMvp.resumir(EMPRESA, new ConsultaMetricasSeguranca(INICIO, FIM, null, null));
+
+        assertThat(resumo.chamadas()).isEqualTo(40);
+        assertThat(resumo.chamadasComSucesso()).isEqualTo(40);
+        assertThat(resumo.chamadasComStatus()).isEqualTo(40);
+        assertThat(resumo.tokensEntrada()).isEqualByComparingTo("10");
+        assertThat(resumo.tokensSaida()).isEqualByComparingTo("5");
+        assertThat(resumo.chamadasComTokens()).isEqualTo(40);
+        assertThat(resumo.registrosFaturamento()).isOne();
+        assertThat(resumo.registrosFaturamentoUsd()).isOne();
+        assertThat(resumo.custoUsd()).isEqualByComparingTo("20");
+        assertThat(resumo.orcamentoUsd()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void resumoMvpAplicaFiltrosDeFerramentaEDepartamentoSemMisturarEscopos() {
+        inserirUso("SUI355-U10", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 15);
+        inserirUso("SUI355-U11", EMPRESA, "SUI355-E2", OUTRO_DEPARTAMENTO, 25);
+
+        var apenasFerramenta = metricasMvp.resumir(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, null));
+        var apenasDepartamento = metricasMvp.resumir(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, DEPARTAMENTO));
+
+        assertThat(apenasFerramenta.chamadas()).isEqualTo(40);
+        assertThat(apenasDepartamento.chamadas()).isEqualTo(15);
+        assertThat(apenasDepartamento.usuariosAtivos()).isOne();
+        assertThat(apenasDepartamento.registrosFaturamento()).isZero();
     }
 
     @Test

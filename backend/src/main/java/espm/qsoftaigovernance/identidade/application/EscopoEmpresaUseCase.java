@@ -26,6 +26,15 @@ public interface EscopoEmpresaUseCase {
         throw new AcessoEmpresaNegadoException();
     }
 
+    /**
+     * Resolve o escopo de uma consulta agregada de métricas. Um gestor recebe
+     * obrigatoriamente o departamento sob sua gerência; administradores não
+     * recebem restrição departamental dentro da empresa autorizada.
+     */
+    default ContextoMetricas exigirConsultaMetricas(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     default void exigirGerencia(String empresaId, String departamentoId) {
         throw new AcessoEmpresaNegadoException();
     }
@@ -35,4 +44,6 @@ public interface EscopoEmpresaUseCase {
     }
 
     record ContextoAlertas(String usuarioId, String departamentoId) { }
+
+    record ContextoMetricas(String departamentoId) { }
 }
