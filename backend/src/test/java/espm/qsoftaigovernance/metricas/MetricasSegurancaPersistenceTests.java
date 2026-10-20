@@ -67,7 +67,7 @@ class MetricasSegurancaPersistenceTests {
 
         var resultado = consultar(EMPRESA);
 
-        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc1");
+        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc2");
         assertThat(resultado.met09().chamadasTotais()).isEqualTo(40);
         assertThat(resultado.met09().chamadasForaPolitica()).isZero();
         assertThat(resultado.met09().valor()).isEqualByComparingTo("0.00000000");
@@ -278,6 +278,7 @@ class MetricasSegurancaPersistenceTests {
                 """, EMPRESA, FUNCIONARIO, FERRAMENTA);
         jdbc.update("UPDATE employees SET department_id = ? WHERE company_id = ? AND employee_id = ?",
                 OUTRO_DEPARTAMENTO, EMPRESA, FUNCIONARIO);
+        inserirUso("SUI355-U-LEGACY", EMPRESA, FUNCIONARIO, OUTRO_DEPARTAMENTO, 10);
 
         var empresa = metricas.consultar(EMPRESA,
                 new ConsultaMetricasSeguranca(INICIO, FIM, null, null));
@@ -286,6 +287,13 @@ class MetricasSegurancaPersistenceTests {
 
         assertThat(empresa.met10().eventos()).isOne();
         assertThat(departamentoAtual.met10().eventos()).isZero();
+        assertThat(departamentoAtual.met10().valor()).isNull();
+        assertThat(departamentoAtual.met10().status()).isEqualTo(StatusCalculo.INDISPONIVEL);
+        assertThat(departamentoAtual.met10().cobertura().completa()).isFalse();
+        assertThat(departamentoAtual.met10().cobertura().total()).isZero();
+        assertThat(departamentoAtual.met10().cobertura().comDadosObrigatorios()).isZero();
+        assertThat(departamentoAtual.met10().cobertura().observacao())
+                .contains("eventos sem atribuição departamental");
     }
 
     @Test

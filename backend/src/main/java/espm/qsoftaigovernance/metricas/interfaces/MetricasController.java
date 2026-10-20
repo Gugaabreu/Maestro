@@ -1,7 +1,5 @@
 package espm.qsoftaigovernance.metricas.interfaces;
 
-import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
-import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
@@ -33,19 +31,13 @@ import java.util.List;
 public class MetricasController {
 
     private final ConsultarMetricasMvpUseCase metricas;
-    private final EscopoEmpresaUseCase escopo;
-    private final AuditarConsultaPrivilegiadaUseCase auditoria;
     private final Clock clock;
 
     public MetricasController(
             ConsultarMetricasMvpUseCase metricas,
-            EscopoEmpresaUseCase escopo,
-            AuditarConsultaPrivilegiadaUseCase auditoria,
             Clock clock
     ) {
         this.metricas = metricas;
-        this.escopo = escopo;
-        this.auditoria = auditoria;
         this.clock = clock;
     }
 
@@ -61,13 +53,11 @@ public class MetricasController {
         validarFiltroOpcional(ferramentaId, "ferramenta");
         validarFiltroOpcional(departamentoId, "departamento");
         var periodo = Periodo.resolver(inicio, fim, clock);
-        var contexto = escopo.exigirConsultaMetricas(empresaId, departamentoId);
         var resultado = metricas.consultar(empresaId,
                 new ConsultaMetricasSeguranca(
                         periodo.inicio(), periodo.fim(), ferramentaId,
-                        contexto.departamentoId(), contexto.funcionarioId()
+                        departamentoId, null
                 ));
-        auditarConsultaPrivilegiada(contexto, empresaId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(RespostaMetricas.de(resultado));
     }
 
@@ -81,14 +71,6 @@ public class MetricasController {
         if (valor != null && !FormatoIdentificador.valido(valor, 64)) {
             throw new ConsultaMetricasSegurancaInvalidaException(
                     "Identificador de " + nome + " invalido."
-            );
-        }
-    }
-
-    private void auditarConsultaPrivilegiada(EscopoEmpresaUseCase.ContextoMetricas contexto, String empresaId) {
-        if (contexto.usuarioIdAuditoria() != null) {
-            auditoria.registrarPermitido(
-                    contexto.usuarioIdAuditoria(), null, empresaId, "metrics-platform-admin-scope"
             );
         }
     }
