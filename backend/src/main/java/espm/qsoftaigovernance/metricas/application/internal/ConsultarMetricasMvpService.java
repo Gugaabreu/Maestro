@@ -43,8 +43,8 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase 
         var coberturaUso = cobertura(resumo.chamadas(), resumo.chamadas(), "Fonte ai_usage_logs.");
         var custo = new ContextoCusto(resumo, consulta);
         return List.of(
-                chamadas(resumo, coberturaUso), usuariosAtivos(resumo), tokensPorChamada(resumo, coberturaUso),
-                chamadasComSucesso(resumo, coberturaUso), custoTotal(custo), custoPorChamada(custo),
+                chamadas(resumo, coberturaUso), usuariosAtivos(resumo), tokensPorChamada(resumo),
+                chamadasComSucesso(resumo), custoTotal(custo), custoPorChamada(custo),
                 orcamentoConsumido(custo), custoSemModelo(custo), daSeguranca(seguranca.met09()),
                 daSeguranca(seguranca.met10())
         );
@@ -60,14 +60,16 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase 
                 cobertura(resumo.usuariosAtivos(), resumo.usuariosAtivos(), "Snapshot de elegibilidade de employees.active."));
     }
 
-    private static Metrica tokensPorChamada(MetricasMvpRepository.Resumo resumo, Cobertura cobertura) {
+    private static Metrica tokensPorChamada(MetricasMvpRepository.Resumo resumo) {
+        var coberturaTokens = cobertura(resumo.chamadas(), resumo.chamadasComTokens(), "Tokens de entrada e saida presentes.");
         return metrica("MET-03", dividir(resumo.tokensEntrada().add(resumo.tokensSaida()), resumo.chamadas()),
-                "TOKENS_POR_CHAMADA", resumo.chamadas() > 0, cobertura);
+                "TOKENS_POR_CHAMADA", resumo.chamadas() > 0 && coberturaTokens.completa(), coberturaTokens);
     }
 
-    private static Metrica chamadasComSucesso(MetricasMvpRepository.Resumo resumo, Cobertura cobertura) {
+    private static Metrica chamadasComSucesso(MetricasMvpRepository.Resumo resumo) {
+        var coberturaStatus = cobertura(resumo.chamadas(), resumo.chamadasComStatus(), "Status da requisicao presente.");
         return metrica("MET-04", percentual(resumo.chamadasComSucesso(), resumo.chamadas()), "PERCENTUAL",
-                resumo.chamadas() > 0, cobertura);
+                resumo.chamadas() > 0 && coberturaStatus.completa(), coberturaStatus);
     }
 
     private static Metrica custoTotal(ContextoCusto custo) {

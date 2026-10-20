@@ -23,7 +23,7 @@ class ConsultarMetricasMvpServiceTests {
         var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 1, 0, 0), null, null);
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
-                100, 90, new BigDecimal("1000"), new BigDecimal("500"), 10, 20,
+                100, 90, 100, new BigDecimal("1000"), new BigDecimal("500"), 100, 10, 20,
                 1, 1, new BigDecimal("50"), new BigDecimal("10"), 1, new BigDecimal("100")));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
@@ -50,7 +50,7 @@ class ConsultarMetricasMvpServiceTests {
         var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 2, 0, 0),
                 LocalDateTime.of(2026, 8, 1, 0, 0), null, "DEP-1");
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
-                10, 10, new BigDecimal("100"), new BigDecimal("50"), 1, 1,
+                10, 10, 10, new BigDecimal("100"), new BigDecimal("50"), 10, 1, 1,
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
@@ -69,7 +69,7 @@ class ConsultarMetricasMvpServiceTests {
         var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 1, 0, 0), null, null);
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
-                0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0,
+                0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0,
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
@@ -93,7 +93,7 @@ class ConsultarMetricasMvpServiceTests {
         var fimComHorario = new ConsultaMetricasSeguranca(mensal.inicioInclusivo(), LocalDateTime.of(2026, 8, 1, 12, 0), null, null);
         var fimForaDoMes = new ConsultaMetricasSeguranca(mensal.inicioInclusivo(), LocalDateTime.of(2026, 8, 2, 0, 0), null, null);
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
-                1, 1, BigDecimal.ONE, BigDecimal.ONE, 1, 1, 1, 0,
+                1, 1, 1, BigDecimal.ONE, BigDecimal.ONE, 1, 1, 1, 1, 0,
                 BigDecimal.ONE, BigDecimal.ZERO, 1, BigDecimal.ONE));
         when(seguranca.consultar(any(), any())).thenAnswer(invocacao -> seguranca(invocacao.getArgument(1)));
 
@@ -113,7 +113,7 @@ class ConsultarMetricasMvpServiceTests {
         var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 1, 0, 0), null, null);
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
-                0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 1, 1,
+                0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 1, 1,
                 BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
@@ -125,6 +125,25 @@ class ConsultarMetricasMvpServiceTests {
             assertThat(metrica.estado()).isEqualTo(espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.INCONCLUSIVO);
             assertThat(metrica.valor()).isNull();
         });
+    }
+
+    @Test
+    void naoCalculaTokensOuSucessoComCoberturaParcialDaFonte() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
+                LocalDateTime.of(2026, 8, 1, 0, 0), null, null);
+        when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
+                10, 8, 8, new BigDecimal("100"), new BigDecimal("50"), 9, 1, 1,
+                0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
+        when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
+
+        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+
+        assertThat(resultado.metricas().get(2).valor()).isNull();
+        assertThat(resultado.metricas().get(2).cobertura().comDadosObrigatorios()).isEqualTo(9);
+        assertThat(resultado.metricas().get(3).valor()).isNull();
+        assertThat(resultado.metricas().get(3).cobertura().comDadosObrigatorios()).isEqualTo(8);
     }
 
     private static ResultadoMetricasSeguranca seguranca(ConsultaMetricasSeguranca consulta) {

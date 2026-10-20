@@ -7,6 +7,7 @@ import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInva
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,18 +45,25 @@ public class MetricasController {
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespostaMetricas> consultar(
-            @PathVariable String empresaId,
+            @PathVariable @NotBlank @Size(max = 64) String empresaId,
             @RequestParam(required = false) LocalDateTime inicio,
             @RequestParam(required = false) LocalDateTime fim,
             @RequestParam(required = false) @Size(max = 64) String ferramentaId,
             @RequestParam(required = false) @Size(max = 64) String departamentoId
     ) {
+        validarEmpresaId(empresaId);
         var periodo = Periodo.resolver(inicio, fim, clock);
         var contexto = escopo.exigirConsultaMetricas(empresaId);
         var departamentoEfetivo = departamentoAutorizado(departamentoId, contexto.departamentoId());
         var resultado = metricas.consultar(empresaId,
                 new ConsultaMetricasSeguranca(periodo.inicio(), periodo.fim(), ferramentaId, departamentoEfetivo));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(RespostaMetricas.de(resultado));
+    }
+
+    private static void validarEmpresaId(String empresaId) {
+        if (empresaId == null || empresaId.isBlank() || empresaId.length() > 64) {
+            throw new ConsultaMetricasSegurancaInvalidaException("Identificador de empresa invalido.");
+        }
     }
 
     private static String departamentoAutorizado(String solicitado, String autorizado) {
@@ -93,11 +101,11 @@ public class MetricasController {
     public record PeriodoResposta(LocalDateTime inicioInclusivo, LocalDateTime fimExclusivo) { }
 
     public record MetricaResposta(
-            String metricId, String regra, BigDecimal valor, String unidade, String status,
+            String metricId, BigDecimal valor, String unidade, String status,
             CoberturaResposta cobertura
     ) {
         static MetricaResposta de(ResultadoMetricasMvp.Metrica metrica) {
-            return new MetricaResposta(metrica.metricId(), null, metrica.valor(), metrica.unidade(),
+            return new MetricaResposta(metrica.metricId(), metrica.valor(), metrica.unidade(),
                     metrica.estado().name(), CoberturaResposta.de(metrica.cobertura()));
         }
     }

@@ -56,6 +56,8 @@ class MetricasControllerTests {
                 .andExpect(jsonPath("$.periodo.fimExclusivo").value("2026-08-01T00:00:00"))
                 .andExpect(jsonPath("$.metricas.length()").value(10))
                 .andExpect(jsonPath("$.metricas[0].metricId").value("MET-01"))
+                .andExpect(jsonPath("$.metricas[0].regra").doesNotExist())
+                .andExpect(jsonPath("$.metricas[0].cobertura.total").value(10))
                 .andExpect(jsonPath("$.metricas[9].metricId").value("MET-10"))
                 .andReturn();
 
@@ -136,6 +138,13 @@ class MetricasControllerTests {
         http.perform(get("/api/v1/empresas/EMP-1/metricas")
                         .param("inicio", "2026-08-01T00:00:00")
                         .param("fim", "2026-07-01T00:00:00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
+    }
+
+    @Test
+    void rejeitaIdentificadorDeEmpresaAcimaDoLimiteDoContrato() throws Exception {
+        http.perform(get("/api/v1/empresas/{empresaId}/metricas", "E".repeat(65)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
     }
