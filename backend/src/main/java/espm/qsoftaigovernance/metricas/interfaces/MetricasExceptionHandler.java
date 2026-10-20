@@ -5,12 +5,15 @@ import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInva
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.net.URI;
 
 @RestControllerAdvice(assignableTypes = MetricasController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class MetricasExceptionHandler {
 
     @ExceptionHandler({ConsultaMetricasSegurancaInvalidaException.class, ConstraintViolationException.class})

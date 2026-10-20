@@ -1,6 +1,6 @@
 package espm.qsoftaigovernance.metricas.interfaces;
 
-import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +22,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,17 +33,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MetricasControllerTests {
 
     private final ConsultarMetricasMvpUseCase metricas = mock(ConsultarMetricasMvpUseCase.class);
-    private final EscopoEmpresaUseCase escopo = mock(EscopoEmpresaUseCase.class);
     private MockMvc http;
 
     @BeforeEach
     void preparar() {
         var relogio = Clock.fixed(Instant.parse("2026-08-15T12:00:00Z"), ZoneOffset.UTC);
-        http = MockMvcBuilders.standaloneSetup(new MetricasController(metricas, escopo, relogio))
+        http = MockMvcBuilders.standaloneSetup(new MetricasController(metricas, relogio))
                 .setControllerAdvice(new MetricasExceptionHandler())
                 .build();
-        when(escopo.exigirConsultaMetricas("EMP-1"))
-                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null));
         when(metricas.consultar(eq("EMP-1"), any())).thenReturn(resultadoDisponivel());
     }
 
@@ -51,7 +49,7 @@ class MetricasControllerTests {
         var resposta = http.perform(get("/api/v1/empresas/EMP-1/metricas").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.formulaVersion").value("1.0-rc5"))
+                .andExpect(jsonPath("$.formulaVersion").value("1.0-rc6"))
                 .andExpect(jsonPath("$.periodo.inicioInclusivo").value("2026-07-01T00:00:00"))
                 .andExpect(jsonPath("$.periodo.fimExclusivo").value("2026-08-01T00:00:00"))
                 .andExpect(jsonPath("$.metricas.length()").value(10))
@@ -70,10 +68,7 @@ class MetricasControllerTests {
     }
 
     @Test
-    void gestorRecebeDepartamentoAutorizadoMesmoSemInformarOFiltro() throws Exception {
-        when(escopo.exigirConsultaMetricas("EMP-1"))
-                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas("DEP-1"));
-
+    void naoFabricaDepartamentoQuandoFiltroNaoFoiInformado() throws Exception {
         http.perform(get("/api/v1/empresas/EMP-1/metricas")
                         .param("inicio", "2026-07-01T00:00:00")
                         .param("fim", "2026-08-01T00:00:00"))
@@ -81,7 +76,7 @@ class MetricasControllerTests {
 
         var consulta = ArgumentCaptor.forClass(espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca.class);
         verify(metricas).consultar(eq("EMP-1"), consulta.capture());
-        assertThat(consulta.getValue().departamentoId()).isEqualTo("DEP-1");
+        assertThat(consulta.getValue().departamentoId()).isNull();
     }
 
     @Test
@@ -118,8 +113,8 @@ class MetricasControllerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
 
-        when(escopo.exigirConsultaMetricas("EMP-1"))
-                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas("DEP-1"));
+        when(metricas.consultar(eq("EMP-1"), any()))
+                .thenThrow(new AcessoEmpresaNegadoException());
         http.perform(get("/api/v1/empresas/EMP-1/metricas")
                         .param("inicio", "2026-07-01T00:00:00")
                         .param("fim", "2026-08-01T00:00:00")
@@ -150,6 +145,18 @@ class MetricasControllerTests {
     }
 
     @Test
+    void rejeitaFiltrosVaziosAntesDeConsultarEscopoOrganizacional() throws Exception {
+        http.perform(get("/api/v1/empresas/EMP-1/metricas").param("departamentoId", " "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
+        http.perform(get("/api/v1/empresas/EMP-1/metricas").param("ferramentaId", " "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
+
+        verify(metricas, never()).consultar(eq("EMP-1"), any());
+    }
+
+    @Test
     void ausenciaDeDenominadorEDevolvidaComoIndisponivelENaoComoZero() throws Exception {
         when(metricas.consultar(eq("EMP-1"), any())).thenReturn(resultadoIndisponivel());
 
@@ -177,7 +184,7 @@ class MetricasControllerTests {
         var metricas = java.util.stream.IntStream.rangeClosed(1, 10)
                 .mapToObj(numero -> new ResultadoMetricasMvp.Metrica(String.format("MET-%02d", numero), valor,
                         "UNIDADE", estado, cobertura)).toList();
-        return new ResultadoMetricasMvp("1.0-rc5", LocalDateTime.of(2026, 7, 1, 0, 0),
+        return new ResultadoMetricasMvp("1.0-rc6", LocalDateTime.of(2026, 7, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 1, 0, 0), metricas);
     }
 }

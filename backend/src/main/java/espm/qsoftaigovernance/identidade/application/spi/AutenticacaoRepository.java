@@ -38,6 +38,22 @@ public interface AutenticacaoRepository {
             Instant ocorridoEm
     );
 
+    default void registrarEventoAutenticacao(
+            UUID id,
+            String usuarioId,
+            String tenantId,
+            String empresaAlvoId,
+            String emailNormalizado,
+            ConsultarAuditoriaAutenticacaoUseCase.TipoEvento tipo,
+            ConsultarAuditoriaAutenticacaoUseCase.ResultadoEvento resultado,
+            String origem,
+            Instant ocorridoEm
+    ) {
+        registrarEventoAutenticacao(
+                id, usuarioId, tenantId, emailNormalizado, tipo, resultado, origem, ocorridoEm
+        );
+    }
+
     ConsultarAuditoriaAutenticacaoUseCase.Pagina consultarEventos(
             ConsultarAuditoriaAutenticacaoUseCase.Filtro filtro
     );

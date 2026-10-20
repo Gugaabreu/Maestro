@@ -83,6 +83,25 @@ class MetricasSegurancaPostgreSqlIT {
                 .containsExactly("PERMITIDO", "DEPARTAMENTO_NAO_PERMITIDO");
         assertThat(resultado.met10().eventos()).isEqualTo(2);
         assertThat(resultado.met10().valor()).isEqualByComparingTo("200.00000000");
+
+        jdbc.update("""
+                INSERT INTO security_events (event_id, company_id, employee_id, department_id,
+                                             occurred_at, ai_tool_id, event_type, severity,
+                                             policy_id, action_taken)
+                VALUES (?, ?, ?, NULL, TIMESTAMP '2026-07-12 10:00:00', ?,
+                        'Bloqueio', 'Alta', 'POL-PG-LEGACY', 'Bloqueado')
+                """, "PG-MET-S3-" + sufixo, empresa, funcionarioBloqueado, ferramenta);
+
+        var departamentoComLegado = metricas.consultar(empresa, new ConsultaMetricasSeguranca(
+                LocalDateTime.of(2026, 7, 1, 0, 0),
+                LocalDateTime.of(2026, 8, 1, 0, 0), null, departamentoBloqueado
+        ));
+        assertThat(departamentoComLegado.met10().eventos()).isEqualTo(2);
+        assertThat(departamentoComLegado.met10().valor()).isNull();
+        assertThat(departamentoComLegado.met10().status())
+                .isEqualTo(espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca.StatusCalculo.INDISPONIVEL);
+        assertThat(departamentoComLegado.met10().cobertura().completa()).isFalse();
+        assertThat(departamentoComLegado.met10().cobertura().total()).isEqualTo(2);
     }
 
     private void inserirDepartamento(String id, String empresa, String nome) {
@@ -113,9 +132,12 @@ class MetricasSegurancaPostgreSqlIT {
 
     private void inserirEvento(String id, String empresa, String funcionario, String ferramenta) {
         jdbc.update("""
-                INSERT INTO security_events (event_id, company_id, employee_id, occurred_at, ai_tool_id,
+                INSERT INTO security_events (event_id, company_id, employee_id, department_id,
+                                             occurred_at, ai_tool_id,
                                              event_type, severity, policy_id, action_taken)
-                VALUES (?, ?, ?, TIMESTAMP '2026-07-11 10:00:00', ?, 'Bloqueio', 'Alta', 'POL-PG', 'Bloqueado')
-                """, id, empresa, funcionario, ferramenta);
+                SELECT ?, ?, ?, department_id, TIMESTAMP '2026-07-11 10:00:00', ?,
+                       'Bloqueio', 'Alta', 'POL-PG', 'Bloqueado'
+                FROM employees WHERE company_id = ? AND employee_id = ?
+                """, id, empresa, funcionario, ferramenta, empresa, funcionario);
     }
 }

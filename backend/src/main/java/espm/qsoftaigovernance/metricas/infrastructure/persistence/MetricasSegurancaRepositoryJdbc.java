@@ -68,7 +68,6 @@ public class MetricasSegurancaRepositoryJdbc implements MetricasSegurancaReposit
                 SELECT s.ai_tool_id, s.policy_id, s.event_type, s.severity,
                        COUNT(DISTINCT s.event_id) AS eventos
                 FROM security_events s
-                JOIN employees e ON e.company_id = s.company_id AND e.employee_id = s.employee_id
                 WHERE s.company_id = :empresaId
                   AND s.occurred_at >= :inicio AND s.occurred_at < :fim
                 """);
@@ -78,8 +77,12 @@ public class MetricasSegurancaRepositoryJdbc implements MetricasSegurancaReposit
             parametros.addValue("ferramentaId", consulta.ferramentaId());
         }
         if (consulta.departamentoId() != null) {
-            sql.append(" AND e.department_id = :departamentoId");
+            sql.append(" AND s.department_id = :departamentoId");
             parametros.addValue("departamentoId", consulta.departamentoId());
+        }
+        if (consulta.funcionarioId() != null) {
+            sql.append(" AND s.employee_id = :funcionarioId");
+            parametros.addValue("funcionarioId", consulta.funcionarioId());
         }
         sql.append("""
                  GROUP BY s.ai_tool_id, s.policy_id, s.event_type, s.severity
@@ -91,10 +94,31 @@ public class MetricasSegurancaRepositoryJdbc implements MetricasSegurancaReposit
         ));
     }
 
+    @Override
+    public boolean existemEventosSemDepartamento(String empresaId, ConsultaMetricasSeguranca consulta) {
+        if (consulta.departamentoId() == null || consulta.funcionarioId() != null) return false;
+
+        var sql = new StringBuilder("""
+                SELECT COUNT(DISTINCT s.event_id)
+                FROM security_events s
+                WHERE s.company_id = :empresaId
+                  AND s.occurred_at >= :inicio AND s.occurred_at < :fim
+                  AND s.department_id IS NULL
+                """);
+        var parametros = parametrosBase(empresaId, consulta);
+        if (consulta.ferramentaId() != null) {
+            sql.append(" AND s.ai_tool_id = :ferramentaId");
+            parametros.addValue("ferramentaId", consulta.ferramentaId());
+        }
+        var total = jdbc.queryForObject(sql.toString(), parametros, Long.class);
+        return total != null && total > 0;
+    }
+
     private static FiltroSql filtroUso(ConsultaMetricasSeguranca consulta) {
         var sql = new StringBuilder();
         if (consulta.ferramentaId() != null) sql.append(" AND u.ai_tool_id = :ferramentaId");
         if (consulta.departamentoId() != null) sql.append(" AND u.department_id = :departamentoId");
+        if (consulta.funcionarioId() != null) sql.append(" AND u.employee_id = :funcionarioId");
         return new FiltroSql(sql.toString());
     }
 
@@ -104,6 +128,7 @@ public class MetricasSegurancaRepositoryJdbc implements MetricasSegurancaReposit
         var parametros = parametrosBase(empresaId, consulta);
         if (filtro.sql().contains(":ferramentaId")) parametros.addValue("ferramentaId", consulta.ferramentaId());
         if (filtro.sql().contains(":departamentoId")) parametros.addValue("departamentoId", consulta.departamentoId());
+        if (filtro.sql().contains(":funcionarioId")) parametros.addValue("funcionarioId", consulta.funcionarioId());
         return parametros;
     }
 

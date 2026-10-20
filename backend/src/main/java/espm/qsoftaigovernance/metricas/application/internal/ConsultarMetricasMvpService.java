@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.metricas.application.internal;
 
+import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
+import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
@@ -18,23 +20,47 @@ import java.util.List;
 
 @Service
 public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase {
-    private static final String VERSAO = "1.0-rc5";
+    private static final String VERSAO = "1.0-rc6";
     private static final BigDecimal CEM = BigDecimal.valueOf(100);
     private static final int ESCALA = 8;
     private final MetricasMvpRepository repository;
     private final ConsultarMetricasSegurancaUseCase seguranca;
+    private final EscopoEmpresaUseCase escopo;
+    private final AuditarConsultaPrivilegiadaUseCase auditoria;
 
-    public ConsultarMetricasMvpService(MetricasMvpRepository repository, ConsultarMetricasSegurancaUseCase seguranca) {
+    public ConsultarMetricasMvpService(
+            MetricasMvpRepository repository,
+            ConsultarMetricasSegurancaUseCase seguranca,
+            EscopoEmpresaUseCase escopo,
+            AuditarConsultaPrivilegiadaUseCase auditoria
+    ) {
         this.repository = repository;
         this.seguranca = seguranca;
+        this.escopo = escopo;
+        this.auditoria = auditoria;
     }
 
     @Override
-    public ResultadoMetricasMvp consultar(String empresaId, ConsultaMetricasSeguranca consulta) {
-        var resumo = repository.resumir(empresaId, consulta);
-        var resultadoSeguranca = seguranca.consultar(empresaId, consulta);
-        return new ResultadoMetricasMvp(VERSAO, consulta.inicioInclusivo(), consulta.fimExclusivo(),
-                metricas(resumo, resultadoSeguranca, consulta));
+    public ResultadoMetricasMvp consultar(String empresaId, ConsultaMetricasSeguranca consultaSolicitada) {
+        var contexto = escopo.exigirConsultaMetricas(empresaId, consultaSolicitada.departamentoId());
+        var consultaEfetiva = new ConsultaMetricasSeguranca(
+                consultaSolicitada.inicioInclusivo(), consultaSolicitada.fimExclusivo(),
+                consultaSolicitada.ferramentaId(), contexto.departamentoId(), contexto.funcionarioId()
+        );
+        var resumo = repository.resumir(empresaId, consultaEfetiva);
+        var resultadoSeguranca = seguranca.consultar(empresaId, consultaEfetiva);
+        var resultado = new ResultadoMetricasMvp(VERSAO, consultaEfetiva.inicioInclusivo(), consultaEfetiva.fimExclusivo(),
+                metricas(resumo, resultadoSeguranca, consultaEfetiva));
+        auditarConsultaPrivilegiada(contexto, empresaId);
+        return resultado;
+    }
+
+    private void auditarConsultaPrivilegiada(EscopoEmpresaUseCase.ContextoMetricas contexto, String empresaId) {
+        if (contexto.usuarioIdAuditoria() != null) {
+            auditoria.registrarPermitido(
+                    contexto.usuarioIdAuditoria(), null, empresaId, "metrics-platform-admin-scope"
+            );
+        }
     }
 
     private static List<Metrica> metricas(MetricasMvpRepository.Resumo resumo,
@@ -156,12 +182,15 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase 
     }
 
     private static boolean custoDisponivel(MetricasMvpRepository.Resumo resumo, ConsultaMetricasSeguranca consulta) {
-        return periodoMensal(consulta) && consulta.departamentoId() == null && resumo.registrosFaturamento() > 0
+        return periodoMensal(consulta) && consulta.departamentoId() == null && consulta.funcionarioId() == null
+                && resumo.registrosFaturamento() > 0
                 && resumo.registrosFaturamento() == resumo.registrosFaturamentoUsd();
     }
 
     private static Cobertura coberturaCusto(MetricasMvpRepository.Resumo resumo, ConsultaMetricasSeguranca consulta) {
-        var observacao = consulta.departamentoId() == null ? "Faturamento USD no periodo."
+        var observacao = consulta.funcionarioId() != null
+                ? "Faturamento sem dimensao confiavel de colaborador."
+                : consulta.departamentoId() == null ? "Faturamento USD no periodo."
                 : "Faturamento sem dimensao confiavel de departamento.";
         return cobertura(resumo.registrosFaturamento(), resumo.registrosFaturamentoUsd(), observacao);
     }

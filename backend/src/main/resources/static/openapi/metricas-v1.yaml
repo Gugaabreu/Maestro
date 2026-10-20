@@ -1,16 +1,25 @@
 openapi: 3.1.0
 info:
   title: MAESTRO Metrics API
-  version: 1.0-rc1
+  version: 1.0-rc2
   description: |
     Authenticated query for MET-01 through MET-10. The default period is the
     last complete calendar month. MET-05 through MET-08 require a complete
     monthly period and USD billing. They are inconclusive for a department
-    filter because the billing source has no reliable department dimension.
+    or collaborator scope because the billing source has no reliable dimension
+    for either scope. Collaborators receive only their own indicators, managers
+    receive their assigned department, tenant administrators receive their own
+    company, and platform administrator access is audited.
 paths:
   /api/v1/empresas/{empresaId}/metricas:
     get:
       summary: Query metrics for an authorized tenant
+      description: |
+        Authorization scope is imposed from the JWT and organizational records.
+        The client cannot select a collaborator. A manager cannot override the
+        assigned department, and company users cannot override their company.
+        Department metrics become inconclusive when legacy security events cannot
+        be attributed safely to a department.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -58,7 +67,7 @@ components:
       type: object
       required: [formulaVersion, periodo, metricas]
       properties:
-        formulaVersion: { type: string, example: '1.0-rc5' }
+        formulaVersion: { type: string, example: '1.0-rc6' }
         periodo: { $ref: '#/components/schemas/Periodo' }
         metricas:
           type: array

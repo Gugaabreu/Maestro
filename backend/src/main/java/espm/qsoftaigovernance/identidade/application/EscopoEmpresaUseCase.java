@@ -35,6 +35,10 @@ public interface EscopoEmpresaUseCase {
         throw new AcessoEmpresaNegadoException();
     }
 
+    default ContextoMetricas exigirConsultaMetricas(String empresaId, String departamentoSolicitado) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     default void exigirGerencia(String empresaId, String departamentoId) {
         throw new AcessoEmpresaNegadoException();
     }
@@ -45,5 +49,14 @@ public interface EscopoEmpresaUseCase {
 
     record ContextoAlertas(String usuarioId, String departamentoId) { }
 
-    record ContextoMetricas(String departamentoId) { }
+    record ContextoMetricas(
+            String funcionarioId,
+            String departamentoId,
+            String departamentoPermitidoId,
+            String usuarioIdAuditoria
+    ) {
+        public ContextoMetricas(String funcionarioId, String departamentoId) {
+            this(funcionarioId, departamentoId, departamentoId, null);
+        }
+    }
 }

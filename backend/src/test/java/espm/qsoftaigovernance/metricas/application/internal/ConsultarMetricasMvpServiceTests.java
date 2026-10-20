@@ -1,18 +1,28 @@
 package espm.qsoftaigovernance.metricas.application.internal;
 
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
+import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
+import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.spi.MetricasMvpRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ConsultarMetricasMvpServiceTests {
@@ -27,9 +37,9 @@ class ConsultarMetricasMvpServiceTests {
                 1, 1, new BigDecimal("50"), new BigDecimal("10"), 1, new BigDecimal("100")));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
-        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+        var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
 
-        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc5");
+        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc6");
         assertThat(resultado.metricas()).hasSize(10);
         assertThat(resultado.metricas()).extracting(item -> item.metricId()).containsExactly(
                 "MET-01", "MET-02", "MET-03", "MET-04", "MET-05", "MET-06", "MET-07", "MET-08", "MET-09", "MET-10");
@@ -54,7 +64,7 @@ class ConsultarMetricasMvpServiceTests {
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
-        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+        var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
 
         assertThat(resultado.metricas().subList(4, 8)).allSatisfy(metrica -> {
             assertThat(metrica.estado()).isEqualTo(espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.INCONCLUSIVO);
@@ -73,7 +83,7 @@ class ConsultarMetricasMvpServiceTests {
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
-        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+        var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
 
         assertThat(resultado.metricas().get(0).valor()).isEqualByComparingTo("0");
         assertThat(resultado.metricas().subList(1, 8)).allSatisfy(metrica -> {
@@ -98,7 +108,7 @@ class ConsultarMetricasMvpServiceTests {
         when(seguranca.consultar(any(), any())).thenAnswer(invocacao -> seguranca(invocacao.getArgument(1)));
 
         for (var consulta : List.of(mensal, porDepartamento, inicioComHorario, fimComHorario, fimForaDoMes)) {
-            var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+            var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
             assertThat(resultado.metricas().subList(4, 8)).allSatisfy(metrica -> {
                 assertThat(metrica.estado()).isEqualTo(espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.INCONCLUSIVO);
                 assertThat(metrica.valor()).isNull();
@@ -117,7 +127,7 @@ class ConsultarMetricasMvpServiceTests {
                 BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
-        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+        var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
 
         assertThat(resultado.metricas().get(4).estado()).isEqualTo(espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.CONCLUSIVO);
         assertThat(resultado.metricas().get(4).valor()).isEqualByComparingTo("0");
@@ -138,12 +148,132 @@ class ConsultarMetricasMvpServiceTests {
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
-        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+        var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
 
         assertThat(resultado.metricas().get(2).valor()).isNull();
         assertThat(resultado.metricas().get(2).cobertura().comDadosObrigatorios()).isEqualTo(9);
         assertThat(resultado.metricas().get(3).valor()).isNull();
         assertThat(resultado.metricas().get(3).cobertura().comDadosObrigatorios()).isEqualTo(8);
+    }
+
+    @Test
+    void naoExpoeCustosCorporativosComoIndicadoresDoColaborador() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var consulta = new ConsultaMetricasSeguranca(
+                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 8, 1, 0, 0),
+                null, null, "USER-1"
+        );
+        when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
+                10, 10, 10, new BigDecimal("100"), new BigDecimal("50"), 10, 1, 1,
+                1, 1, new BigDecimal("20"), BigDecimal.ZERO, 1, new BigDecimal("100")
+        ));
+        when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
+
+        var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
+
+        assertThat(resultado.metricas().subList(4, 8)).allSatisfy(metrica -> {
+            assertThat(metrica.estado()).isEqualTo(
+                    espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.INCONCLUSIVO
+            );
+            assertThat(metrica.valor()).isNull();
+        });
+        assertThat(resultado.metricas().get(4).cobertura().observacao()).contains("colaborador");
+    }
+
+    @Test
+    void impoeEscopoDoColaboradorMesmoQuandoAConsultaTentaForjarFiltros() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        var auditoria = mock(AuditarConsultaPrivilegiadaUseCase.class);
+        var solicitada = new ConsultaMetricasSeguranca(
+                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 8, 1, 0, 0),
+                "TOOL-1", "DEP-FORJADO", "USER-FORJADO"
+        );
+        when(escopo.exigirConsultaMetricas("EMP", "DEP-FORJADO"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas("USER-1", null, "DEP-1", null));
+        when(repositorio.resumir(eq("EMP"), any())).thenReturn(resumoVazio());
+        when(seguranca.consultar(eq("EMP"), any())).thenAnswer(invocacao -> seguranca(invocacao.getArgument(1)));
+
+        new ConsultarMetricasMvpService(repositorio, seguranca, escopo, auditoria)
+                .consultar("EMP", solicitada);
+
+        var efetiva = ArgumentCaptor.forClass(ConsultaMetricasSeguranca.class);
+        verify(repositorio).resumir(eq("EMP"), efetiva.capture());
+        assertThat(efetiva.getValue().ferramentaId()).isEqualTo("TOOL-1");
+        assertThat(efetiva.getValue().departamentoId()).isNull();
+        assertThat(efetiva.getValue().funcionarioId()).isEqualTo("USER-1");
+    }
+
+    @Test
+    void bloqueiaEscopoInvalidoAntesDeConsultarOsRepositorios() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        var auditoria = mock(AuditarConsultaPrivilegiadaUseCase.class);
+        var consulta = consultaMensal();
+        when(escopo.exigirConsultaMetricas("EMP", null)).thenThrow(new AcessoEmpresaNegadoException());
+
+        assertThatThrownBy(() -> new ConsultarMetricasMvpService(repositorio, seguranca, escopo, auditoria)
+                .consultar("EMP", consulta)).isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        verify(repositorio, never()).resumir(any(), any());
+        verify(seguranca, never()).consultar(any(), any());
+    }
+
+    @Test
+    void auditaAdministradorDaPlataformaAposConcluirOCalculoEFalhaFechada() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        var auditoria = mock(AuditarConsultaPrivilegiadaUseCase.class);
+        var consulta = consultaMensal();
+        when(escopo.exigirConsultaMetricas("EMP", null))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, "PLATFORM-1"));
+        when(repositorio.resumir(eq("EMP"), any())).thenReturn(resumoVazio());
+        when(seguranca.consultar(eq("EMP"), any())).thenAnswer(invocacao -> seguranca(invocacao.getArgument(1)));
+
+        var service = new ConsultarMetricasMvpService(repositorio, seguranca, escopo, auditoria);
+        service.consultar("EMP", consulta);
+
+        var ordem = inOrder(repositorio, seguranca, auditoria);
+        ordem.verify(repositorio).resumir(eq("EMP"), any());
+        ordem.verify(seguranca).consultar(eq("EMP"), any());
+        ordem.verify(auditoria).registrarPermitido(
+                "PLATFORM-1", null, "EMP", "metrics-platform-admin-scope"
+        );
+
+        doThrow(new IllegalStateException("auditoria indisponível")).when(auditoria)
+                .registrarPermitido("PLATFORM-1", null, "EMP", "metrics-platform-admin-scope");
+        assertThatThrownBy(() -> service.consultar("EMP", consulta))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("auditoria indisponível");
+    }
+
+    private static ConsultaMetricasSeguranca consultaMensal() {
+        return new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
+                LocalDateTime.of(2026, 8, 1, 0, 0), null, null);
+    }
+
+    private static MetricasMvpRepository.Resumo resumoVazio() {
+        return new MetricasMvpRepository.Resumo(0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO,
+                0, 0, 0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO);
+    }
+
+    private static ConsultarMetricasMvpService service(
+            MetricasMvpRepository repositorio,
+            ConsultarMetricasSegurancaUseCase seguranca,
+            ConsultaMetricasSeguranca consulta
+    ) {
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirConsultaMetricas("EMP", consulta.departamentoId()))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(
+                        consulta.funcionarioId(), consulta.departamentoId()
+                ));
+        return new ConsultarMetricasMvpService(
+                repositorio, seguranca, escopo, mock(AuditarConsultaPrivilegiadaUseCase.class)
+        );
     }
 
     private static ResultadoMetricasSeguranca seguranca(ConsultaMetricasSeguranca consulta) {
