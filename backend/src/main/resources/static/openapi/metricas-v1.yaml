@@ -42,6 +42,9 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401':
           description: Missing or invalid bearer token.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '403':
           description: Unauthorized company or department scope.
           content:
@@ -70,13 +73,24 @@ components:
         fimExclusivo: { type: string, format: date-time }
     Metrica:
       type: object
-      required: [id, unidade, estado, cobertura]
+      required: [metricId, unidade, status, cobertura]
       properties:
-        id: { type: string, pattern: '^MET-(0[1-9]|10)$' }
-        valor: { type: number, nullable: true }
+        metricId: { type: string, pattern: '^MET-(0[1-9]|10)$' }
+        valor:
+          type: [number, 'null']
         unidade: { type: string, example: percentual }
-        estado: { type: string, enum: [CONCLUSIVO, INCONCLUSIVO] }
-        cobertura: { type: string }
+        status: { type: string, enum: [CONCLUSIVO, INCONCLUSIVO] }
+        cobertura: { $ref: '#/components/schemas/Cobertura' }
+    Cobertura:
+      type: object
+      required: [total, comDadosObrigatorios, percentual, completa, observacao]
+      properties:
+        total: { type: integer, format: int64, minimum: 0 }
+        comDadosObrigatorios: { type: integer, format: int64, minimum: 0 }
+        percentual:
+          type: [number, 'null']
+        completa: { type: boolean }
+        observacao: { type: string }
     Problem:
       type: object
       properties:
@@ -84,3 +98,4 @@ components:
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
+        codigo: { type: string }

@@ -203,8 +203,10 @@ class MetricasSegurancaPersistenceTests {
 
         assertThat(resumo.chamadas()).isEqualTo(40);
         assertThat(resumo.chamadasComSucesso()).isEqualTo(40);
+        assertThat(resumo.chamadasComStatus()).isEqualTo(40);
         assertThat(resumo.tokensEntrada()).isEqualByComparingTo("10");
         assertThat(resumo.tokensSaida()).isEqualByComparingTo("5");
+        assertThat(resumo.chamadasComTokens()).isEqualTo(40);
         assertThat(resumo.registrosFaturamento()).isOne();
         assertThat(resumo.registrosFaturamentoUsd()).isOne();
         assertThat(resumo.custoUsd()).isEqualByComparingTo("20");

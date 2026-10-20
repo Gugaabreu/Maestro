@@ -24,7 +24,9 @@ public class MetricasMvpRepositoryJdbc implements MetricasMvpRepository {
         var uso = jdbc.queryForMap("""
                 SELECT COALESCE(SUM(u.request_count), 0) chamadas,
                        COALESCE(SUM(CASE WHEN LOWER(u.request_status) = 'success' THEN u.request_count ELSE 0 END), 0) sucesso,
+                       COALESCE(SUM(CASE WHEN u.request_status IS NOT NULL AND TRIM(u.request_status) <> '' THEN u.request_count ELSE 0 END), 0) com_status,
                        COALESCE(SUM(u.input_tokens), 0) entrada, COALESCE(SUM(u.output_tokens), 0) saida,
+                       COALESCE(SUM(CASE WHEN u.input_tokens IS NOT NULL AND u.output_tokens IS NOT NULL THEN u.request_count ELSE 0 END), 0) com_tokens,
                        COUNT(DISTINCT CASE WHEN e.active THEN u.employee_id END) ativos_com_uso
                 FROM ai_usage_logs u JOIN employees e ON e.company_id = u.company_id AND e.employee_id = u.employee_id
                 WHERE u.company_id = :empresaId AND u.occurred_at >= :inicio AND u.occurred_at < :fim
@@ -46,13 +48,15 @@ public class MetricasMvpRepositoryJdbc implements MetricasMvpRepository {
                 AND (budget_year * 100 + budget_month) < :anoMesFim
                 """, parametros.addValue("anoMesInicio", anoMes(consulta.inicioInclusivo()))
                 .addValue("anoMesFim", anoMes(consulta.fimExclusivo())));
-        return new Resumo(numeroLongo(uso, "chamadas"), numeroLongo(uso, "sucesso"), decimal(uso, "entrada"), decimal(uso, "saida"),
+        return new Resumo(numeroLongo(uso, "chamadas"), numeroLongo(uso, "sucesso"), numeroLongo(uso, "com_status"),
+                decimal(uso, "entrada"), decimal(uso, "saida"), numeroLongo(uso, "com_tokens"),
                 numeroLongo(uso, "ativos_com_uso"), ativos, numeroLongo(billing, "total"), numeroLongo(billing, "validos"),
                 decimal(billing, "custo_usd"), decimal(billing, "sem_modelo"), numeroLongo(orcamento, "total"), decimal(orcamento, "valor"));
     }
 
     private static Resumo resumoSemCustos(java.util.Map<String, Object> uso, long ativos) {
-        return new Resumo(numeroLongo(uso, "chamadas"), numeroLongo(uso, "sucesso"), decimal(uso, "entrada"), decimal(uso, "saida"),
+        return new Resumo(numeroLongo(uso, "chamadas"), numeroLongo(uso, "sucesso"), numeroLongo(uso, "com_status"),
+                decimal(uso, "entrada"), decimal(uso, "saida"), numeroLongo(uso, "com_tokens"),
                 numeroLongo(uso, "ativos_com_uso"), ativos, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO);
     }
     private static String filtroUso(ConsultaMetricasSeguranca c, MapSqlParameterSource p) {

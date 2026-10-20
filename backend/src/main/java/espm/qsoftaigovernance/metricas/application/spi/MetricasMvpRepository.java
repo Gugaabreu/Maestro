@@ -9,7 +9,8 @@ public interface MetricasMvpRepository {
     Resumo resumir(String empresaId, ConsultaMetricasSeguranca consulta);
 
     record Resumo(
-            long chamadas, long chamadasComSucesso, BigDecimal tokensEntrada, BigDecimal tokensSaida,
+            long chamadas, long chamadasComSucesso, long chamadasComStatus,
+            BigDecimal tokensEntrada, BigDecimal tokensSaida, long chamadasComTokens,
             long usuariosAtivosComUso, long usuariosAtivos,
             long registrosFaturamento, long registrosFaturamentoUsd, BigDecimal custoUsd,
             BigDecimal custoSemModeloUsd, long registrosOrcamento, BigDecimal orcamentoUsd
