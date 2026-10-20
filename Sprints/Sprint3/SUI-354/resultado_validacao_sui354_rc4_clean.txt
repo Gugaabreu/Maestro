@@ -1,0 +1,35 @@
+Validação SUI-354: PASS_WITH_DOCUMENTED_WARNINGS (33/33 checks)
+PASS | global.MET-05; observado=100888.32400000001
+PASS | global.MET-06; observado=0.1274259183243005
+PASS | global.MET-07; observado=13.986361372879344
+PASS | global.MET-08; observado=98.67641769923742
+PASS | global.cli_validation_state_consistent
+PASS | global.met08_license_date_integrity_gate
+PASS | global.budget_absence_semantics_defined
+PASS | global.concentration_status_matches_met08
+PASS | global.met08_source_coverage_complete
+PASS | global.source_manifest_17_csvs
+PASS | global.fx_arithmetic_consistency
+PASS | global.met08_detail_reconciles_to_met05
+PASS | global.met08_shares_sum_to_100_percent_per_company
+PASS | global.cost_center_coverage_reported
+PASS | global.atomic_generation_commit_and_manifest
+PASS | C01.MET-05; observado=16316.296000000002
+PASS | C01.MET-06; observado=0.04377675227250776
+PASS | C01.MET-07; observado=16.467683413621423
+PASS | C01.MET-08; observado=98.54599352696223
+PASS | C01.cli_validation_state_consistent
+PASS | C01.met08_license_date_integrity_gate
+PASS | C01.budget_absence_semantics_defined
+PASS | C01.concentration_status_matches_met08
+PASS | C01.met08_source_coverage_complete
+PASS | C01.source_manifest_17_csvs
+PASS | C01.fx_arithmetic_consistency
+PASS | C01.met08_detail_reconciles_to_met05
+PASS | C01.met08_shares_sum_to_100_percent_per_company
+PASS | C01.cost_center_coverage_reported
+PASS | C01.atomic_generation_commit_and_manifest
+PASS | global.cost_without_cost_center_amount; observado_USD=1775.884
+PASS | C01.cost_without_cost_center_amount; observado_USD=184.414
+PASS | source_archive_sha256
+Relatório=/mnt/data/sui354_rc4_clean_extract/SUI354_MET05_MET08_RC4/validation_sui354_clean/validacao_real_sui354.json
