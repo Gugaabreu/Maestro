@@ -68,7 +68,6 @@ public class MetricasSegurancaRepositoryJdbc implements MetricasSegurancaReposit
                 SELECT s.ai_tool_id, s.policy_id, s.event_type, s.severity,
                        COUNT(DISTINCT s.event_id) AS eventos
                 FROM security_events s
-                JOIN employees e ON e.company_id = s.company_id AND e.employee_id = s.employee_id
                 WHERE s.company_id = :empresaId
                   AND s.occurred_at >= :inicio AND s.occurred_at < :fim
                 """);
@@ -78,7 +77,7 @@ public class MetricasSegurancaRepositoryJdbc implements MetricasSegurancaReposit
             parametros.addValue("ferramentaId", consulta.ferramentaId());
         }
         if (consulta.departamentoId() != null) {
-            sql.append(" AND e.department_id = :departamentoId");
+            sql.append(" AND s.department_id = :departamentoId");
             parametros.addValue("departamentoId", consulta.departamentoId());
         }
         if (consulta.funcionarioId() != null) {

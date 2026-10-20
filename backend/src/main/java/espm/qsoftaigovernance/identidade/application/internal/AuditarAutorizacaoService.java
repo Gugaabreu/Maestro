@@ -1,6 +1,7 @@
 package espm.qsoftaigovernance.identidade.application.internal;
 
 import espm.qsoftaigovernance.identidade.application.AuditarAutorizacaoUseCase;
+import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
 import espm.qsoftaigovernance.identidade.application.spi.AutenticacaoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -14,7 +15,7 @@ import static espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAu
 import static espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.TipoEvento.AUTHORIZATION;
 
 @Service
-public class AuditarAutorizacaoService implements AuditarAutorizacaoUseCase {
+public class AuditarAutorizacaoService implements AuditarAutorizacaoUseCase, AuditarConsultaPrivilegiadaUseCase {
 
     private static final int TAMANHO_MAXIMO_ORIGEM = 128;
     private final AutenticacaoRepository repository;

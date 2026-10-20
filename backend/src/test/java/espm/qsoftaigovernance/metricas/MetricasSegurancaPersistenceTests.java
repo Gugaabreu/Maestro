@@ -253,6 +253,34 @@ class MetricasSegurancaPersistenceTests {
     }
 
     @Test
+    void transferenciaNaoMoveEventosHistoricosEntreDepartamentos() {
+        inserirEvento("SUI355-S8", EMPRESA, FUNCIONARIO, "POL-1", "Bloqueio", "Alta");
+        jdbc.update("UPDATE employees SET department_id = ? WHERE company_id = ? AND employee_id = ?",
+                OUTRO_DEPARTAMENTO, EMPRESA, FUNCIONARIO);
+
+        var departamentoOriginal = metricas.consultar(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, DEPARTAMENTO));
+        var departamentoAtual = metricas.consultar(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, OUTRO_DEPARTAMENTO));
+
+        assertThat(departamentoOriginal.met10().eventos()).isOne();
+        assertThat(departamentoAtual.met10().eventos()).isZero();
+    }
+
+    @Test
+    void colaboradorMantemOProprioHistoricoDepoisDeMudarDeDepartamento() {
+        inserirUso("SUI355-U14", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 15);
+        jdbc.update("UPDATE employees SET department_id = ? WHERE company_id = ? AND employee_id = ?",
+                OUTRO_DEPARTAMENTO, EMPRESA, FUNCIONARIO);
+
+        var consulta = new ConsultaMetricasSeguranca(INICIO, FIM, null, null, FUNCIONARIO);
+        var resumo = metricasMvp.resumir(EMPRESA, consulta);
+
+        assertThat(resumo.chamadas()).isEqualTo(15);
+        assertThat(resumo.usuariosAtivos()).isOne();
+    }
+
+    @Test
     void rejeitaTenantAusenteEmBrancoLongoOuComUnicodeMalformado() {
         var consulta = new ConsultaMetricasSeguranca(INICIO, FIM, null, null);
 
@@ -363,9 +391,12 @@ class MetricasSegurancaPersistenceTests {
             String id, String empresaId, String funcionarioId, String politicaId, String tipo, String severidade
     ) {
         jdbc.update("""
-                INSERT INTO security_events (event_id, company_id, employee_id, occurred_at, ai_tool_id,
+                INSERT INTO security_events (event_id, company_id, employee_id, department_id,
+                                             occurred_at, ai_tool_id,
                                              event_type, severity, policy_id, action_taken)
-                VALUES (?, ?, ?, TIMESTAMP '2026-07-11 10:00:00', ?, ?, ?, ?, 'Bloqueado')
-                """, id, empresaId, funcionarioId, FERRAMENTA, tipo, severidade, politicaId);
+                SELECT ?, ?, ?, department_id, TIMESTAMP '2026-07-11 10:00:00', ?, ?, ?, ?, 'Bloqueado'
+                FROM employees WHERE company_id = ? AND employee_id = ?
+                """, id, empresaId, funcionarioId, FERRAMENTA, tipo, severidade, politicaId,
+                empresaId, funcionarioId);
     }
 }

@@ -113,9 +113,12 @@ class MetricasSegurancaPostgreSqlIT {
 
     private void inserirEvento(String id, String empresa, String funcionario, String ferramenta) {
         jdbc.update("""
-                INSERT INTO security_events (event_id, company_id, employee_id, occurred_at, ai_tool_id,
+                INSERT INTO security_events (event_id, company_id, employee_id, department_id,
+                                             occurred_at, ai_tool_id,
                                              event_type, severity, policy_id, action_taken)
-                VALUES (?, ?, ?, TIMESTAMP '2026-07-11 10:00:00', ?, 'Bloqueio', 'Alta', 'POL-PG', 'Bloqueado')
-                """, id, empresa, funcionario, ferramenta);
+                SELECT ?, ?, ?, department_id, TIMESTAMP '2026-07-11 10:00:00', ?,
+                       'Bloqueio', 'Alta', 'POL-PG', 'Bloqueado'
+                FROM employees WHERE company_id = ? AND employee_id = ?
+                """, id, empresa, funcionario, ferramenta, empresa, funcionario);
     }
 }
