@@ -27,6 +27,9 @@ public class EventoAutenticacaoJpaEntity {
     @Column(name = "company_id", updatable = false, length = 64)
     private String tenantId;
 
+    @Column(name = "target_company_id", updatable = false, length = 64)
+    private String empresaAlvoId;
+
     @Column(name = "email_normalized", updatable = false, length = 320)
     private String emailNormalizado;
 
@@ -51,6 +54,7 @@ public class EventoAutenticacaoJpaEntity {
             UUID id,
             String usuarioId,
             String tenantId,
+            String empresaAlvoId,
             String emailNormalizado,
             TipoEvento tipo,
             ResultadoEvento resultado,
@@ -60,6 +64,7 @@ public class EventoAutenticacaoJpaEntity {
         this.id = id;
         this.usuarioId = usuarioId;
         this.tenantId = tenantId;
+        this.empresaAlvoId = empresaAlvoId;
         this.emailNormalizado = emailNormalizado;
         this.tipo = tipo;
         this.resultado = resultado;
@@ -77,6 +82,10 @@ public class EventoAutenticacaoJpaEntity {
 
     public String getTenantId() {
         return tenantId;
+    }
+
+    public String getEmpresaAlvoId() {
+        return empresaAlvoId;
     }
 
     public String getEmailNormalizado() {

@@ -29,7 +29,7 @@ class AuditarAutorizacaoServiceBranchTests {
         var origem = ArgumentCaptor.forClass(String.class);
         verify(repository, times(3)).registrarEventoAutenticacao(
                 any(), org.mockito.ArgumentMatchers.eq("usuario"),
-                org.mockito.ArgumentMatchers.eq("empresa"), isNull(), any(), any(),
+                org.mockito.ArgumentMatchers.eq("empresa"), isNull(), isNull(), any(), any(),
                 origem.capture(), any()
         );
         assertThat(origem.getAllValues()).containsExactly("authorization", "authorization", "catalog-scope");
@@ -43,7 +43,7 @@ class AuditarAutorizacaoServiceBranchTests {
 
         var origem = ArgumentCaptor.forClass(String.class);
         verify(repository).registrarEventoAutenticacao(
-                any(), any(), any(), isNull(), any(), any(), origem.capture(), any()
+                any(), any(), any(), isNull(), isNull(), any(), any(), origem.capture(), any()
         );
         assertThat(origem.getValue()).hasSize(128);
     }
@@ -57,7 +57,7 @@ class AuditarAutorizacaoServiceBranchTests {
 
         verify(repository).registrarEventoAutenticacao(
                 any(), org.mockito.ArgumentMatchers.eq("admin-global"),
-                org.mockito.ArgumentMatchers.eq("empresa"), isNull(),
+                org.mockito.ArgumentMatchers.eq("empresa"), org.mockito.ArgumentMatchers.eq("empresa"), isNull(),
                 org.mockito.ArgumentMatchers.eq(
                         espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.TipoEvento.AUTHORIZATION
                 ),
@@ -65,6 +65,26 @@ class AuditarAutorizacaoServiceBranchTests {
                         espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.ResultadoEvento.SUCCESS
                 ),
                 org.mockito.ArgumentMatchers.eq("metrics-platform-admin-scope"), any()
+        );
+    }
+
+    @Test
+    void diferenciaEmpresaAutenticadaDaEmpresaAlvo() {
+        var repository = mock(AutenticacaoRepository.class);
+        var service = new AuditarAutorizacaoService(repository, Clock.systemUTC());
+
+        service.registrarNegado("admin-global", null, "empresa-alvo", "metrics-platform-company-scope");
+
+        verify(repository).registrarEventoAutenticacao(
+                any(), org.mockito.ArgumentMatchers.eq("admin-global"), isNull(),
+                org.mockito.ArgumentMatchers.eq("empresa-alvo"), isNull(),
+                org.mockito.ArgumentMatchers.eq(
+                        espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.TipoEvento.AUTHORIZATION
+                ),
+                org.mockito.ArgumentMatchers.eq(
+                        espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.ResultadoEvento.DENIED
+                ),
+                org.mockito.ArgumentMatchers.eq("metrics-platform-company-scope"), any()
         );
     }
 }

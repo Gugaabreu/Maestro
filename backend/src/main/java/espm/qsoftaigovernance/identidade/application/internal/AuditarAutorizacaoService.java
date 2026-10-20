@@ -29,18 +29,35 @@ public class AuditarAutorizacaoService implements AuditarAutorizacaoUseCase, Aud
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void registrarNegado(String usuarioId, String empresaId, String origem) {
-        registrar(usuarioId, empresaId, origem, DENIED);
+        registrar(usuarioId, empresaId, null, origem, DENIED);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void registrarNegado(
+            String usuarioId, String empresaAutenticadaId, String empresaAlvoId, String origem
+    ) {
+        registrar(usuarioId, empresaAutenticadaId, empresaAlvoId, origem, DENIED);
     }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void registrarPermitido(String usuarioId, String empresaId, String origem) {
-        registrar(usuarioId, empresaId, origem, SUCCESS);
+        registrar(usuarioId, empresaId, empresaId, origem, SUCCESS);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void registrarPermitido(
+            String usuarioId, String empresaAutenticadaId, String empresaAlvoId, String origem
+    ) {
+        registrar(usuarioId, empresaAutenticadaId, empresaAlvoId, origem, SUCCESS);
     }
 
     private void registrar(
             String usuarioId,
-            String empresaId,
+            String empresaAutenticadaId,
+            String empresaAlvoId,
             String origem,
             espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.ResultadoEvento resultado
     ) {
@@ -49,7 +66,7 @@ public class AuditarAutorizacaoService implements AuditarAutorizacaoUseCase, Aud
             origemSegura = origemSegura.substring(0, TAMANHO_MAXIMO_ORIGEM);
         }
         repository.registrarEventoAutenticacao(
-                UUID.randomUUID(), usuarioId, empresaId, null,
+                UUID.randomUUID(), usuarioId, empresaAutenticadaId, empresaAlvoId, null,
                 AUTHORIZATION, resultado, origemSegura, clock.instant()
         );
     }

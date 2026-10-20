@@ -152,7 +152,7 @@ class MetricasControllerTests {
         var ordem = inOrder(metricas, auditoria);
         ordem.verify(metricas).consultar(eq("EMP-1"), any());
         ordem.verify(auditoria).registrarPermitido(
-                "PLATFORM-1", "EMP-1", "metrics-platform-admin-scope"
+                "PLATFORM-1", null, "EMP-1", "metrics-platform-admin-scope"
         );
     }
 
@@ -165,12 +165,12 @@ class MetricasControllerTests {
         assertThatThrownBy(() -> http.perform(get("/api/v1/empresas/EMP-1/metricas")))
                 .hasCauseInstanceOf(IllegalStateException.class);
         verify(auditoria, never()).registrarPermitido(
-                "PLATFORM-1", "EMP-1", "metrics-platform-admin-scope"
+                "PLATFORM-1", null, "EMP-1", "metrics-platform-admin-scope"
         );
 
         when(metricas.consultar(eq("EMP-1"), any())).thenReturn(resultadoDisponivel());
         doThrow(new IllegalStateException("auditoria indisponivel")).when(auditoria)
-                .registrarPermitido("PLATFORM-1", "EMP-1", "metrics-platform-admin-scope");
+                .registrarPermitido("PLATFORM-1", null, "EMP-1", "metrics-platform-admin-scope");
         assertThatThrownBy(() -> http.perform(get("/api/v1/empresas/EMP-1/metricas")))
                 .hasCauseInstanceOf(IllegalStateException.class);
     }
@@ -210,6 +210,18 @@ class MetricasControllerTests {
         http.perform(get("/api/v1/empresas/{empresaId}/metricas", "E".repeat(65)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
+    }
+
+    @Test
+    void rejeitaFiltrosVaziosAntesDeConsultarEscopoOrganizacional() throws Exception {
+        http.perform(get("/api/v1/empresas/EMP-1/metricas").param("departamentoId", " "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
+        http.perform(get("/api/v1/empresas/EMP-1/metricas").param("ferramentaId", " "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
+
+        verify(escopo, never()).exigirConsultaMetricas("EMP-1", " ");
     }
 
     @Test

@@ -96,11 +96,16 @@ class AutenticacaoEndpointTests {
 
     @AfterEach
     void removerUsuario() {
-        jdbcTemplate.update("DELETE FROM authentication_login_events WHERE company_id = ? OR email_normalized IN (?, ?, ?)",
-                empresaId(), email(), "inexistente@example.com", EMAIL_ADMIN_GLOBAL);
+        jdbcTemplate.update("""
+                DELETE FROM authentication_login_events
+                WHERE company_id = ? OR target_company_id = ? OR email_normalized IN (?, ?, ?)
+                """, empresaId(), empresaId(), email(), "inexistente@example.com", EMAIL_ADMIN_GLOBAL);
         jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", usuarioId());
+        jdbcTemplate.update("DELETE FROM department_primary_managers WHERE manager_id = ?", usuarioId());
+        jdbcTemplate.update("DELETE FROM department_managers WHERE manager_id = ?", usuarioId());
         jdbcTemplate.update("DELETE FROM auth_users WHERE user_id = ?", usuarioId());
         jdbcTemplate.update("DELETE FROM employees WHERE employee_id = ?", usuarioId());
+        jdbcTemplate.update("DELETE FROM departments WHERE department_id = ?", outroDepartamentoId());
         jdbcTemplate.update("DELETE FROM departments WHERE department_id = ?", departamentoId());
         jdbcTemplate.update("DELETE FROM companies WHERE company_id = ?", empresaId());
     }
@@ -176,9 +181,58 @@ class AutenticacaoEndpointTests {
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM authentication_login_events
                 WHERE user_id = (SELECT user_id FROM auth_users WHERE email_normalized = ?)
-                  AND company_id = ? AND event_type = 'AUTHORIZATION' AND result = 'SUCCESS'
+                  AND company_id IS NULL AND target_company_id = ?
+                  AND event_type = 'AUTHORIZATION' AND result = 'SUCCESS'
                   AND origin = 'metrics-platform-admin-scope'
                 """, Integer.class, EMAIL_ADMIN_GLOBAL, empresaId())).isOne();
+        var auditoriaPrivilegiada = consultarAuditoria(
+                tokenPlataforma,
+                "?tenantId=" + empresaId() + "&tipo=AUTHORIZATION&resultado=SUCCESS"
+        );
+        assertThat(auditoriaPrivilegiada.statusCode()).isEqualTo(200);
+        var eventoPrivilegiado = json.readTree(auditoriaPrivilegiada.body()).get("itens").get(0);
+        assertThat(eventoPrivilegiado.get("tenantId").isNull()).isTrue();
+        assertThat(eventoPrivilegiado.get("empresaAlvoId").asString()).isEqualTo(empresaId());
+
+        var empresaInexistente = prefixo + "-INEXISTENTE";
+        assertThat(get(caminho.replace(empresaId(), empresaInexistente), tokenPlataforma).statusCode())
+                .isEqualTo(403);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM authentication_login_events
+                WHERE user_id = (SELECT user_id FROM auth_users WHERE email_normalized = ?)
+                  AND company_id IS NULL AND target_company_id = ?
+                  AND event_type = 'AUTHORIZATION' AND result = 'DENIED'
+                  AND origin = 'metrics-platform-company-scope'
+                """, Integer.class, EMAIL_ADMIN_GLOBAL, empresaInexistente)).isOne();
+    }
+
+    @Test
+    void metricasAplicamEscopoRealDoGestorEDoAdministradorDaEmpresa() throws Exception {
+        jdbcTemplate.update("""
+                INSERT INTO departments (
+                    department_id, company_id, department_name, department_name_normalized
+                ) VALUES (?, ?, 'Financeiro', 'financeiro')
+                """, outroDepartamentoId(), empresaId());
+        jdbcTemplate.update("UPDATE auth_users SET access_role = 'MANAGER' WHERE user_id = ?", usuarioId());
+        jdbcTemplate.update("""
+                INSERT INTO department_managers (manager_id, company_id, department_id)
+                VALUES (?, ?, ?)
+                """, usuarioId(), empresaId(), departamentoId());
+
+        var caminho = "/api/v1/empresas/" + empresaId() + "/metricas"
+                + "?inicio=2026-07-01T00:00:00&fim=2026-08-01T00:00:00";
+        var tokenGestor = corpo(login(email(), SENHA)).get("accessToken").asString();
+        assertThat(get(caminho, tokenGestor).statusCode()).isEqualTo(200);
+        assertThat(get(caminho + "&departamentoId=" + departamentoId(), tokenGestor).statusCode()).isEqualTo(200);
+        assertThat(get(caminho + "&departamentoId=" + outroDepartamentoId(), tokenGestor).statusCode()).isEqualTo(403);
+
+        jdbcTemplate.update("DELETE FROM department_managers WHERE manager_id = ?", usuarioId());
+        jdbcTemplate.update("UPDATE auth_users SET access_role = 'TENANT_ADMIN' WHERE user_id = ?", usuarioId());
+        var tokenAdministrador = corpo(login(email(), SENHA)).get("accessToken").asString();
+        assertThat(get(caminho + "&departamentoId=" + outroDepartamentoId(), tokenAdministrador).statusCode())
+                .isEqualTo(200);
+        assertThat(get(caminho.replace(empresaId(), prefixo + "-OUTRA"), tokenAdministrador).statusCode())
+                .isEqualTo(403);
     }
 
     @Test
@@ -509,6 +563,10 @@ class AutenticacaoEndpointTests {
 
     private String departamentoId() {
         return prefixo + "-D";
+    }
+
+    private String outroDepartamentoId() {
+        return prefixo + "-D2";
     }
 
     private String usuarioId() {

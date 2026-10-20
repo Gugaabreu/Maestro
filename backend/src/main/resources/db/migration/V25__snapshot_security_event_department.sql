@@ -1,16 +1,9 @@
 ALTER TABLE security_events ADD COLUMN department_id VARCHAR(64);
 
--- Registros anteriores nao possuem o departamento historico. O backfill usa a
--- atribuicao atual; novos eventos persistem o departamento no momento do fato.
-UPDATE security_events s
-SET department_id = (
-    SELECT e.department_id
-    FROM employees e
-    WHERE e.company_id = s.company_id
-      AND e.employee_id = s.employee_id
-);
-
-ALTER TABLE security_events ALTER COLUMN department_id SET NOT NULL;
+-- O departamento historico nao pode ser inferido com seguranca para registros
+-- anteriores. Esses registros permanecem sem departamento e, portanto, nao
+-- participam de agregacoes departamentais. Novos eventos devem persistir o
+-- snapshot do departamento no momento do fato.
 
 ALTER TABLE security_events
     ADD CONSTRAINT fk_security_events_department
