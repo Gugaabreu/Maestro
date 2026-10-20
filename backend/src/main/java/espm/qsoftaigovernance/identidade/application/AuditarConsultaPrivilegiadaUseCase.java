@@ -5,4 +5,10 @@ package espm.qsoftaigovernance.identidade.application;
 public interface AuditarConsultaPrivilegiadaUseCase {
 
     void registrarPermitido(String usuarioId, String empresaId, String origem);
+
+    default void registrarPermitido(
+            String usuarioId, String empresaAutenticadaId, String empresaAlvoId, String origem
+    ) {
+        registrarPermitido(usuarioId, empresaAlvoId, origem);
+    }
 }

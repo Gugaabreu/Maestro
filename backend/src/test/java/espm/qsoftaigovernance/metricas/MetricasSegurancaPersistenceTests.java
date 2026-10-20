@@ -268,6 +268,27 @@ class MetricasSegurancaPersistenceTests {
     }
 
     @Test
+    void eventoLegadoSemDepartamentoNaoEhAtribuidoAoDepartamentoAtual() {
+        jdbc.update("""
+                INSERT INTO security_events (event_id, company_id, employee_id, department_id,
+                                             occurred_at, ai_tool_id, event_type, severity,
+                                             policy_id, action_taken)
+                VALUES ('SUI355-LEGACY', ?, ?, NULL, TIMESTAMP '2026-07-11 10:00:00', ?,
+                        'Bloqueio', 'Alta', 'POL-LEGACY', 'Bloqueado')
+                """, EMPRESA, FUNCIONARIO, FERRAMENTA);
+        jdbc.update("UPDATE employees SET department_id = ? WHERE company_id = ? AND employee_id = ?",
+                OUTRO_DEPARTAMENTO, EMPRESA, FUNCIONARIO);
+
+        var empresa = metricas.consultar(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, null));
+        var departamentoAtual = metricas.consultar(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, OUTRO_DEPARTAMENTO));
+
+        assertThat(empresa.met10().eventos()).isOne();
+        assertThat(departamentoAtual.met10().eventos()).isZero();
+    }
+
+    @Test
     void colaboradorMantemOProprioHistoricoDepoisDeMudarDeDepartamento() {
         inserirUso("SUI355-U14", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 15);
         jdbc.update("UPDATE employees SET department_id = ? WHERE company_id = ? AND employee_id = ?",

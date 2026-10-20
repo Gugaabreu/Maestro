@@ -2,6 +2,7 @@ package espm.qsoftaigovernance.metricas.interfaces;
 
 import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
@@ -57,6 +58,8 @@ public class MetricasController {
             @RequestParam(required = false) @Size(max = 64) String departamentoId
     ) {
         validarEmpresaId(empresaId);
+        validarFiltroOpcional(ferramentaId, "ferramenta");
+        validarFiltroOpcional(departamentoId, "departamento");
         var periodo = Periodo.resolver(inicio, fim, clock);
         var contexto = escopo.exigirConsultaMetricas(empresaId, departamentoId);
         var resultado = metricas.consultar(empresaId,
@@ -69,15 +72,23 @@ public class MetricasController {
     }
 
     private static void validarEmpresaId(String empresaId) {
-        if (empresaId == null || empresaId.isBlank() || empresaId.length() > 64) {
+        if (!FormatoIdentificador.valido(empresaId, 64)) {
             throw new ConsultaMetricasSegurancaInvalidaException("Identificador de empresa invalido.");
+        }
+    }
+
+    private static void validarFiltroOpcional(String valor, String nome) {
+        if (valor != null && !FormatoIdentificador.valido(valor, 64)) {
+            throw new ConsultaMetricasSegurancaInvalidaException(
+                    "Identificador de " + nome + " invalido."
+            );
         }
     }
 
     private void auditarConsultaPrivilegiada(EscopoEmpresaUseCase.ContextoMetricas contexto, String empresaId) {
         if (contexto.usuarioIdAuditoria() != null) {
             auditoria.registrarPermitido(
-                    contexto.usuarioIdAuditoria(), empresaId, "metrics-platform-admin-scope"
+                    contexto.usuarioIdAuditoria(), null, empresaId, "metrics-platform-admin-scope"
             );
         }
     }

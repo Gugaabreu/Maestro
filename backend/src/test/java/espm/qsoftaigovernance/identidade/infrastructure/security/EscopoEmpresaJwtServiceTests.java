@@ -242,7 +242,7 @@ class EscopoEmpresaJwtServiceTests {
 
         assertThatThrownBy(() -> service.exigirConsultaMetricas(OUTRA_EMPRESA))
                 .isInstanceOf(AcessoEmpresaNegadoException.class);
-        verify(auditoria).registrarNegado(USUARIO, EMPRESA, "metrics-tenant-scope");
+        verify(auditoria).registrarNegado(USUARIO, EMPRESA, OUTRA_EMPRESA, "metrics-tenant-scope");
     }
 
     @Test

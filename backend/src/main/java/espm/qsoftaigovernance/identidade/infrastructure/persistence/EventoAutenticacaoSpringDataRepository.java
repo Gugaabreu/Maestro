@@ -16,7 +16,7 @@ public interface EventoAutenticacaoSpringDataRepository
     @Query("""
             SELECT evento
             FROM EventoAutenticacaoJpaEntity evento
-            WHERE (:tenantId IS NULL OR evento.tenantId = :tenantId)
+            WHERE (:tenantId IS NULL OR evento.tenantId = :tenantId OR evento.empresaAlvoId = :tenantId)
               AND (:usuarioId IS NULL OR evento.usuarioId = :usuarioId)
               AND (:tipo IS NULL OR evento.tipo = :tipo)
               AND (:resultado IS NULL OR evento.resultado = :resultado)

@@ -101,7 +101,25 @@ public class AutenticacaoRepositoryJpa implements AutenticacaoRepository {
             Instant ocorridoEm
     ) {
         eventos.save(new EventoAutenticacaoJpaEntity(
-                id, usuarioId, tenantId, emailNormalizado, tipo, resultado, origem, ocorridoEm
+                id, usuarioId, tenantId, null, emailNormalizado, tipo, resultado, origem, ocorridoEm
+        ));
+    }
+
+    @Override
+    public void registrarEventoAutenticacao(
+            UUID id,
+            String usuarioId,
+            String tenantId,
+            String empresaAlvoId,
+            String emailNormalizado,
+            TipoEvento tipo,
+            ResultadoEvento resultado,
+            String origem,
+            Instant ocorridoEm
+    ) {
+        eventos.save(new EventoAutenticacaoJpaEntity(
+                id, usuarioId, tenantId, empresaAlvoId, emailNormalizado,
+                tipo, resultado, origem, ocorridoEm
         ));
     }
 
@@ -113,7 +131,7 @@ public class AutenticacaoRepositoryJpa implements AutenticacaoRepository {
         );
         var itens = pagina.getContent().stream()
                 .map(evento -> new Evento(
-                        evento.getId(), evento.getTenantId(), evento.getUsuarioId(),
+                        evento.getId(), evento.getTenantId(), evento.getEmpresaAlvoId(), evento.getUsuarioId(),
                         evento.getEmailNormalizado(), evento.getTipo(), evento.getResultado(),
                         evento.getOrigem(), evento.getOcorridoEm()
                 ))
