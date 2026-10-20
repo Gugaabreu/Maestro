@@ -42,7 +42,7 @@ class MetricasControllerTests {
                 .setControllerAdvice(new MetricasExceptionHandler())
                 .build();
         when(escopo.exigirConsultaMetricas("EMP-1"))
-                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null));
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null));
         when(metricas.consultar(eq("EMP-1"), any())).thenReturn(resultadoDisponivel());
     }
 
@@ -72,7 +72,7 @@ class MetricasControllerTests {
     @Test
     void gestorRecebeDepartamentoAutorizadoMesmoSemInformarOFiltro() throws Exception {
         when(escopo.exigirConsultaMetricas("EMP-1"))
-                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas("DEP-1"));
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, "DEP-1"));
 
         http.perform(get("/api/v1/empresas/EMP-1/metricas")
                         .param("inicio", "2026-07-01T00:00:00")
@@ -81,6 +81,22 @@ class MetricasControllerTests {
 
         var consulta = ArgumentCaptor.forClass(espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca.class);
         verify(metricas).consultar(eq("EMP-1"), consulta.capture());
+        assertThat(consulta.getValue().departamentoId()).isEqualTo("DEP-1");
+    }
+
+    @Test
+    void colaboradorRecebeUsuarioEDepartamentoImpostosPeloBackend() throws Exception {
+        when(escopo.exigirConsultaMetricas("EMP-1"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas("USER-1", "DEP-1"));
+
+        http.perform(get("/api/v1/empresas/EMP-1/metricas")
+                        .param("inicio", "2026-07-01T00:00:00")
+                        .param("fim", "2026-08-01T00:00:00"))
+                .andExpect(status().isOk());
+
+        var consulta = ArgumentCaptor.forClass(espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca.class);
+        verify(metricas).consultar(eq("EMP-1"), consulta.capture());
+        assertThat(consulta.getValue().funcionarioId()).isEqualTo("USER-1");
         assertThat(consulta.getValue().departamentoId()).isEqualTo("DEP-1");
     }
 
@@ -119,7 +135,7 @@ class MetricasControllerTests {
                 .andExpect(jsonPath("$.codigo").value("CONSULTA_METRICAS_INVALIDA"));
 
         when(escopo.exigirConsultaMetricas("EMP-1"))
-                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas("DEP-1"));
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, "DEP-1"));
         http.perform(get("/api/v1/empresas/EMP-1/metricas")
                         .param("inicio", "2026-07-01T00:00:00")
                         .param("fim", "2026-08-01T00:00:00")

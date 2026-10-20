@@ -146,6 +146,31 @@ class ConsultarMetricasMvpServiceTests {
         assertThat(resultado.metricas().get(3).cobertura().comDadosObrigatorios()).isEqualTo(8);
     }
 
+    @Test
+    void naoExpoeCustosCorporativosComoIndicadoresDoColaborador() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var consulta = new ConsultaMetricasSeguranca(
+                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 8, 1, 0, 0),
+                null, null, "USER-1"
+        );
+        when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
+                10, 10, 10, new BigDecimal("100"), new BigDecimal("50"), 10, 1, 1,
+                1, 1, new BigDecimal("20"), BigDecimal.ZERO, 1, new BigDecimal("100")
+        ));
+        when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
+
+        var resultado = new ConsultarMetricasMvpService(repositorio, seguranca).consultar("EMP", consulta);
+
+        assertThat(resultado.metricas().subList(4, 8)).allSatisfy(metrica -> {
+            assertThat(metrica.estado()).isEqualTo(
+                    espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.INCONCLUSIVO
+            );
+            assertThat(metrica.valor()).isNull();
+        });
+        assertThat(resultado.metricas().get(4).cobertura().observacao()).contains("colaborador");
+    }
+
     private static ResultadoMetricasSeguranca seguranca(ConsultaMetricasSeguranca consulta) {
         var cobertura = new ResultadoMetricasSeguranca.Cobertura(100, 100, new BigDecimal("100"), true, "ok");
         return new ResultadoMetricasSeguranca("1.0-rc1", consulta.inicioInclusivo(), consulta.fimExclusivo(),

@@ -32,8 +32,8 @@ public class MetricasMvpRepositoryJdbc implements MetricasMvpRepository {
                 WHERE u.company_id = :empresaId AND u.occurred_at >= :inicio AND u.occurred_at < :fim
                 """ + filtroUso, parametros);
         var ativos = jdbc.queryForObject("SELECT COUNT(*) FROM employees WHERE company_id = :empresaId AND active = TRUE"
-                + filtroDepartamento(consulta, parametros), parametros, Long.class);
-        if (consulta.departamentoId() != null) return resumoSemCustos(uso, ativos);
+                + filtroColaborador(consulta, parametros) + filtroDepartamento(consulta, parametros), parametros, Long.class);
+        if (consulta.departamentoId() != null || consulta.funcionarioId() != null) return resumoSemCustos(uso, ativos);
         var filtroFerramenta = filtroFerramenta(consulta, parametros, "b");
         var billing = jdbc.queryForMap("""
                 SELECT COUNT(*) total, COALESCE(SUM(CASE WHEN currency = 'USD' THEN total_cost ELSE 0 END), 0) custo_usd,
@@ -63,7 +63,13 @@ public class MetricasMvpRepositoryJdbc implements MetricasMvpRepository {
         var s = new StringBuilder();
         if (c.ferramentaId() != null) { s.append(" AND u.ai_tool_id = :ferramentaId"); p.addValue("ferramentaId", c.ferramentaId()); }
         if (c.departamentoId() != null) { s.append(" AND u.department_id = :departamentoId"); p.addValue("departamentoId", c.departamentoId()); }
+        if (c.funcionarioId() != null) { s.append(" AND u.employee_id = :funcionarioId"); p.addValue("funcionarioId", c.funcionarioId()); }
         return s.toString();
+    }
+    private static String filtroColaborador(ConsultaMetricasSeguranca c, MapSqlParameterSource p) {
+        if (c.funcionarioId() == null) return "";
+        if (!p.hasValue("funcionarioId")) p.addValue("funcionarioId", c.funcionarioId());
+        return " AND employee_id = :funcionarioId";
     }
     private static String filtroDepartamento(ConsultaMetricasSeguranca c, MapSqlParameterSource p) {
         if (c.departamentoId() == null) return "";

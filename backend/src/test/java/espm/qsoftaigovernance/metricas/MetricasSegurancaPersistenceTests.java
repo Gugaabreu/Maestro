@@ -230,6 +230,29 @@ class MetricasSegurancaPersistenceTests {
     }
 
     @Test
+    void escopoDoColaboradorNaoAgregaDadosDeOutroUsuario() {
+        aprovarFerramenta("Aprovado", LocalDate.of(2026, 6, 1), DEPARTAMENTO, OUTRO_DEPARTAMENTO);
+        inserirUso("SUI355-U12", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 15);
+        inserirUso("SUI355-U13", EMPRESA, "SUI355-E2", OUTRO_DEPARTAMENTO, 25);
+        inserirEvento("SUI355-S6", EMPRESA, FUNCIONARIO, "POL-1", "Bloqueio", "Alta");
+        inserirEvento("SUI355-S7", EMPRESA, "SUI355-E2", "POL-2", "Bloqueio", "MÃ©dia");
+        var consulta = new ConsultaMetricasSeguranca(
+                INICIO, FIM, FERRAMENTA, DEPARTAMENTO, FUNCIONARIO
+        );
+
+        var seguranca = metricas.consultar(EMPRESA, consulta);
+        var resumo = metricasMvp.resumir(EMPRESA, consulta);
+
+        assertThat(seguranca.met09().chamadasTotais()).isEqualTo(15);
+        assertThat(seguranca.met10().eventos()).isOne();
+        assertThat(seguranca.met10().evidencias()).singleElement()
+                .extracting("politicaId").isEqualTo("POL-1");
+        assertThat(resumo.chamadas()).isEqualTo(15);
+        assertThat(resumo.usuariosAtivos()).isOne();
+        assertThat(resumo.registrosFaturamento()).isZero();
+    }
+
+    @Test
     void rejeitaTenantAusenteEmBrancoLongoOuComUnicodeMalformado() {
         var consulta = new ConsultaMetricasSeguranca(INICIO, FIM, null, null);
 
@@ -280,6 +303,9 @@ class MetricasSegurancaPersistenceTests {
         )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
         assertThatThrownBy(() -> metricas.consultar(
                 EMPRESA, new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, "D".repeat(65))
+        )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
+        assertThatThrownBy(() -> metricas.consultar(
+                EMPRESA, new ConsultaMetricasSeguranca(INICIO, FIM, FERRAMENTA, null, " ")
         )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
     }
 

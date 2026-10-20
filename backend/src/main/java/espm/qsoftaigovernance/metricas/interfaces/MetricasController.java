@@ -56,7 +56,10 @@ public class MetricasController {
         var contexto = escopo.exigirConsultaMetricas(empresaId);
         var departamentoEfetivo = departamentoAutorizado(departamentoId, contexto.departamentoId());
         var resultado = metricas.consultar(empresaId,
-                new ConsultaMetricasSeguranca(periodo.inicio(), periodo.fim(), ferramentaId, departamentoEfetivo));
+                new ConsultaMetricasSeguranca(
+                        periodo.inicio(), periodo.fim(), ferramentaId,
+                        departamentoEfetivo, contexto.funcionarioId()
+                ));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(RespostaMetricas.de(resultado));
     }
 

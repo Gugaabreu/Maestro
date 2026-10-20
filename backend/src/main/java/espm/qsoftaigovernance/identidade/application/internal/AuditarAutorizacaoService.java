@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.util.UUID;
 
 import static espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.ResultadoEvento.DENIED;
+import static espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.ResultadoEvento.SUCCESS;
 import static espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.TipoEvento.AUTHORIZATION;
 
 @Service
@@ -27,13 +28,28 @@ public class AuditarAutorizacaoService implements AuditarAutorizacaoUseCase {
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void registrarNegado(String usuarioId, String empresaId, String origem) {
+        registrar(usuarioId, empresaId, origem, DENIED);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void registrarPermitido(String usuarioId, String empresaId, String origem) {
+        registrar(usuarioId, empresaId, origem, SUCCESS);
+    }
+
+    private void registrar(
+            String usuarioId,
+            String empresaId,
+            String origem,
+            espm.qsoftaigovernance.identidade.application.ConsultarAuditoriaAutenticacaoUseCase.ResultadoEvento resultado
+    ) {
         var origemSegura = origem == null || origem.isBlank() ? "authorization" : origem;
         if (origemSegura.length() > TAMANHO_MAXIMO_ORIGEM) {
             origemSegura = origemSegura.substring(0, TAMANHO_MAXIMO_ORIGEM);
         }
         repository.registrarEventoAutenticacao(
                 UUID.randomUUID(), usuarioId, empresaId, null,
-                AUTHORIZATION, DENIED, origemSegura, clock.instant()
+                AUTHORIZATION, resultado, origemSegura, clock.instant()
         );
     }
 }

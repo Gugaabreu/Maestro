@@ -96,8 +96,8 @@ class AutenticacaoEndpointTests {
 
     @AfterEach
     void removerUsuario() {
-        jdbcTemplate.update("DELETE FROM authentication_login_events WHERE email_normalized IN (?, ?, ?)",
-                email(), "inexistente@example.com", EMAIL_ADMIN_GLOBAL);
+        jdbcTemplate.update("DELETE FROM authentication_login_events WHERE company_id = ? OR email_normalized IN (?, ?, ?)",
+                empresaId(), email(), "inexistente@example.com", EMAIL_ADMIN_GLOBAL);
         jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", usuarioId());
         jdbcTemplate.update("DELETE FROM auth_users WHERE user_id = ?", usuarioId());
         jdbcTemplate.update("DELETE FROM employees WHERE employee_id = ?", usuarioId());
@@ -156,7 +156,7 @@ class AutenticacaoEndpointTests {
     }
 
     @Test
-    void metricasExigemAutenticacaoEPerfilAutorizadoNaCadeiaHttpReal() throws Exception {
+    void metricasAplicamEscopoDoColaboradorEAuditamAdministradorDaPlataforma() throws Exception {
         var caminho = "/api/v1/empresas/" + empresaId() + "/metricas"
                 + "?inicio=2026-07-01T00:00:00&fim=2026-08-01T00:00:00";
         var tokenColaborador = corpo(login(email(), SENHA)).get("accessToken").asString();
@@ -164,13 +164,21 @@ class AutenticacaoEndpointTests {
                 .get("accessToken").asString();
 
         assertThat(get(caminho, null).statusCode()).isEqualTo(401);
-        assertThat(get(caminho, tokenColaborador).statusCode()).isEqualTo(403);
+        assertThat(get(caminho, tokenColaborador).statusCode()).isEqualTo(200);
+        assertThat(get(caminho + "&departamentoId=OUTRO", tokenColaborador).statusCode()).isEqualTo(403);
+        assertThat(get(caminho.replace(empresaId(), "OUTRA-EMPRESA"), tokenColaborador).statusCode()).isEqualTo(403);
 
         var resposta = get(caminho, tokenPlataforma);
         assertThat(resposta.statusCode()).isEqualTo(200);
         assertThat(resposta.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
         assertThat(resposta.body()).contains("MET-01", "MET-10", "1.0-rc5")
                 .doesNotContain("prompt", "resposta", "api_key", "regra");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM authentication_login_events
+                WHERE user_id = (SELECT user_id FROM auth_users WHERE email_normalized = ?)
+                  AND company_id = ? AND event_type = 'AUTHORIZATION' AND result = 'SUCCESS'
+                  AND origin = 'metrics-platform-admin-scope'
+                """, Integer.class, EMAIL_ADMIN_GLOBAL, empresaId())).isOne();
     }
 
     @Test

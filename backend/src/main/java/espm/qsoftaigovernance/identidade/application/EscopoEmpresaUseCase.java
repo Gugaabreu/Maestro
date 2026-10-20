@@ -45,5 +45,5 @@ public interface EscopoEmpresaUseCase {
 
     record ContextoAlertas(String usuarioId, String departamentoId) { }
 
-    record ContextoMetricas(String departamentoId) { }
+    record ContextoMetricas(String funcionarioId, String departamentoId) { }
 }

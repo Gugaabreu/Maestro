@@ -156,12 +156,15 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase 
     }
 
     private static boolean custoDisponivel(MetricasMvpRepository.Resumo resumo, ConsultaMetricasSeguranca consulta) {
-        return periodoMensal(consulta) && consulta.departamentoId() == null && resumo.registrosFaturamento() > 0
+        return periodoMensal(consulta) && consulta.departamentoId() == null && consulta.funcionarioId() == null
+                && resumo.registrosFaturamento() > 0
                 && resumo.registrosFaturamento() == resumo.registrosFaturamentoUsd();
     }
 
     private static Cobertura coberturaCusto(MetricasMvpRepository.Resumo resumo, ConsultaMetricasSeguranca consulta) {
-        var observacao = consulta.departamentoId() == null ? "Faturamento USD no periodo."
+        var observacao = consulta.funcionarioId() != null
+                ? "Faturamento sem dimensao confiavel de colaborador."
+                : consulta.departamentoId() == null ? "Faturamento USD no periodo."
                 : "Faturamento sem dimensao confiavel de departamento.";
         return cobertura(resumo.registrosFaturamento(), resumo.registrosFaturamentoUsd(), observacao);
     }
