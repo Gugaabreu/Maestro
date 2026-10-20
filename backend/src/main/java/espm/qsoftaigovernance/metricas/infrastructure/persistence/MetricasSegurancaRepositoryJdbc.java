@@ -94,6 +94,26 @@ public class MetricasSegurancaRepositoryJdbc implements MetricasSegurancaReposit
         ));
     }
 
+    @Override
+    public boolean existemEventosSemDepartamento(String empresaId, ConsultaMetricasSeguranca consulta) {
+        if (consulta.departamentoId() == null || consulta.funcionarioId() != null) return false;
+
+        var sql = new StringBuilder("""
+                SELECT COUNT(DISTINCT s.event_id)
+                FROM security_events s
+                WHERE s.company_id = :empresaId
+                  AND s.occurred_at >= :inicio AND s.occurred_at < :fim
+                  AND s.department_id IS NULL
+                """);
+        var parametros = parametrosBase(empresaId, consulta);
+        if (consulta.ferramentaId() != null) {
+            sql.append(" AND s.ai_tool_id = :ferramentaId");
+            parametros.addValue("ferramentaId", consulta.ferramentaId());
+        }
+        var total = jdbc.queryForObject(sql.toString(), parametros, Long.class);
+        return total != null && total > 0;
+    }
+
     private static FiltroSql filtroUso(ConsultaMetricasSeguranca consulta) {
         var sql = new StringBuilder();
         if (consulta.ferramentaId() != null) sql.append(" AND u.ai_tool_id = :ferramentaId");

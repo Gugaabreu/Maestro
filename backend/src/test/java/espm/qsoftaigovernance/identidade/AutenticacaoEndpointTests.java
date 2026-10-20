@@ -176,7 +176,7 @@ class AutenticacaoEndpointTests {
         var resposta = get(caminho, tokenPlataforma);
         assertThat(resposta.statusCode()).isEqualTo(200);
         assertThat(resposta.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
-        assertThat(resposta.body()).contains("MET-01", "MET-10", "1.0-rc5")
+        assertThat(resposta.body()).contains("MET-01", "MET-10", "1.0-rc6")
                 .doesNotContain("prompt", "resposta", "api_key", "regra");
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM authentication_login_events

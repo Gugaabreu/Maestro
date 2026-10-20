@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.metricas.application.internal;
 
+import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
@@ -21,7 +22,7 @@ import java.util.Objects;
 @Service
 public class ConsultarMetricasSegurancaService implements ConsultarMetricasSegurancaUseCase {
 
-    static final String FORMULA_VERSION = "1.0-rc1";
+    static final String FORMULA_VERSION = "1.0-rc2";
     static final String REGRA_MET09 = "APPROVAL_COMPANY_TOOL_DATE_DEPARTMENT_DENY_BY_DEFAULT";
     static final String REGRA_MET10 = "COUNT_DISTINCT_EVENT_ID_PER_10000_REQUESTS";
     private static final BigDecimal CEM = BigDecimal.valueOf(100);
@@ -40,6 +41,7 @@ public class ConsultarMetricasSegurancaService implements ConsultarMetricasSegur
         validar(empresaId, consulta);
         var usos = repository.classificarUso(empresaId, consulta);
         var eventos = repository.agruparEventos(empresaId, consulta);
+        var existemEventosSemDepartamento = repository.existemEventosSemDepartamento(empresaId, consulta);
 
         var chamadasTotais = usos.stream().mapToLong(MetricasSegurancaRepository.UsoClassificado::chamadas).sum();
         var chamadasForaPolitica = usos.stream()
@@ -51,6 +53,7 @@ public class ConsultarMetricasSegurancaService implements ConsultarMetricasSegur
                 .mapToLong(MetricasSegurancaRepository.UsoClassificado::chamadas)
                 .sum();
         var totalEventos = eventos.stream().mapToLong(MetricasSegurancaRepository.EventosAgrupados::eventos).sum();
+        var met10Disponivel = chamadasTotais > 0 && !existemEventosSemDepartamento;
 
         var met09 = new MetricaUsoForaPolitica(
                 "MET-09", REGRA_MET09, chamadasTotais, chamadasForaPolitica,
@@ -64,9 +67,10 @@ public class ConsultarMetricasSegurancaService implements ConsultarMetricasSegur
         );
         var met10 = new MetricaEventosSeguranca(
                 "MET-10", REGRA_MET10, totalEventos, chamadasTotais,
-                porDezMil(totalEventos, chamadasTotais), "EVENTOS_POR_10000_CHAMADAS",
-                status(chamadasTotais), cobertura(chamadasTotais, chamadasTotais,
-                "Eventos preservados individualmente por event_id; não representam incidentes."),
+                met10Disponivel ? porDezMil(totalEventos, chamadasTotais) : null,
+                "EVENTOS_POR_10000_CHAMADAS",
+                met10Disponivel ? StatusCalculo.DISPONIVEL : StatusCalculo.INDISPONIVEL,
+                coberturaEventos(totalEventos, existemEventosSemDepartamento, chamadasTotais),
                 eventos.stream().map(evento -> new EvidenciaEventoSeguranca(
                         evento.ferramentaId(), evento.politicaId(), evento.tipoEvento(),
                         evento.severidade(), evento.eventos()
@@ -78,7 +82,7 @@ public class ConsultarMetricasSegurancaService implements ConsultarMetricasSegur
     }
 
     private static void validar(String empresaId, ConsultaMetricasSeguranca consulta) {
-        if (!identificadorValido(empresaId)) {
+        if (!FormatoIdentificador.valido(empresaId, 64)) {
             throw new ConsultaMetricasSegurancaInvalidaException("O tenant é obrigatório e deve possuir formato válido.");
         }
         if (consulta == null || consulta.inicioInclusivo() == null || consulta.fimExclusivo() == null
@@ -91,26 +95,11 @@ public class ConsultarMetricasSegurancaService implements ConsultarMetricasSegur
     }
 
     private static void validarFiltro(String valor, String nome) {
-        if (valor != null && !identificadorValido(valor)) {
+        if (valor != null && !FormatoIdentificador.valido(valor, 64)) {
             throw new ConsultaMetricasSegurancaInvalidaException(
                     "O filtro de " + nome + " deve possuir formato válido."
             );
         }
-    }
-
-    private static boolean identificadorValido(String valor) {
-        if (valor == null || valor.isBlank() || valor.length() > 64) return false;
-        for (var indice = 0; indice < valor.length(); indice++) {
-            var atual = valor.charAt(indice);
-            if (atual == '\0' || Character.isLowSurrogate(atual)) return false;
-            if (Character.isHighSurrogate(atual)) {
-                if (indice + 1 >= valor.length() || !Character.isLowSurrogate(valor.charAt(indice + 1))) {
-                    return false;
-                }
-                indice++;
-            }
-        }
-        return true;
     }
 
     private static StatusCalculo status(long denominador) {
@@ -133,5 +122,19 @@ public class ConsultarMetricasSegurancaService implements ConsultarMetricasSegur
 
     private static Cobertura cobertura(long total, long coberto, String observacao) {
         return new Cobertura(total, coberto, percentual(coberto, total), total > 0 && total == coberto, observacao);
+    }
+
+    private static Cobertura coberturaEventos(long eventosAtribuidos, boolean fonteDepartamentalIncompleta,
+                                               long chamadas) {
+        if (fonteDepartamentalIncompleta) {
+            return new Cobertura(eventosAtribuidos, eventosAtribuidos, null, false,
+                    "A fonte contém eventos sem atribuição departamental; o recorte é inconclusivo.");
+        }
+        if (chamadas == 0) {
+            return new Cobertura(eventosAtribuidos, eventosAtribuidos, null, false,
+                    "Não há chamadas no período para calcular eventos por 10.000 chamadas.");
+        }
+        return new Cobertura(eventosAtribuidos, eventosAtribuidos, CEM, true,
+                "Eventos preservados individualmente por event_id; não representam incidentes.");
     }
 }

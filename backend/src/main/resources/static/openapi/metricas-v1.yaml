@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MAESTRO Metrics API
-  version: 1.0-rc1
+  version: 1.0-rc2
   description: |
     Authenticated query for MET-01 through MET-10. The default period is the
     last complete calendar month. MET-05 through MET-08 require a complete
@@ -17,7 +17,9 @@ paths:
       description: |
         Authorization scope is imposed from the JWT and organizational records.
         The client cannot select a collaborator. A manager cannot override the
-        assigned department, and tenant users cannot override their company.
+        assigned department, and company users cannot override their company.
+        Department metrics become inconclusive when legacy security events cannot
+        be attributed safely to a department.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -65,7 +67,7 @@ components:
       type: object
       required: [formulaVersion, periodo, metricas]
       properties:
-        formulaVersion: { type: string, example: '1.0-rc5' }
+        formulaVersion: { type: string, example: '1.0-rc6' }
         periodo: { $ref: '#/components/schemas/Periodo' }
         metricas:
           type: array
