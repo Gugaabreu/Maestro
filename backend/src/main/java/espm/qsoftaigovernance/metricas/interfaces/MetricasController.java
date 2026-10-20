@@ -1,6 +1,6 @@
 package espm.qsoftaigovernance.metricas.interfaces;
 
-import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
+import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
@@ -33,13 +33,18 @@ public class MetricasController {
 
     private final ConsultarMetricasMvpUseCase metricas;
     private final EscopoEmpresaUseCase escopo;
+    private final AuditarConsultaPrivilegiadaUseCase auditoria;
     private final Clock clock;
 
     public MetricasController(
-            ConsultarMetricasMvpUseCase metricas, EscopoEmpresaUseCase escopo, Clock clock
+            ConsultarMetricasMvpUseCase metricas,
+            EscopoEmpresaUseCase escopo,
+            AuditarConsultaPrivilegiadaUseCase auditoria,
+            Clock clock
     ) {
         this.metricas = metricas;
         this.escopo = escopo;
+        this.auditoria = auditoria;
         this.clock = clock;
     }
 
@@ -53,13 +58,13 @@ public class MetricasController {
     ) {
         validarEmpresaId(empresaId);
         var periodo = Periodo.resolver(inicio, fim, clock);
-        var contexto = escopo.exigirConsultaMetricas(empresaId);
-        var departamentoEfetivo = departamentoAutorizado(departamentoId, contexto.departamentoId());
+        var contexto = escopo.exigirConsultaMetricas(empresaId, departamentoId);
         var resultado = metricas.consultar(empresaId,
                 new ConsultaMetricasSeguranca(
                         periodo.inicio(), periodo.fim(), ferramentaId,
-                        departamentoEfetivo, contexto.funcionarioId()
+                        contexto.departamentoId(), contexto.funcionarioId()
                 ));
+        auditarConsultaPrivilegiada(contexto, empresaId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(RespostaMetricas.de(resultado));
     }
 
@@ -69,10 +74,12 @@ public class MetricasController {
         }
     }
 
-    private static String departamentoAutorizado(String solicitado, String autorizado) {
-        if (autorizado == null) return solicitado;
-        if (solicitado == null || autorizado.equals(solicitado)) return autorizado;
-        throw new AcessoEmpresaNegadoException();
+    private void auditarConsultaPrivilegiada(EscopoEmpresaUseCase.ContextoMetricas contexto, String empresaId) {
+        if (contexto.usuarioIdAuditoria() != null) {
+            auditoria.registrarPermitido(
+                    contexto.usuarioIdAuditoria(), empresaId, "metrics-platform-admin-scope"
+            );
+        }
     }
 
     private record Periodo(LocalDateTime inicio, LocalDateTime fim) {

@@ -176,10 +176,10 @@ class EscopoEmpresaJwtServiceTests {
     @Test
     void consultaMetricasRestringeGestorAoDepartamentoEPermiteAdministradoresNoEscopoCorreto() {
         autenticar(null, PapelAcesso.PLATFORM_ADMIN.name());
+        when(estrutura.consultarEmpresa(EMPRESA))
+                .thenReturn(Optional.of(new Empresa(EMPRESA, "Empresa", "Tecnologia", "M", 10)));
         assertThat(service.exigirConsultaMetricas(EMPRESA))
                 .extracting("funcionarioId", "departamentoId").containsExactly(null, null);
-        verify(auditoria).registrarPermitido(USUARIO, EMPRESA, "metrics-platform-admin-scope");
-
         autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
         usuarioAtivo(PapelAcesso.TENANT_ADMIN);
         assertThat(service.exigirConsultaMetricas(EMPRESA))
@@ -195,22 +195,44 @@ class EscopoEmpresaJwtServiceTests {
         usuarioAtivo(PapelAcesso.COLLABORATOR);
         when(estrutura.consultarColaborador(EMPRESA, USUARIO)).thenReturn(Optional.of(colaborador(USUARIO, true)));
         assertThat(service.exigirConsultaMetricas(EMPRESA))
-                .extracting("funcionarioId", "departamentoId").containsExactly(USUARIO, DEPARTAMENTO);
+                .extracting("funcionarioId", "departamentoId", "departamentoPermitidoId")
+                .containsExactly(USUARIO, null, DEPARTAMENTO);
     }
 
     @Test
-    void consultaMetricasNegaColaboradorSemVinculoAtivoEFalhaFechadaSemAuditoriaPrivilegiada() {
+    void consultaMetricasNegaColaboradorSemVinculoAtivo() {
         autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
         usuarioAtivo(PapelAcesso.COLLABORATOR);
         when(estrutura.consultarColaborador(EMPRESA, USUARIO)).thenReturn(Optional.of(colaborador(USUARIO, false)));
         assertThatThrownBy(() -> service.exigirConsultaMetricas(EMPRESA))
                 .isInstanceOf(AcessoEmpresaNegadoException.class);
 
-        autenticar(null, PapelAcesso.PLATFORM_ADMIN.name());
-        doThrow(new IllegalStateException("auditoria indisponivel"))
-                .when(auditoria).registrarPermitido(USUARIO, EMPRESA, "metrics-platform-admin-scope");
-        assertThatThrownBy(() -> service.exigirConsultaMetricas(EMPRESA))
-                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void consultaMetricasValidaDepartamentoESeparaPermissaoDeFiltroDoColaborador() {
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        when(estrutura.consultarColaborador(EMPRESA, USUARIO)).thenReturn(Optional.of(colaborador(USUARIO, true)));
+
+        assertThat(service.exigirConsultaMetricas(EMPRESA, DEPARTAMENTO))
+                .extracting("funcionarioId", "departamentoId", "departamentoPermitidoId")
+                .containsExactly(USUARIO, null, DEPARTAMENTO);
+        assertThatThrownBy(() -> service.exigirConsultaMetricas(EMPRESA, "departamento-externo"))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void consultaMetricasAdministradorAceitaSomenteDepartamentoDaEmpresa() {
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        usuarioAtivo(PapelAcesso.TENANT_ADMIN);
+        when(estrutura.consultarDepartamento(EMPRESA, DEPARTAMENTO))
+                .thenReturn(Optional.of(colaborador(USUARIO, true).departamento()));
+
+        assertThat(service.exigirConsultaMetricas(EMPRESA, DEPARTAMENTO).departamentoId())
+                .isEqualTo(DEPARTAMENTO);
+        assertThatThrownBy(() -> service.exigirConsultaMetricas(EMPRESA, "departamento-externo"))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
     }
 
     @Test

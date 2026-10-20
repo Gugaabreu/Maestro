@@ -129,8 +129,11 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         var jwt = token();
         var papeis = jwt.getClaimAsStringList("roles");
         if (possuiPapel(papeis, PapelAcesso.PLATFORM_ADMIN)) {
-            auditoria.registrarPermitido(jwt.getSubject(), empresaId, "metrics-platform-admin-scope");
-            return new ContextoMetricas(null, null);
+            if (!possuiFormatoDeIdentificador(empresaId)
+                    || estrutura.consultarEmpresa(empresaId).isEmpty()) {
+                throw negar(jwt, new AcessoEmpresaNegadoException(), "metrics-platform-company-scope");
+            }
+            return new ContextoMetricas(null, null, null, jwt.getSubject());
         }
         var usuario = usuarioAtivoDaEmpresa(jwt, empresaId);
         return switch (usuario.perfil()) {
@@ -141,11 +144,32 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         };
     }
 
+    @Override
+    public ContextoMetricas exigirConsultaMetricas(String empresaId, String departamentoSolicitado) {
+        var contexto = exigirConsultaMetricas(empresaId);
+        if (departamentoSolicitado == null) return contexto;
+        var jwt = token();
+        if (contexto.departamentoPermitidoId() != null
+                && !contexto.departamentoPermitidoId().equals(departamentoSolicitado)) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "metrics-department-scope");
+        }
+        if (contexto.departamentoPermitidoId() == null
+                && estrutura.consultarDepartamento(empresaId, departamentoSolicitado).isEmpty()) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "metrics-department-scope");
+        }
+        if (contexto.departamentoPermitidoId() == null) {
+            return new ContextoMetricas(
+                    contexto.funcionarioId(), departamentoSolicitado, null, contexto.usuarioIdAuditoria()
+            );
+        }
+        return contexto;
+    }
+
     private ContextoMetricas contextoAdministradorEmpresa(
             org.springframework.security.oauth2.jwt.Jwt jwt, java.util.List<String> papeis
     ) {
         exigirPapelMetricas(jwt, papeis, PapelAcesso.TENANT_ADMIN);
-        return new ContextoMetricas(null, null);
+        return new ContextoMetricas(null, null, null, null);
     }
 
     private ContextoMetricas contextoGestor(
@@ -155,7 +179,8 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         var gerente = gerencia.consultar(empresaId, jwt.getSubject())
                 .filter(item -> item.funcionario().ativo())
                 .orElseThrow(() -> negar(jwt, new AcessoEmpresaNegadoException(), "metrics-manager-scope"));
-        return new ContextoMetricas(null, gerente.funcionario().departamento().id());
+        var departamentoId = gerente.funcionario().departamento().id();
+        return new ContextoMetricas(null, departamentoId, departamentoId, null);
     }
 
     private ContextoMetricas contextoColaborador(
@@ -165,7 +190,7 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         var colaborador = estrutura.consultarColaborador(empresaId, jwt.getSubject())
                 .filter(EstruturaOrganizacionalUseCase.Colaborador::ativo)
                 .orElseThrow(() -> negar(jwt, new AcessoEmpresaNegadoException(), "metrics-collaborator-scope"));
-        return new ContextoMetricas(colaborador.id(), colaborador.departamento().id());
+        return new ContextoMetricas(colaborador.id(), null, colaborador.departamento().id(), null);
     }
 
     private void exigirPapelMetricas(

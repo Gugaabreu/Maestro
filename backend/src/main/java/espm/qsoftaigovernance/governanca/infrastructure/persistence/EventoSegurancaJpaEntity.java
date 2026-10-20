@@ -24,6 +24,9 @@ public class EventoSegurancaJpaEntity {
     @Column(name = "employee_id", nullable = false, updatable = false, length = 64)
     private String colaboradorId;
 
+    @Column(name = "department_id", nullable = false, updatable = false, length = 64)
+    private String departamentoId;
+
     @Column(name = "occurred_at", nullable = false)
     private LocalDateTime ocorridoEm;
 
@@ -50,6 +53,7 @@ public class EventoSegurancaJpaEntity {
             String id,
             String empresaId,
             String colaboradorId,
+            String departamentoId,
             LocalDateTime ocorridoEm,
             FerramentaIaJpaEntity ferramenta,
             String tipo,
@@ -60,6 +64,7 @@ public class EventoSegurancaJpaEntity {
         this.id = id;
         this.empresaId = empresaId;
         this.colaboradorId = colaboradorId;
+        this.departamentoId = departamentoId;
         this.ocorridoEm = ocorridoEm;
         this.ferramenta = ferramenta;
         this.tipo = tipo;
@@ -78,6 +83,10 @@ public class EventoSegurancaJpaEntity {
 
     public String getColaboradorId() {
         return colaboradorId;
+    }
+
+    public String getDepartamentoId() {
+        return departamentoId;
     }
 
     public LocalDateTime getOcorridoEm() {
