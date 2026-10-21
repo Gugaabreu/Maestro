@@ -17,6 +17,7 @@ describe('ScopedDashboard', () => {
     const load = vi.fn().mockResolvedValue(dashboard);
     renderDashboard(load);
     expect(await screen.findByText(/120 chamadas/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Baixar indicadores em CSV' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
     expect(load).toHaveBeenLastCalledWith({ period: 'QUARTERLY' }, expect.any(AbortSignal));
     expect(await screen.findByText(/comparação: 01\/06\/2026 a 31\/07\/2026/)).toBeInTheDocument();
