@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
+import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { useAuthStore } from '../../store/authStore';
 import { ManagerDashboard } from './ManagerDashboard';
 
@@ -12,16 +13,9 @@ vi.mock('../../services/dashboards');
 describe('ManagerDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(dashboards.getManagerDashboard).mockResolvedValue({
-      period: 'BIMONTHLY',
-      currentPeriod: { label: 'Atual', from: '2026-08-01', to: '2026-09-30' },
-      previousPeriod: { label: 'Anterior', from: '2026-06-01', to: '2026-07-31' },
-      metrics: {
-        aiCalls: { value: 45, previousValue: 40, status: 'AVAILABLE', coveragePercent: 100 },
-        tokensPerCall: { value: 410, previousValue: 420, status: 'AVAILABLE', coveragePercent: 100 },
-        successRate: { value: 96, previousValue: 95, status: 'AVAILABLE', coveragePercent: 100 },
-      },
-    });
+    const dashboard = dashboardFixture({ metrics: dashboardFixture().metrics.map((metric) => metric.metricId === 'MET-01'
+      ? { ...metric, atual: { ...metric.atual!, valor: 45 } } : metric) });
+    vi.mocked(dashboards.getManagerDashboard).mockResolvedValue(dashboard);
     useAuthStore.setState({
       token: 'token', initialized: true,
       user: {
@@ -34,12 +28,10 @@ describe('ManagerDashboard', () => {
   it('consulta somente a rota do gestor e propaga o período selecionado', async () => {
     render(<ManagerDashboard />);
 
-    expect(await screen.findByText('45')).toBeInTheDocument();
-    expect(dashboards.getManagerDashboard).toHaveBeenCalledWith(
-      { period: 'BIMONTHLY' }, expect.any(AbortSignal),
-    );
+    expect(await screen.findByText(/45 chamadas/)).toBeInTheDocument();
+    expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'BIMONTHLY' }, expect.any(AbortSignal));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Semestre' }));
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'SEMESTERLY' } });
     expect(dashboards.getManagerDashboard).toHaveBeenLastCalledWith(
       { period: 'SEMESTERLY' }, expect.any(AbortSignal),
     );
