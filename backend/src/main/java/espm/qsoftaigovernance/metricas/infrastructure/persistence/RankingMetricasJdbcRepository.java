@@ -30,31 +30,26 @@ public class RankingMetricasJdbcRepository implements RankingMetricasRepository 
 
     private static String sql(String filtroDepartamento) {
         return """
-                WITH uso AS (
-                    SELECT u.employee_id,
-                           SUM(u.request_count) AS calls,
-                           SUM(CASE WHEN LOWER(TRIM(u.request_status)) = 'success' THEN u.request_count ELSE 0 END) AS successful_calls,
-                           SUM(CASE WHEN u.request_status IS NOT NULL AND TRIM(u.request_status) <> '' THEN u.request_count ELSE 0 END) AS calls_with_status,
-                           SUM(CASE WHEN u.input_tokens IS NOT NULL AND u.output_tokens IS NOT NULL THEN u.request_count ELSE 0 END) AS calls_with_tokens,
-                           SUM(COALESCE(u.input_tokens, 0) + COALESCE(u.output_tokens, 0)) AS total_tokens,
-                           SUM(CASE WHEN a.approved_ai_tool_id IS NOT NULL
-                                      AND EXISTS (SELECT 1 FROM approved_ai_tool_departments ad
-                                                  WHERE ad.approved_ai_tool_id = a.approved_ai_tool_id
-                                                    AND ad.company_id = u.company_id)
-                                    THEN u.request_count ELSE 0 END) AS policy_covered_calls,
-                           SUM(CASE WHEN a.approved_ai_tool_id IS NOT NULL
-                                      AND LOWER(TRIM(a.approval_status)) = 'aprovado'
-                                      AND a.approval_date <= CAST(u.occurred_at AS DATE)
-                                      AND EXISTS (SELECT 1 FROM approved_ai_tool_departments ad
-                                                  WHERE ad.approved_ai_tool_id = a.approved_ai_tool_id
-                                                    AND ad.company_id = u.company_id
-                                                    AND ad.department_id = u.department_id)
-                                    THEN 0 ELSE u.request_count END) AS outside_policy_calls
+                WITH uso_classificado AS (
+                    SELECT u.employee_id, u.request_count, u.input_tokens, u.output_tokens, u.request_status,
+                           %s AS regra_aplicada,
+                           %s AS dados_obrigatorios
                     FROM ai_usage_logs u
                     LEFT JOIN approved_ai_tools a ON a.company_id = u.company_id AND a.ai_tool_id = u.ai_tool_id
                     WHERE u.company_id = :empresaId
                       AND u.occurred_at >= :inicio AND u.occurred_at < :fim
-                """ + filtroDepartamento + """
+                """.formatted(RegrasMetricasUsoSql.REGRA_POLITICA,
+                RegrasMetricasUsoSql.DADOS_POLITICA_PRESENTES) + filtroDepartamento + """
+                ), uso AS (
+                    SELECT u.employee_id,
+                           SUM(u.request_count) AS calls,
+                           SUM(CASE WHEN %s THEN u.request_count ELSE 0 END) AS successful_calls,
+                           SUM(CASE WHEN %s THEN u.request_count ELSE 0 END) AS calls_with_status,
+                           SUM(CASE WHEN %s THEN u.request_count ELSE 0 END) AS calls_with_tokens,
+                           SUM(COALESCE(u.input_tokens, 0) + COALESCE(u.output_tokens, 0)) AS total_tokens,
+                           SUM(CASE WHEN u.dados_obrigatorios THEN u.request_count ELSE 0 END) AS policy_covered_calls,
+                           SUM(CASE WHEN u.regra_aplicada = 'PERMITIDO' THEN 0 ELSE u.request_count END) AS outside_policy_calls
+                    FROM uso_classificado u
                     GROUP BY u.employee_id
                 )
                 SELECT e.employee_id, COALESCE(NULLIF(au.full_name, ''), e.employee_id) AS employee_name,
@@ -72,7 +67,10 @@ public class RankingMetricasJdbcRepository implements RankingMetricasRepository 
                 LEFT JOIN uso ON uso.employee_id = e.employee_id
                 LEFT JOIN auth_users au ON au.company_id = e.company_id AND au.user_id = e.employee_id
                 WHERE e.company_id = :empresaId AND e.active = TRUE
-                """ + filtroDepartamento.replace("u.department_id", "e.department_id") + """
+                  AND (au.access_role IS NULL OR au.access_role IN ('COLLABORATOR', 'TENANT_USER'))
+                """.formatted(RegrasMetricasUsoSql.STATUS_SUCESSO, RegrasMetricasUsoSql.STATUS_PRESENTE,
+                RegrasMetricasUsoSql.TOKENS_PRESENTES)
+                + filtroDepartamento.replace("u.department_id", "e.department_id") + """
                 ORDER BY e.employee_id
                 """;
     }

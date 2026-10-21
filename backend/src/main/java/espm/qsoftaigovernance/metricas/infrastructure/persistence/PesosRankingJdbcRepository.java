@@ -28,6 +28,8 @@ public class PesosRankingJdbcRepository implements PesosRankingRepository {
     public void salvar(String empresaId, PesosRanking pesos) {
         var parametros = new MapSqlParameterSource("empresaId", empresaId)
                 .addValue("met03", pesos.met03()).addValue("met04", pesos.met04()).addValue("met09", pesos.met09());
+        jdbc.queryForObject("SELECT company_id FROM companies WHERE company_id = :empresaId FOR UPDATE",
+                parametros, String.class);
         var atualizados = jdbc.update("""
                 UPDATE ranking_metric_weights SET met03_weight = :met03, met04_weight = :met04, met09_weight = :met09
                 WHERE company_id = :empresaId

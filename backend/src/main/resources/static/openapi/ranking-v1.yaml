@@ -7,17 +7,23 @@ info:
     normalization inside the authorized company or department and requested period.
     MET-03 and MET-04 have positive direction; MET-09 has inverse direction.
     Missing or incomplete source data makes a collaborator ineligible and never zero.
+    The ranking is departmental: managers automatically use their assigned department;
+    company and platform administrators must provide departamentoId. If no weights have
+    been configured, the API uses 3/3/3 and returns configurado=false.
 paths:
   /api/v1/empresas/{empresaId}/ranking/pesos:
     get:
       summary: Query effective company ranking weights
+      description: Available to the company administrator, managers of that company and audited platform administrators.
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/EmpresaId' }]
       responses:
         '200': { description: Effective configured or default weights, content: { application/json: { schema: { $ref: '#/components/schemas/PesosRanking' } } } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/AcessoNegado' }
     put:
       summary: Save company ranking weights
+      description: Available only to the administrator of the target company.
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/EmpresaId' }]
       requestBody:
@@ -26,20 +32,31 @@ paths:
       responses:
         '200': { description: Saved weights, content: { application/json: { schema: { $ref: '#/components/schemas/PesosRanking' } } } }
         '400': { $ref: '#/components/responses/ConsultaInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/AcessoNegado' }
   /api/v1/empresas/{empresaId}/ranking:
     get:
       summary: Query backend-calculated weighted employee ranking
-      description: Only company administrators, managers within their assigned department, and audited platform administrators may access this endpoint.
+      description: |
+        Only company administrators, managers within their assigned department, and audited
+        platform administrators may access this endpoint. inicio and fim must be supplied
+        together and represent an inclusive-exclusive interval. When both are absent, the last
+        complete calendar month is used. Managers may omit departamentoId because their assigned
+        department is imposed by the backend; administrators must supply it. Scores use min-max
+        normalization and the configured Likert-weighted mean. When a metric has zero amplitude,
+        every eligible collaborator receives 1 for that metric. Ties are ordered by employee ID.
+        Top positions equal floor(eligible/20)+1, except that zero eligible collaborators produce
+        zero positions.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/EmpresaId'
-        - { in: query, name: inicio, schema: { type: string, format: date-time } }
-        - { in: query, name: fim, schema: { type: string, format: date-time } }
-        - { in: query, name: departamentoId, schema: { type: string, maxLength: 64 } }
+        - { in: query, name: inicio, description: Inclusive start; must be supplied with fim., schema: { type: string, format: date-time } }
+        - { in: query, name: fim, description: Exclusive end; must be supplied with inicio., schema: { type: string, format: date-time } }
+        - { in: query, name: departamentoId, description: Required for company and platform administrators; ignored in favor of the assigned scope for managers., schema: { type: string, maxLength: 64 } }
       responses:
         '200': { description: Ranking and ineligibility states, content: { application/json: { schema: { $ref: '#/components/schemas/RankingResponse' } } } }
         '400': { $ref: '#/components/responses/ConsultaInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/AcessoNegado' }
 components:
   securitySchemes:
@@ -48,6 +65,7 @@ components:
     EmpresaId: { in: path, name: empresaId, required: true, schema: { type: string, maxLength: 64 } }
   responses:
     ConsultaInvalida: { description: Invalid period, filter or weight, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    NaoAutenticado: { description: Missing or invalid bearer token, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     AcessoNegado: { description: Unauthorized company, department or role, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   schemas:
     PesosRankingRequest:
@@ -58,6 +76,7 @@ components:
         met04: { type: integer, minimum: 1, maximum: 5 }
         met09: { type: integer, minimum: 1, maximum: 5 }
     PesosRanking:
+      description: Effective weights. When configurado=false, met03, met04 and met09 are the default value 3.
       allOf:
         - $ref: '#/components/schemas/PesosRankingRequest'
         - type: object
