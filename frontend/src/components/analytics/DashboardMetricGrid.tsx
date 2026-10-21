@@ -31,6 +31,32 @@ function formatValue(metric: MetricSnapshot | null) {
   return value;
 }
 
+function formatChange(
+  current: MetricSnapshot | null,
+  previous: MetricSnapshot | null,
+  currentFormulaVersion: string,
+  previousFormulaVersion: string,
+) {
+  if (!current || !previous
+    || current.status !== 'CONCLUSIVO' || previous.status !== 'CONCLUSIVO'
+    || current.valor === null || previous.valor === null
+    || current.unidade !== previous.unidade
+    || currentFormulaVersion !== previousFormulaVersion) return 'Comparação indisponível';
+
+  const change = current.valor - previous.valor;
+  if (change === 0) return 'Sem variação';
+
+  const sign = change > 0 ? '+' : '−';
+  const value = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(Math.abs(change));
+  if (current.unidade.includes('PERCENTUAL')) return `${sign}${value} p.p.`;
+  if (current.unidade === 'USD') return `${sign}US$ ${value}`;
+  if (current.unidade === 'USD_POR_CHAMADA') return `${sign}${value} US$/chamada`;
+  if (current.unidade === 'CHAMADAS') return `${sign}${value} chamadas`;
+  if (current.unidade === 'TOKENS_POR_CHAMADA') return `${sign}${value} tokens/chamada`;
+  if (current.unidade === 'EVENTOS_POR_10000_CHAMADAS') return `${sign}${value} eventos por 10.000 chamadas`;
+  return `${sign}${value}`;
+}
+
 function MetricCard({ metric, data }: { metric: DashboardMetric; data: DashboardData }) {
   const definition = definitions[metric.metricId];
   if (!definition) return null;
@@ -57,6 +83,11 @@ function MetricCard({ metric, data }: { metric: DashboardMetric; data: Dashboard
         {formatValue(current)}
       </p>
       <p className="mt-2 text-xs leading-5 text-slate-500">{definition.description}</p>
+      <p className="mt-3 text-xs text-slate-500">
+        Variação vs. período anterior: <span className="font-semibold text-slate-700">
+          {formatChange(current, metric.anterior, data.formulaVersion, data.previousFormulaVersion)}
+        </span>
+      </p>
       {current && !currentValueIsValid && (
         <p className="mt-2 text-xs text-amber-700">
           {current.cobertura.total === 0 ? 'Sem registros válidos suficientes neste período.' : 'A API não conseguiu concluir este indicador.'}
