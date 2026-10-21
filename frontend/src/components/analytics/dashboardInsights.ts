@@ -1,6 +1,6 @@
 import type { DashboardData, DashboardMetric, MetricSnapshot } from '../../services/dashboards';
 
-export type RiskSignalState = 'risk' | 'clear' | 'unknown';
+export type RiskSignalState = 'risk' | 'warning' | 'critical' | 'clear' | 'unknown';
 
 export interface DashboardRiskSignal {
   metricId: 'MET-07' | 'MET-09' | 'MET-10';
@@ -18,6 +18,8 @@ export interface MetricTrend {
 }
 
 const numberFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const budgetWarningThreshold = 70;
+const budgetCriticalThreshold = 90;
 
 function formatValue(snapshot: MetricSnapshot | null) {
   if (!snapshot) return 'não retornado';
@@ -46,17 +48,28 @@ function assessThreshold(metric: DashboardMetric | undefined, metricId: Dashboar
     return { metricId, title, rule, state: 'unknown', result: reason, coverage: coverageText(snapshot) };
   }
 
-  const isRisk = snapshot.valor > 0 && (metricId !== 'MET-07' || snapshot.valor > 100);
-  const result = metricId === 'MET-07'
-    ? `${formatValue(snapshot)} — ${isRisk ? 'limite ultrapassado' : 'dentro do limite'}`
-    : `${formatValue(snapshot)} — ${isRisk ? 'ocorrência identificada' : 'nenhuma ocorrência identificada'}`;
+  if (snapshot.valor < 0) {
+    return { metricId, title, rule, state: 'unknown', result: 'Valor inválido retornado pela API', coverage: coverageText(snapshot) };
+  }
+
+  if (metricId === 'MET-07') {
+    const state = snapshot.valor >= budgetCriticalThreshold
+      ? 'critical'
+      : snapshot.valor >= budgetWarningThreshold ? 'warning' : 'clear';
+    const label = state === 'critical' ? 'nível crítico'
+      : state === 'warning' ? 'nível de aviso' : 'dentro do limite esperado';
+    return { metricId, title, rule, state, result: `${formatValue(snapshot)} — ${label}`, coverage: coverageText(snapshot) };
+  }
+
+  const isRisk = snapshot.valor > 0;
+  const result = `${formatValue(snapshot)} — ${isRisk ? 'ocorrência identificada' : 'nenhuma ocorrência identificada'}`;
   return { metricId, title, rule, state: isRisk ? 'risk' : 'clear', result, coverage: coverageText(snapshot) };
 }
 
 export function deriveDashboardRiskSignals(data: DashboardData): DashboardRiskSignal[] {
   const metrics = new Map(data.metrics.map((metric) => [metric.metricId, metric]));
   return [
-    assessThreshold(metrics.get('MET-07'), 'MET-07', 'Utilização do orçamento', 'Sinalizar quando for maior que 100%.'),
+    assessThreshold(metrics.get('MET-07'), 'MET-07', 'Utilização do orçamento', 'Aviso a partir de 70% e crítico a partir de 90%.'),
     assessThreshold(metrics.get('MET-09'), 'MET-09', 'Chamadas fora de política', 'Sinalizar quando a taxa ou o volume for maior que zero.'),
     assessThreshold(metrics.get('MET-10'), 'MET-10', 'Eventos de segurança', 'Sinalizar quando o indicador for maior que zero.'),
   ];
@@ -95,4 +108,3 @@ export function deriveMetricTrend(metric: DashboardMetric): MetricTrend {
   const relativeText = relative === null ? ' (base anterior igual a zero; variação percentual não calculada)' : ` (${numberFormat.format(relative)}%)`;
   return { available: true, direction, text: `${verb} de ${amount}${relativeText} em relação ao período anterior.` };
 }
-

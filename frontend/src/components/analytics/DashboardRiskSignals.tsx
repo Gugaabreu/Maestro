@@ -1,15 +1,19 @@
-import { CircleHelp, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { CircleAlert, CircleHelp, ShieldAlert, ShieldCheck, Siren, TriangleAlert } from 'lucide-react';
 import type { DashboardData } from '../../services/dashboards';
 import { deriveDashboardRiskSignals } from './dashboardInsights';
 
 const icons = {
   risk: TriangleAlert,
+  warning: CircleAlert,
+  critical: Siren,
   clear: ShieldCheck,
   unknown: CircleHelp,
 } as const;
 
 const styles = {
   risk: 'border-amber-200 bg-amber-50 text-amber-950',
+  warning: 'border-amber-200 bg-amber-50 text-amber-950',
+  critical: 'border-rose-200 bg-rose-50 text-rose-950',
   clear: 'border-emerald-200 bg-emerald-50 text-emerald-950',
   unknown: 'border-slate-200 bg-slate-50 text-slate-700',
 } as const;

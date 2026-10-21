@@ -12,14 +12,19 @@ describe('dashboard insights', () => {
     expect(signals[1].rule).toContain('maior que zero');
   });
 
-  it('treats exactly 100 percent of budget as within the limit and above 100 as a signal', () => {
+  it.each([
+    [0, 'clear'],
+    [69.99, 'clear'],
+    [70, 'warning'],
+    [89.99, 'warning'],
+    [90, 'critical'],
+    [100, 'critical'],
+    [100.01, 'critical'],
+  ] as const)('classifies budget usage of %s%% as %s', (value, expectedState) => {
     const fixture = dashboardFixture();
-    const atLimit = { ...fixture, metrics: fixture.metrics.map((metric) => metric.metricId === 'MET-07'
-      ? { ...metric, atual: { ...metric.atual!, valor: 100 } } : metric) };
-    const aboveLimit = { ...fixture, metrics: fixture.metrics.map((metric) => metric.metricId === 'MET-07'
-      ? { ...metric, atual: { ...metric.atual!, valor: 100.01 } } : metric) };
-    expect(deriveDashboardRiskSignals(atLimit)[0].state).toBe('clear');
-    expect(deriveDashboardRiskSignals(aboveLimit)[0].state).toBe('risk');
+    const withBudgetUsage = { ...fixture, metrics: fixture.metrics.map((metric) => metric.metricId === 'MET-07'
+      ? { ...metric, atual: { ...metric.atual!, valor: value } } : metric) };
+    expect(deriveDashboardRiskSignals(withBudgetUsage)[0].state).toBe(expectedState);
   });
 
   it('marks an absent or inconclusive metric as unknown instead of clear', () => {
@@ -29,6 +34,13 @@ describe('dashboard insights', () => {
       ? { ...metric, atual: { ...metric.atual!, valor: null, status: 'INCONCLUSIVO' as const } } : metric) };
     expect(deriveDashboardRiskSignals(unavailable)[2]).toMatchObject({ state: 'unknown', result: 'Indicador não retornado pela API' });
     expect(deriveDashboardRiskSignals(inconclusive)[2]).toMatchObject({ state: 'unknown', result: 'Resultado inconclusivo neste período' });
+  });
+
+  it('does not present a negative metric as a safe result', () => {
+    const fixture = dashboardFixture();
+    const invalid = { ...fixture, metrics: fixture.metrics.map((metric) => metric.metricId === 'MET-09'
+      ? { ...metric, atual: { ...metric.atual!, valor: -1 } } : metric) };
+    expect(deriveDashboardRiskSignals(invalid)[1]).toMatchObject({ state: 'unknown', result: 'Valor inválido retornado pela API' });
   });
 
   it('reports percentage metric changes in percentage points without labeling them as risk', () => {
