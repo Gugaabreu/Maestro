@@ -12,6 +12,8 @@ const periods: Array<{ value: DashboardPeriod; label: string }> = [
   { value: 'SEMESTERLY', label: 'Semestre (6 meses)' },
 ];
 
+const collaboratorMetricIds = ['MET-01', 'MET-03', 'MET-04'] as const;
+
 export function CollaboratorDashboard() {
   const user = useAuthStore((state) => state.user);
   const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
@@ -68,7 +70,7 @@ export function CollaboratorDashboard() {
             <div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"><RefreshCw className="mx-auto animate-spin text-maestro-teal" size={22} aria-hidden="true" /><p className="mt-3 text-sm font-semibold text-maestro-navy">Carregando indicadores</p></div>
           ) : failure ? (
             <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-rose-800">{failure.title}</p><p className="mt-1 text-sm text-slate-600">{failure.message}</p></div>{failure.retry && <button type="button" onClick={() => void retry()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white"><RefreshCw size={15} aria-hidden="true" /> Tentar novamente</button>}</div>
-          ) : dashboard ? <DashboardMetricGrid data={dashboard} /> : null}
+          ) : dashboard ? <DashboardMetricGrid data={dashboard} metricIds={collaboratorMetricIds} /> : null}
         </section>
       </section>
     </AppShell>
