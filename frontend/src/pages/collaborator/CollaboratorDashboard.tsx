@@ -1,6 +1,6 @@
-import { Activity, CalendarRange, Info, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
+import { Activity, CalendarRange, Info, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { DashboardMetricGrid } from '../../components/analytics/DashboardMetricGrid';
+import { CollaboratorAiProfile } from '../../components/analytics/CollaboratorAiProfile';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getCollaboratorDashboard, type DashboardFilters, type DashboardPeriod } from '../../services/dashboards';
@@ -40,12 +40,6 @@ export function CollaboratorDashboard() {
           </div>
         </header>
 
-        <div className="mt-7 overflow-hidden rounded-3xl bg-maestro-navy p-6 text-white shadow-lg sm:p-8">
-          <div className="flex items-center gap-2 text-sm font-medium text-white/65"><Sparkles size={16} className="text-maestro-yellow" aria-hidden="true" /> Indicadores do seu perfil</div>
-          <h2 className="mt-3 font-poppins text-2xl font-semibold tracking-tight sm:text-3xl">Seus dados, com privacidade</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">O painel mostra métricas agregadas e não exibe o conteúdo de prompts ou respostas.</p>
-        </div>
-
         <section aria-labelledby="period-title" className="mt-7 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="flex items-center gap-3">
             <CalendarRange size={20} className="text-maestro-teal" aria-hidden="true" />
@@ -63,12 +57,12 @@ export function CollaboratorDashboard() {
         </div>
 
         <section aria-labelledby="metrics-title" className="mt-6">
-          <h2 id="metrics-title" className="mb-3 flex items-center gap-2 font-poppins text-lg font-semibold text-maestro-navy"><Activity size={19} aria-hidden="true" /> Indicadores disponíveis</h2>
+          <h2 id="metrics-title" className="mb-3 flex items-center gap-2 font-poppins text-lg font-semibold text-maestro-navy"><Activity size={19} aria-hidden="true" /> Seu perfil pessoal</h2>
           {loading ? (
             <div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"><RefreshCw className="mx-auto animate-spin text-maestro-teal" size={22} aria-hidden="true" /><p className="mt-3 text-sm font-semibold text-maestro-navy">Carregando indicadores</p></div>
           ) : failure ? (
             <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-rose-800">{failure.title}</p><p className="mt-1 text-sm text-slate-600">{failure.message}</p></div>{failure.retry && <button type="button" onClick={() => void retry()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white"><RefreshCw size={15} aria-hidden="true" /> Tentar novamente</button>}</div>
-          ) : dashboard ? <DashboardMetricGrid data={dashboard} /> : null}
+          ) : dashboard ? <CollaboratorAiProfile data={dashboard} /> : null}
         </section>
       </section>
     </AppShell>
