@@ -1,6 +1,7 @@
 import { CalendarRange, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { DashboardMetricGrid } from './DashboardMetricGrid';
+import { DashboardRiskSignals } from './DashboardRiskSignals';
 import { dashboardFailure, type DashboardLoader, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import type { DashboardPeriod } from '../../services/dashboards';
 
@@ -83,7 +84,10 @@ export function ScopedDashboard({
           {failure.retry && <button type="button" onClick={() => void retry()} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white"><RefreshCw size={15} aria-hidden="true" /> Tentar novamente</button>}
         </div>
       ) : dashboard ? (
-        <div className="mt-5"><DashboardMetricGrid data={dashboard} /></div>
+        <div className="mt-5">
+          <DashboardRiskSignals data={dashboard} />
+          <DashboardMetricGrid data={dashboard} showTrends />
+        </div>
       ) : null}
     </section>
   );
