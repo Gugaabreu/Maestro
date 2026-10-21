@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: MAESTRO Weighted Ranking API
+  version: 1.0.0
+  description: |
+    Backend-calculated ranking for MET-03, MET-04 and MET-09. Scores use min-max
+    normalization inside the authorized company or department and requested period.
+    MET-03 and MET-04 have positive direction; MET-09 has inverse direction.
+    Missing or incomplete source data makes a collaborator ineligible and never zero.
+paths:
+  /api/v1/empresas/{empresaId}/ranking/pesos:
+    get:
+      summary: Query effective company ranking weights
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/EmpresaId' }]
+      responses:
+        '200': { description: Effective configured or default weights, content: { application/json: { schema: { $ref: '#/components/schemas/PesosRanking' } } } }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+    put:
+      summary: Save company ranking weights
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/EmpresaId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PesosRankingRequest' } } }
+      responses:
+        '200': { description: Saved weights, content: { application/json: { schema: { $ref: '#/components/schemas/PesosRanking' } } } }
+        '400': { $ref: '#/components/responses/ConsultaInvalida' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+  /api/v1/empresas/{empresaId}/ranking:
+    get:
+      summary: Query backend-calculated weighted employee ranking
+      description: Only company administrators, managers within their assigned department, and audited platform administrators may access this endpoint.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/EmpresaId'
+        - { in: query, name: inicio, schema: { type: string, format: date-time } }
+        - { in: query, name: fim, schema: { type: string, format: date-time } }
+        - { in: query, name: departamentoId, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200': { description: Ranking and ineligibility states, content: { application/json: { schema: { $ref: '#/components/schemas/RankingResponse' } } } }
+        '400': { $ref: '#/components/responses/ConsultaInvalida' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    EmpresaId: { in: path, name: empresaId, required: true, schema: { type: string, maxLength: 64 } }
+  responses:
+    ConsultaInvalida: { description: Invalid period, filter or weight, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    AcessoNegado: { description: Unauthorized company, department or role, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  schemas:
+    PesosRankingRequest:
+      type: object
+      required: [met03, met04, met09]
+      properties:
+        met03: { type: integer, minimum: 1, maximum: 5 }
+        met04: { type: integer, minimum: 1, maximum: 5 }
+        met09: { type: integer, minimum: 1, maximum: 5 }
+    PesosRanking:
+      allOf:
+        - $ref: '#/components/schemas/PesosRankingRequest'
+        - type: object
+          required: [configurado]
+          properties: { configurado: { type: boolean } }
+    RankingResponse:
+      type: object
+      required: [formulaVersion, periodo, pesos, metricas, quantidadePosicoes, colaboradores]
+      properties:
+        formulaVersion: { type: string, example: ranking-v1-minmax-1 }
+        periodo: { $ref: '#/components/schemas/Periodo' }
+        pesos: { $ref: '#/components/schemas/PesosRanking' }
+        metricas:
+          type: array
+          items: { $ref: '#/components/schemas/MetricaUsada' }
+        quantidadePosicoes: { type: integer, minimum: 0 }
+        colaboradores:
+          type: array
+          items: { $ref: '#/components/schemas/ColaboradorRanking' }
+    Periodo:
+      type: object
+      required: [inicioInclusivo, fimExclusivo]
+      properties:
+        inicioInclusivo: { type: string, format: date-time }
+        fimExclusivo: { type: string, format: date-time }
+    MetricaUsada:
+      type: object
+      required: [metricId, unidade, direcao]
+      properties:
+        metricId: { type: string, enum: [MET-03, MET-04, MET-09] }
+        unidade: { type: string }
+        direcao: { type: string, enum: [MAIOR_MELHOR, MENOR_MELHOR] }
+    ColaboradorRanking:
+      type: object
+      required: [funcionarioId, dentroDoTop, estadoDados, metricasInconclusivas]
+      properties:
+        funcionarioId: { type: string }
+        nome: { type: string }
+        posicao: { type: [integer, 'null'], minimum: 1 }
+        dentroDoTop: { type: boolean }
+        pontuacaoFinal: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        estadoDados: { type: string, enum: [ELEGIVEL, INELEGIVEL_DADOS_INSUFICIENTES] }
+        metricasInconclusivas:
+          type: array
+          items: { type: string, enum: [MET-03, MET-04, MET-09] }
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        codigo: { type: string }

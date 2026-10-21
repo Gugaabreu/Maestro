@@ -39,6 +39,16 @@ public interface EscopoEmpresaUseCase {
         throw new AcessoEmpresaNegadoException();
     }
 
+    /** Ranking só pode ser visto por gestão; colaboradores não recebem lista de colegas. */
+    default ContextoMetricas exigirConsultaRanking(String empresaId, String departamentoSolicitado) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
+    /** Pesos do ranking pertencem exclusivamente ao administrador da empresa. */
+    default void exigirAdministracaoRanking(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     default void exigirGerencia(String empresaId, String departamentoId) {
         throw new AcessoEmpresaNegadoException();
     }

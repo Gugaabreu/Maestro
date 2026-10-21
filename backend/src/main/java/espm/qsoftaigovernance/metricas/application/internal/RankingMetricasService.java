@@ -1,0 +1,184 @@
+package espm.qsoftaigovernance.metricas.application.internal;
+
+import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
+import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import espm.qsoftaigovernance.metricas.application.ConsultaRanking;
+import espm.qsoftaigovernance.metricas.application.PesosRanking;
+import espm.qsoftaigovernance.metricas.application.RankingInvalidoException;
+import espm.qsoftaigovernance.metricas.application.RankingMetricasUseCase;
+import espm.qsoftaigovernance.metricas.application.ResultadoRanking;
+import espm.qsoftaigovernance.metricas.application.ResultadoRanking.Colaborador;
+import espm.qsoftaigovernance.metricas.application.ResultadoRanking.EstadoDados;
+import espm.qsoftaigovernance.metricas.application.spi.PesosRankingRepository;
+import espm.qsoftaigovernance.metricas.application.spi.RankingMetricasRepository;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Function;
+
+/** Calcula o ranking exclusivamente no backend, sem expor dados de uso brutos. */
+@Service
+public class RankingMetricasService implements RankingMetricasUseCase {
+    private static final String VERSAO_FORMULA = "ranking-v1-minmax-1";
+    private static final int ESCALA = 8;
+    private final RankingMetricasRepository metricas;
+    private final PesosRankingRepository pesos;
+    private final EscopoEmpresaUseCase escopo;
+    private final AuditarConsultaPrivilegiadaUseCase auditoria;
+
+    public RankingMetricasService(
+            RankingMetricasRepository metricas,
+            PesosRankingRepository pesos,
+            EscopoEmpresaUseCase escopo,
+            AuditarConsultaPrivilegiadaUseCase auditoria
+    ) {
+        this.metricas = metricas;
+        this.pesos = pesos;
+        this.escopo = escopo;
+        this.auditoria = auditoria;
+    }
+
+    @Override
+    public PesosRanking consultarPesos(String empresaId) {
+        var contexto = escopo.exigirConsultaRanking(empresaId, null);
+        auditarSePlataforma(contexto, empresaId, "ranking-weights-platform-admin-scope");
+        return pesos.consultar(empresaId).orElse(PesosRanking.PADRAO);
+    }
+
+    @Override
+    public PesosRanking salvarPesos(String empresaId, PesosRanking pesosSolicitados) {
+        if (pesosSolicitados == null) throw new RankingInvalidoException("Os pesos do ranking são obrigatórios.");
+        escopo.exigirAdministracaoRanking(empresaId);
+        var configurados = pesosSolicitados.configurados();
+        pesos.salvar(empresaId, configurados);
+        return configurados;
+    }
+
+    @Override
+    public ResultadoRanking consultarRanking(String empresaId, ConsultaRanking consultaSolicitada) {
+        validarConsulta(consultaSolicitada);
+        var contexto = escopo.exigirConsultaRanking(empresaId, consultaSolicitada.departamentoId());
+        var consultaEfetiva = new ConsultaRanking(
+                consultaSolicitada.inicioInclusivo(), consultaSolicitada.fimExclusivo(), contexto.departamentoId()
+        );
+        var pesosEfetivos = pesos.consultar(empresaId).orElse(PesosRanking.PADRAO);
+        var classificacao = classificar(metricas.listar(empresaId, consultaEfetiva), pesosEfetivos);
+        auditarSePlataforma(contexto, empresaId, "ranking-platform-admin-scope");
+        return new ResultadoRanking(VERSAO_FORMULA, consultaEfetiva.inicioInclusivo(), consultaEfetiva.fimExclusivo(),
+                pesosEfetivos, quantidadePosicoes(classificacao.elegiveis().size()), classificacao.colaboradores());
+    }
+
+    private static void validarConsulta(ConsultaRanking consulta) {
+        if (consulta == null || consulta.inicioInclusivo() == null || consulta.fimExclusivo() == null
+                || !consulta.inicioInclusivo().isBefore(consulta.fimExclusivo())) {
+            throw new RankingInvalidoException("Informe início e fim do período, com início anterior ao fim.");
+        }
+    }
+
+    private void auditarSePlataforma(EscopoEmpresaUseCase.ContextoMetricas contexto, String empresaId, String origem) {
+        if (contexto.usuarioIdAuditoria() != null) {
+            auditoria.registrarPermitido(contexto.usuarioIdAuditoria(), null, empresaId, origem);
+        }
+    }
+
+    private static Classificacao classificar(
+            List<RankingMetricasRepository.MetricasColaborador> itens, PesosRanking pesos
+    ) {
+        var elegiveis = itens.stream().filter(RankingMetricasService::elegivel)
+                .map(Candidato::novo).toList();
+        normalizar(elegiveis, Candidato::met03, Candidato::met03Normalizado, false);
+        normalizar(elegiveis, Candidato::met04, Candidato::met04Normalizado, false);
+        normalizar(elegiveis, Candidato::met09, Candidato::met09Normalizado, true);
+        elegiveis.forEach(candidato -> candidato.calcularPontuacao(pesos));
+        var ordenados = elegiveis.stream().sorted(Comparator.comparing(Candidato::pontuacao).reversed()
+                .thenComparing(Candidato::funcionarioId)).toList();
+        var quantidadeTop = quantidadePosicoes(ordenados.size());
+        var resposta = new ArrayList<Colaborador>();
+        for (int indice = 0; indice < ordenados.size(); indice++) {
+            resposta.add(ordenados.get(indice).resposta(indice + 1, indice < quantidadeTop));
+        }
+        itens.stream().filter(item -> !elegivel(item)).sorted(Comparator.comparing(RankingMetricasRepository.MetricasColaborador::funcionarioId))
+                .map(RankingMetricasService::inelegivel).forEach(resposta::add);
+        return new Classificacao(ordenados, resposta);
+    }
+
+    private static boolean elegivel(RankingMetricasRepository.MetricasColaborador item) {
+        return item.met03() != null && item.met03Completa()
+                && item.met04() != null && item.met04Completa()
+                && item.met09() != null && item.met09Completa();
+    }
+
+    private static Colaborador inelegivel(RankingMetricasRepository.MetricasColaborador item) {
+        var pendentes = new ArrayList<String>();
+        if (item.met03() == null || !item.met03Completa()) pendentes.add("MET-03");
+        if (item.met04() == null || !item.met04Completa()) pendentes.add("MET-04");
+        if (item.met09() == null || !item.met09Completa()) pendentes.add("MET-09");
+        return new Colaborador(item.funcionarioId(), item.nome(), null, false, null,
+                EstadoDados.INELEGIVEL_DADOS_INSUFICIENTES, pendentes);
+    }
+
+    private static void normalizar(List<Candidato> itens, Function<Candidato, BigDecimal> valor,
+                                   Normalizador destino, boolean inverter) {
+        if (itens.isEmpty()) return;
+        var minimo = itens.stream().map(valor).min(BigDecimal::compareTo).orElseThrow();
+        var maximo = itens.stream().map(valor).max(BigDecimal::compareTo).orElseThrow();
+        var amplitude = maximo.subtract(minimo);
+        for (var item : itens) {
+            var resultado = amplitude.signum() == 0 ? BigDecimal.ONE
+                    : item.normalizar(valor.apply(item), minimo, amplitude, inverter);
+            destino.aplicar(item, resultado);
+        }
+    }
+
+    private static int quantidadePosicoes(int elegiveis) {
+        return elegiveis == 0 ? 0 : elegiveis / 20 + 1;
+    }
+
+    private record Classificacao(List<Candidato> elegiveis, List<Colaborador> colaboradores) { }
+
+    @FunctionalInterface
+    private interface Normalizador { void aplicar(Candidato candidato, BigDecimal valor); }
+
+    private static final class Candidato {
+        private final RankingMetricasRepository.MetricasColaborador origem;
+        private BigDecimal met03Normalizado;
+        private BigDecimal met04Normalizado;
+        private BigDecimal met09Normalizado;
+        private BigDecimal pontuacao;
+
+        private Candidato(RankingMetricasRepository.MetricasColaborador origem) { this.origem = origem; }
+
+        static Candidato novo(RankingMetricasRepository.MetricasColaborador origem) { return new Candidato(origem); }
+
+        String funcionarioId() { return origem.funcionarioId(); }
+        BigDecimal met03() { return origem.met03(); }
+        BigDecimal met04() { return origem.met04(); }
+        BigDecimal met09() { return origem.met09(); }
+        BigDecimal pontuacao() { return pontuacao; }
+        void met03Normalizado(BigDecimal valor) { met03Normalizado = valor; }
+        void met04Normalizado(BigDecimal valor) { met04Normalizado = valor; }
+        void met09Normalizado(BigDecimal valor) { met09Normalizado = valor; }
+
+        BigDecimal normalizar(BigDecimal valor, BigDecimal minimo, BigDecimal amplitude, boolean inverter) {
+            var base = valor.subtract(minimo).divide(amplitude, ESCALA, RoundingMode.HALF_UP);
+            return inverter ? BigDecimal.ONE.subtract(base) : base;
+        }
+
+        void calcularPontuacao(PesosRanking pesos) {
+            var somaPesos = BigDecimal.valueOf(pesos.met03() + pesos.met04() + pesos.met09());
+            pontuacao = met03Normalizado.multiply(BigDecimal.valueOf(pesos.met03()))
+                    .add(met04Normalizado.multiply(BigDecimal.valueOf(pesos.met04())))
+                    .add(met09Normalizado.multiply(BigDecimal.valueOf(pesos.met09())))
+                    .divide(somaPesos, ESCALA, RoundingMode.HALF_UP);
+        }
+
+        Colaborador resposta(int posicao, boolean dentroDoTop) {
+            return new Colaborador(funcionarioId(), origem.nome(), posicao, dentroDoTop, pontuacao,
+                    EstadoDados.ELEGIVEL, List.of());
+        }
+    }
+}
