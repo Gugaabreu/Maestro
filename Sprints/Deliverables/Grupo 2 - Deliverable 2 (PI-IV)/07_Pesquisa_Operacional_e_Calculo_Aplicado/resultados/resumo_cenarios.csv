@@ -1,0 +1,5 @@
+cenario,descricao,assentos_disponiveis,assentos_atribuidos_eligiveis,beneficio_potencial_requisicoes_sucesso
+alocacao_atual_observada,Situação ativa observada; não é solução do solver.,3181,880,156685.0
+expansao_20_assentos,"Amplia em 20% a capacidade de cada ferramenta, arredondando para cima.",3761,965,353215.0
+otimizacao_base,Mantém a quantidade observada de assentos ativos e válidos.,3113,941,331993.0
+reducao_20_assentos,"Reduz em 20% a capacidade de cada ferramenta, arredondando para baixo.",2465,858,301522.0
