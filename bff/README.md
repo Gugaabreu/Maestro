@@ -2,13 +2,14 @@
 
 Back-for-Frontend separado da aplicação React e da API de negócio Spring Boot.
 O serviço recebe requisições do frontend e encaminha consultas à API de métricas e
-operações administrativas de empresas, preservando o token para o backend aplicar RBAC.
+operações administrativas de empresas, pessoas e departamentos, preservando o token para
+o backend aplicar RBAC.
 
 ## Estado desta entrega
 
 Esta estrutura implementa o serviço HTTP, health check, encaminhamento do Bearer token,
 proteção contra parâmetros que tentem trocar o colaborador ou o escopo organizacional e
-rotas administrativas limitadas ao CRUD de empresas. Há rotas separadas para colaborador,
+rotas administrativas limitadas aos recursos organizacionais previstos. Há rotas separadas para colaborador,
 gestor e admin da empresa. O contrato HTTP definitivo da API de métricas pertence à SUI-356
 e ainda precisa ser publicado. Por isso, as integrações upstream são configuradas por
 ambiente e retornam `503` quando a rota correspondente ainda não está configurada. O BFF
@@ -53,13 +54,14 @@ Períodos aceitos: `BIMONTHLY`, `QUARTERLY` e `SEMESTERLY`. A identidade do cola
 é aceita em query string; a requisição exige `Authorization: Bearer <token>` e encaminha
 esse token à API. Até a configuração do endpoint da SUI-356, a resposta de consulta é `503`.
 
-## Operações de empresas do moderador
+## Operações administrativas do moderador
 
-O BFF encaminha, preservando o Bearer token, `GET` e `POST`
-`/api/bff/admin/companies` e `GET`, `PUT` e `DELETE`
-`/api/bff/admin/companies/{companyId}` para os endpoints organizacionais do backend.
-O backend continua responsável por autorizar `PLATFORM_ADMIN`. O BFF limita o corpo JSON
-a 64 KiB, não aceita parâmetros de escopo e não permite encaminhar caminhos arbitrários.
+O BFF encaminha, preservando o Bearer token, operações de empresas em
+`/api/bff/admin/companies`, gestão de pessoas em `/api/bff/admin/people` e departamentos em
+`/api/bff/admin/departments`. Ações de gerentes usam
+`/api/bff/admin/companies/{companyId}/managers`. O backend continua responsável por aplicar
+RBAC e isolamento. O BFF limita corpos JSON a 64 KiB, valida os filtros aceitos e usa uma
+lista fechada de rotas; não é um proxy para caminhos arbitrários.
 
 - `src/domain`: validações e regras simples do contrato de entrada.
 - `src/application`: caso de uso e orquestração.

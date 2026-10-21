@@ -79,3 +79,38 @@ test('encaminha exclusão e preserva a resposta sem conteúdo do backend', async
   assert.equal(call.companyId, 'EMP-1');
   assert.equal(call.authorization, 'Bearer token-moderador');
 });
+
+test('encaminha consultas de pessoas pelo caminho administrativo fixo e preserva filtros permitidos', async () => {
+  let call;
+  const handler = createRequestHandler({
+    organizationApi: { requestAdmin: async (input) => {
+      call = input;
+      return { status: 200, body: { itens: [], total: 0 } };
+    } },
+  });
+
+  const response = await request(handler, 'GET', '/api/bff/admin/people?pagina=0&tamanho=20&perfil=COLLABORATOR', {
+    authorization: 'Bearer token-moderador',
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(call.path, '/api/v1/admin/pessoas');
+  assert.equal(call.search, 'pagina=0&tamanho=20&perfil=COLLABORATOR');
+  assert.equal(call.authorization, 'Bearer token-moderador');
+});
+
+test('rejeita rota arbitrária e filtros desconhecidos antes de encaminhar', async () => {
+  let called = false;
+  const handler = createRequestHandler({ organizationApi: { requestAdmin: async () => { called = true; } } });
+
+  const badRoute = await request(handler, 'GET', '/api/bff/admin/people/../secrets', {
+    authorization: 'Bearer token-moderador',
+  });
+  const badFilter = await request(handler, 'GET', '/api/bff/admin/departments?tenant=EMP-OUTRA', {
+    authorization: 'Bearer token-moderador',
+  });
+
+  assert.equal(badRoute.status, 404);
+  assert.equal(badFilter.status, 400);
+  assert.equal(called, false);
+});
