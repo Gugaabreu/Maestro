@@ -1,0 +1,69 @@
+name: Database integration
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "compose.yaml"
+      - ".github/workflows/database-integration.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - "compose.yaml"
+      - ".github/workflows/database-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgresql-smoke-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: qsoft_ai_governance
+          POSTGRES_USER: qsoft_app
+          POSTGRES_PASSWORD: qsoft-ci-${{ github.run_id }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qsoft_app -d qsoft_ai_governance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Enable Maven Wrapper
+        run: chmod +x mvnw
+
+      - name: Configure ephemeral JWT secret
+        run: echo "AUTH_JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Validate PostgreSQL schema and integration
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: qsoft_ai_governance
+          DB_USERNAME: qsoft_app
+          DB_PASSWORD: qsoft-ci-${{ github.run_id }}
+          SCHEMA_TEST_DB_URL: jdbc:postgresql://localhost:5432/qsoft_ai_governance
+        run: ./mvnw -Ppostgres-integration verify
