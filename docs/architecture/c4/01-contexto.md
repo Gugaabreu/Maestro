@@ -1,7 +1,7 @@
 # Diagrama de Contexto — C4 Nível 1
 
-> **Versão:** 1.0<br>
-> **Atualizado em:** 31/08/2026<br>
+> **Versão:** 1.1<br>
+> **Atualizado em:** 21/10/2026<br>
 > **Status:** Pronto para revisão da equipe<br>
 > **Fonte editável:** este arquivo Markdown<br>
 > **Exportação:** [01-contexto.svg](exports/01-contexto.svg)
@@ -82,6 +82,7 @@ flowchart LR
 | Data | Versão | Responsável | Revisor | Resultado |
 | --- | --- | --- | --- | --- |
 | 31/08/2026 | 1.0 | Equipe Ananditos | A definir | Aguardando revisão |
+| 21/10/2026 | 1.1 | Equipe Ananditos | A definir | Contexto revisado em conjunto com os containers: BFF é detalhe interno do sistema e o pipeline analítico permanece planejado. |
 
 ## Critérios atendidos
 

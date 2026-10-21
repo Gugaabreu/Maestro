@@ -1,7 +1,7 @@
 # Limites e Módulos do Backend — Complemento ao C4 Nível 2
 
-> **Versão:** 1.1<br>
-> **Atualizado em:** 31/08/2026<br>
+> **Versão:** 1.2<br>
+> **Atualizado em:** 21/10/2026<br>
 > **Status:** Pronto para revisão da equipe<br>
 > **Fonte editável:** este arquivo Markdown<br>
 > **Exportação:** [03-modulos-backend.svg](exports/03-modulos-backend.svg)
@@ -23,6 +23,7 @@ flowchart TB
         direction TB
 
         frontend["Aplicação Web<br/>React"]
+        bff["BFF de Dashboards<br/>Node.js 22 — encaminha JWT"]
 
         subgraph backend["Limite interno — Java 25 + Spring Boot 4.1.1<br/>Spring Modulith 2.1.1 / Monólito Modular"]
             direction TB
@@ -40,7 +41,7 @@ flowchart TB
             persistencia["Persistência modular<br/>Repositórios privados e propriedade lógica das tabelas"]
         end
 
-        analytics["Pipeline de ETL e Analytics<br/>Python — processo em lote"]
+        analytics["Pipeline de ETL e Analytics<br/>Python — planejado, processo em lote"]
         banco[("PostgreSQL<br/>Banco físico compartilhado")]
     end
 
@@ -48,9 +49,10 @@ flowchart TB
     gestor -->|"Consulta equipe e indicadores"| frontend
     diretor -->|"Administra acessos e consulta visão corporativa"| frontend
 
-    frontend -->|"Login e autorização"| identidade
+    frontend -->|"Login e operações core"| identidade
     frontend -->|"Uso corporativo de IA"| gateway
-    frontend -->|"Dashboards, consultas e relatórios"| dashboards
+    frontend -->|"Dashboards, consultas e relatórios"| bff
+    bff -->|"Consulta de métricas com JWT encaminhado"| metricas
 
     gateway -->|"Valida identidade e permissões"| identidade
     gateway -->|"Obtém contexto da empresa e do usuário"| organizacao
@@ -64,19 +66,21 @@ flowchart TB
     dashboards -->|"Consulta custos, consumo, risco e auditoria"| governanca
     dashboards -->|"Consulta evolução e ranking conforme o perfil"| creditos
 
-    analytics -->|"Publica dados tratados e indicadores"| banco
+    analytics -. "Publicará dados tratados e indicadores" .-> banco
     persistencia -->|"SQL; cada módulo acessa apenas seus repositórios"| banco
 
     classDef pessoa fill:#e8f1fb,stroke:#1f5f99,color:#17324d,stroke-width:1px
     classDef externo fill:#f4f4f4,stroke:#666,color:#222,stroke-width:1px
     classDef container fill:#e7f6ec,stroke:#2d7a46,color:#173c24,stroke-width:1px
+    classDef planned fill:#f5f5f5,stroke:#777,color:#444,stroke-width:1px,stroke-dasharray: 5 5
     classDef modulo fill:#fff3d6,stroke:#a66b00,color:#4a3300,stroke-width:1px
     classDef regra fill:#f2eafa,stroke:#7751a8,color:#34224d,stroke-width:1px
     classDef database fill:#e9eef8,stroke:#4f6387,color:#23314a,stroke-width:1px
 
     class colaborador,gestor,diretor pessoa
     class provedor externo
-    class frontend,analytics container
+    class frontend,bff container
+    class analytics planned
     class identidade,organizacao,ingestao,gateway,governanca,metricas,creditos,dashboards modulo
     class camadas,persistencia regra
     class banco database
@@ -117,7 +121,9 @@ Cada módulo adotará suas próprias camadas sem expor detalhes internos aos dem
 - Cada tabela possui um único módulo proprietário.
 - O banco é compartilhado fisicamente, mas a propriedade e a manutenção das tabelas são modulares.
 - O pipeline Python permanece fora do monólito e publica somente dados validados.
+- O pipeline Python é planejado: não há container, código executável ou serviço configurado para ele no compose atual.
 - A Aplicação Web não acessa diretamente o PostgreSQL nem o provedor externo.
+- Os dashboards passam pelo BFF. O BFF não determina escopo nem acessa dados diretamente; encaminha o JWT para que a API aplique RBAC e isolamento multiempresa.
 - O Gateway de IA é o único módulo autorizado a chamar o provedor de IA.
 - AI Credits é um mecanismo de reconhecimento e não pode bloquear o acesso à IA.
 
@@ -127,7 +133,8 @@ Cada módulo adotará suas próprias camadas sem expor detalhes internos aos dem
 | --- | --- | --- |
 | Aplicação Web | Identidade e Acesso | Autenticação e autorização por API REST. |
 | Aplicação Web | Gateway de IA | Envio de solicitação de IA por API REST autenticada. |
-| Aplicação Web | Dashboards e Relatórios | Consultas e relatórios por API REST. |
+| Aplicação Web | BFF de Dashboards | Consultas e relatórios por API REST autenticada. |
+| BFF de Dashboards | Métricas e Maturidade | Consulta a API de métricas com JWT encaminhado; a API continua responsável por autorização e escopo. |
 | Gateway de IA | Identidade e Acesso | Identidade, papéis e permissões do solicitante. |
 | Gateway de IA | Organização | Contexto da empresa, área e usuário. |
 | Gateway de IA | Governança e FinOps | Publicação de consumo, custo, latência e risco. |
@@ -160,12 +167,15 @@ O [índice de ADRs](../adr/README.md) mantém a matriz completa entre as decisõ
 | --- | --- | --- | --- | --- |
 | 31/08/2026 | 1.0 | Equipe Ananditos | A definir | Aguardando revisão |
 | 31/08/2026 | 1.1 | Equipe Ananditos | A definir | Adicionados Spring Modulith 2.1.1 e regras das camadas internas |
+| 21/10/2026 | 1.2 | Equipe Ananditos | A definir | Incluído BFF de dashboards e indicado o pipeline Python como planejado, sem serviço executável atual. |
 
 ## Critérios atendidos
 
 - Limite interno do monólito modular representado.
 - Oito módulos de negócio e suas responsabilidades identificados.
 - Gateway de IA explicitamente representado.
+- BFF de dashboards e seu limite de responsabilidade representados.
+- Pipeline analítico diferenciado de containers executáveis atuais.
 - Dependências permitidas, camadas e regras de isolamento documentadas.
 - Spring Modulith definido para verificar fronteiras e ciclos entre módulos.
 - Banco físico compartilhado e propriedade lógica modular diferenciados.
