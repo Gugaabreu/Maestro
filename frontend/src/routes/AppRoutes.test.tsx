@@ -12,6 +12,7 @@ vi.mock('../pages/admin/PeopleAccessPage', () => ({ PeopleAccessPage: () => <h1>
 vi.mock('../pages/admin/DepartmentsPage', () => ({ DepartmentsPage: () => <h1>Departamentos</h1> }));
 vi.mock('../pages/admin/FinOpsAlertsPage', () => ({ FinOpsAlertsPage: () => <h1>Alertas financeiros</h1> }));
 vi.mock('../pages/admin/ImportsPage', () => ({ ImportsPage: () => <h1>Importações</h1> }));
+vi.mock('../pages/admin/CompaniesPage', () => ({ CompaniesPage: () => <h1>Empresas da plataforma</h1> }));
 vi.mock('../pages/manager/ManagerDashboard', () => ({ ManagerDashboard: () => <h1>Dashboard do gestor</h1> }));
 vi.mock('../pages/collaborator/CollaboratorDashboard', () => ({ CollaboratorDashboard: () => <h1>Dashboard do colaborador</h1> }));
 
@@ -65,6 +66,19 @@ describe('AppRoutes', () => {
     renderRoutes('/admin/alertas-finops');
     expect(await screen.findByRole('heading', { name: 'Dashboard administrativo' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Alertas financeiros' })).not.toBeInTheDocument();
+  });
+
+  it('permite a gestão de empresas somente ao administrador global', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('ADMIN', 'PLATFORM_ADMIN') });
+    renderRoutes('/admin/empresas');
+    expect(await screen.findByRole('heading', { name: 'Empresas da plataforma' })).toBeInTheDocument();
+  });
+
+  it('impede que o administrador de empresa acesse a gestão global de empresas', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('ADMIN', 'TENANT_ADMIN') });
+    renderRoutes('/admin/empresas');
+    expect(await screen.findByRole('heading', { name: 'Dashboard administrativo' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Empresas da plataforma' })).not.toBeInTheDocument();
   });
 
   it('permite ao administrador consultar a tela de importações', async () => {

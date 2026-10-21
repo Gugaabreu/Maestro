@@ -27,7 +27,8 @@ export function AppShell({ children, user }: AppShellProps) {
   const location = useLocation();
   const adminSection = user.role === 'ADMIN' ? adminSectionForPath(location.pathname) : null;
   const items = (adminSection?.items ?? navigationByRole[user.role]).filter((item) =>
-    item.to !== '/admin/alertas-finops' || user.accessRole === 'TENANT_ADMIN',
+    (item.to !== '/admin/alertas-finops' || user.accessRole === 'TENANT_ADMIN')
+    && (item.to !== '/admin/empresas' || user.accessRole === 'PLATFORM_ADMIN'),
   );
 
   useEffect(() => {

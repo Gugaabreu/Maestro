@@ -69,6 +69,7 @@ services:
       context: ./bff
     environment:
       PORT: 3000
+      BACKEND_API_BASE_URL: http://backend:8080
       METRICS_API_BASE_URL: http://backend:8080
       METRICS_API_COLLABORATOR_PATH: ${METRICS_API_COLLABORATOR_PATH:-}
       METRICS_API_MANAGER_PATH: ${METRICS_API_MANAGER_PATH:-}
