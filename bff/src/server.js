@@ -18,11 +18,12 @@ import {
   MetricsApiResponseError,
 } from './infrastructure/metricsApiClient.js';
 
-const DASHBOARD_VIEWS = new Map([
-  ['/api/bff/dashboards/collaborator', 'collaborator'],
-  ['/api/bff/dashboards/manager', 'manager'],
-  ['/api/bff/dashboards/company-admin', 'company-admin'],
-]);
+const DASHBOARD_PATHS = [
+  '/api/bff/dashboards/collaborator',
+  '/api/bff/dashboards/manager',
+  '/api/bff/dashboards/company-admin',
+  '/api/bff/dashboards/platform-admin',
+];
 
 class RequestBodyError extends Error {
   constructor(message, status) {
@@ -41,18 +42,14 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-export function createRequestHandler({ metricsApi, organizationApi: organizationApiOverride } = {}) {
+export function createRequestHandler({ metricsApi, organizationApi: organizationApiOverride, now } = {}) {
   const apiClient = metricsApi ?? createMetricsApiClient({
     baseUrl: process.env.METRICS_API_BASE_URL,
-    dashboardPaths: {
-      collaborator: process.env.METRICS_API_COLLABORATOR_PATH,
-      manager: process.env.METRICS_API_MANAGER_PATH,
-      'company-admin': process.env.METRICS_API_COMPANY_ADMIN_PATH,
-    },
   });
-  const dashboardQueries = new Map(
-    [...DASHBOARD_VIEWS.entries()].map(([path, view]) => [path, createGetDashboard(apiClient, view)]),
-  );
+  const dashboardQueries = new Map(DASHBOARD_PATHS.map((path) => [path, createGetDashboard(apiClient, {
+    now,
+    allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
+  })]));
   const organizationApi = organizationApiOverride ?? createOrganizationApiClient({
     baseUrl: process.env.BACKEND_API_BASE_URL ?? 'http://localhost:8080',
   });
@@ -67,7 +64,6 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
       return;
     }
 
-    const view = DASHBOARD_VIEWS.get(requestUrl.pathname);
     const isAdminOrganizationRoute = ['/api/bff/admin/people', '/api/bff/admin/departments']
       .some((prefix) => requestUrl.pathname === prefix || requestUrl.pathname.startsWith(`${prefix}/`))
       || /^\/api\/bff\/admin\/companies\/[^/]+\/managers(?:\/[^/]+)?$/.test(requestUrl.pathname);
@@ -167,18 +163,17 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
       return;
     }
 
-    if (request.method !== 'GET' || !view) {
+    const dashboardQuery = dashboardQueries.get(requestUrl.pathname);
+    if (request.method !== 'GET' || !dashboardQuery) {
       sendJson(response, 404, { code: 'NOT_FOUND', message: 'Recurso não encontrado.' });
       return;
     }
 
     try {
-      const dashboard = await dashboardQueries.get(requestUrl.pathname)({
+      const dashboard = await dashboardQuery({
         searchParams: requestUrl.searchParams,
         authorization: request.headers.authorization,
       });
-      // The upstream owns the response contract and its data provenance. Do not
-      // label the data here because the BFF cannot tell whether it is synthetic.
       sendJson(response, 200, dashboard);
     } catch (error) {
       const status = Number.isInteger(error?.status) ? error.status : 500;

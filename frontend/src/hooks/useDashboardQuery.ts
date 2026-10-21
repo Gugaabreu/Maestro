@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../services/api';
-import type { DashboardData, DashboardPeriod } from '../services/dashboards';
+import type { DashboardData, DashboardFilters } from '../services/dashboards';
 
-export type DashboardLoader = (period: DashboardPeriod, signal?: AbortSignal) => Promise<DashboardData>;
+export type DashboardLoader = (filters: DashboardFilters, signal?: AbortSignal) => Promise<DashboardData>;
 
 export interface DashboardFailure {
   title: string;
@@ -37,7 +37,8 @@ export function dashboardFailure(error: unknown, possessive = false): DashboardF
   };
 }
 
-export function useDashboardQuery(load: DashboardLoader, period: DashboardPeriod) {
+export function useDashboardQuery(load: DashboardLoader, filters: DashboardFilters) {
+  const requestFilters = useMemo(() => ({ ...filters }), [filters.period, filters.departmentId, filters.toolId, filters.companyId]);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +54,7 @@ export function useDashboardQuery(load: DashboardLoader, period: DashboardPeriod
     setLoading(true);
     setError(null);
     try {
-      const result = await load(period, controller.signal);
+      const result = await load(requestFilters, controller.signal);
       if (!controller.signal.aborted && sequence === requestSequence.current) {
         setDashboard(result);
       }
@@ -67,7 +68,7 @@ export function useDashboardQuery(load: DashboardLoader, period: DashboardPeriod
         setLoading(false);
       }
     }
-  }, [load, period]);
+  }, [load, requestFilters]);
 
   useEffect(() => {
     void loadDashboard();

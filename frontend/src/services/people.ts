@@ -85,8 +85,8 @@ export function listPeople(filters: PeopleFilters, signal?: AbortSignal) {
   return apiRequest<PeoplePage>(`/api/bff/admin/people?${params}`, { signal });
 }
 
-export function getPeopleCatalogs() {
-  return apiRequest<PeopleCatalogs>('/api/bff/admin/people/catalogs');
+export function getPeopleCatalogs(signal?: AbortSignal) {
+  return apiRequest<PeopleCatalogs>('/api/bff/admin/people/catalogs', { signal });
 }
 
 export function createPerson(request: SavePersonRequest) {

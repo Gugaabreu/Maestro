@@ -1,54 +1,62 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from './api';
 import { ApiError } from './api';
-import { getAdminDashboard, getCollaboratorDashboard, getManagerDashboard, parseDashboardData } from './dashboards';
+import {
+  getAdminDashboard, getCollaboratorDashboard, getManagerDashboard, getPlatformAdminDashboard, parseDashboardData,
+} from './dashboards';
 
 vi.mock('./api', async (importOriginal) => {
   const original = await importOriginal<typeof import('./api')>();
   return { ...original, apiRequest: vi.fn() };
 });
 
+const metric = {
+  metricId: 'MET-01', valor: 0, unidade: 'CHAMADAS', status: 'CONCLUSIVO',
+  cobertura: { total: 0, comDadosObrigatorios: 0, percentual: null, completa: false, observacao: 'Sem registros.' },
+};
 const validDashboard = {
-  period: 'BIMONTHLY',
-  currentPeriod: { label: 'Atual', from: '2026-08-01', to: '2026-09-30' },
-  previousPeriod: { label: 'Anterior', from: '2026-06-01', to: '2026-07-31' },
-  metrics: {
-    aiCalls: { value: 10, previousValue: 8, status: 'AVAILABLE', coveragePercent: 100 },
-    tokensPerCall: { value: 500, previousValue: 520, status: 'AVAILABLE', coveragePercent: 95 },
-    successRate: { value: 98, previousValue: 96, status: 'AVAILABLE', coveragePercent: 100 },
-  },
+  period: 'QUARTERLY', formulaVersion: '1.0-rc6', previousFormulaVersion: '1.0-rc6',
+  currentPeriod: { inicioInclusivo: '2026-07-01T00:00:00', fimExclusivo: '2026-10-01T00:00:00' },
+  previousPeriod: { inicioInclusivo: '2026-04-01T00:00:00', fimExclusivo: '2026-07-01T00:00:00' },
+  metrics: [{ metricId: 'MET-01', atual: metric, anterior: { ...metric, valor: 5 } }],
 };
 
 describe('serviços de dashboard via BFF', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('usa rotas BFF específicas por perfil e período selecionado', async () => {
-    await getAdminDashboard({ period: 'BIMONTHLY' });
+  it('envia período e filtros aprovados para as rotas BFF de cada perfil', async () => {
+    await getAdminDashboard({ period: 'BIMONTHLY', departmentId: 'DEP-1' });
     await getManagerDashboard({ period: 'QUARTERLY' });
     await getCollaboratorDashboard({ period: 'SEMESTERLY' });
 
-    expect(apiRequest).toHaveBeenNthCalledWith(1, '/api/bff/dashboards/company-admin?period=BIMONTHLY', expect.objectContaining({ signal: undefined, parseResponse: expect.any(Function) }));
-    expect(apiRequest).toHaveBeenNthCalledWith(2, '/api/bff/dashboards/manager?period=QUARTERLY', expect.objectContaining({ signal: undefined, parseResponse: expect.any(Function) }));
-    expect(apiRequest).toHaveBeenNthCalledWith(3, '/api/bff/dashboards/collaborator?period=SEMESTERLY', expect.objectContaining({ signal: undefined, parseResponse: expect.any(Function) }));
+    expect(apiRequest).toHaveBeenNthCalledWith(1, '/api/bff/dashboards/company-admin?period=BIMONTHLY&departmentId=DEP-1', expect.objectContaining({ parseResponse: expect.any(Function) }));
+    expect(apiRequest).toHaveBeenNthCalledWith(2, '/api/bff/dashboards/manager?period=QUARTERLY', expect.objectContaining({ parseResponse: expect.any(Function) }));
+    expect(apiRequest).toHaveBeenNthCalledWith(3, '/api/bff/dashboards/collaborator?period=SEMESTERLY', expect.objectContaining({ parseResponse: expect.any(Function) }));
   });
 
-  it('não envia parâmetros de identidade ou escopo organizacional', async () => {
-    await getCollaboratorDashboard({ period: 'BIMONTHLY' });
-
+  it('não envia parâmetros de identidade ou empresa', async () => {
+    await getCollaboratorDashboard();
     const path = vi.mocked(apiRequest).mock.calls[0][0];
-    expect(path).not.toMatch(/userId|employeeId|departmentId|companyId/i);
+    expect(path).not.toMatch(/userId|employeeId|companyId/i);
   });
 
-  it('valida o contrato recebido antes de entregá-lo à interface', () => {
-    expect(parseDashboardData(validDashboard)).toEqual(validDashboard);
-    expect(() => parseDashboardData({ ...validDashboard, metrics: { aiCalls: validDashboard.metrics.aiCalls } }))
-      .toThrow(ApiError);
-    expect(() => parseDashboardData({
-      ...validDashboard,
-      metrics: {
-        ...validDashboard.metrics,
-        successRate: { value: 98, previousValue: 96, status: 'AVAILABLE', coveragePercent: 120 },
-      },
-    })).toThrow('contrato de dashboard inválido');
+  it('envia a empresa selecionada somente à rota privilegiada do BFF', async () => {
+    await getPlatformAdminDashboard({ period: 'QUARTERLY', companyId: 'COMP-9' });
+    expect(apiRequest).toHaveBeenCalledWith(
+      '/api/bff/dashboards/platform-admin?period=QUARTERLY&companyId=COMP-9',
+      expect.objectContaining({ parseResponse: expect.any(Function) }),
+    );
+  });
+
+  it('valida os indicadores reais e preserva zero, cobertura e versões da fórmula', () => {
+    const parsed = parseDashboardData(validDashboard);
+    expect(parsed.period).toBe('QUARTERLY');
+    expect(parsed.metrics[0].atual?.valor).toBe(0);
+    expect(parsed.metrics[0].atual?.cobertura.total).toBe(0);
+    expect(parsed.formulaVersion).toBe('1.0-rc6');
+    expect(parseDashboardData({ ...validDashboard, metrics: [{ ...validDashboard.metrics[0], atual: { ...metric, prompt: 'segredo' } }] }).metrics[0].atual)
+      .not.toHaveProperty('prompt');
+    expect(() => parseDashboardData({ ...validDashboard, metrics: [{ ...validDashboard.metrics[0], metricId: 'MET-99' }] }))
+      .toThrow('contrato de dashboard inválido');
   });
 });

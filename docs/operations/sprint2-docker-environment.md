@@ -63,9 +63,7 @@ Variáveis relevantes do Compose:
 | `FRONTEND_PORT` | Não | `5173` | Porta HTTP do frontend no host |
 | `VITE_API_URL` | Não | vazio | Mantém `/api` na mesma origem do frontend |
 | `VITE_EMPRESA_ID` | Não | vazio | Empresa exibida pela tela; o backend valida o mesmo tenant no JWT |
-| `METRICS_API_COLLABORATOR_PATH` | Não, até a SUI-356 publicar a rota | vazio | Caminho da API de métricas usado pelo BFF para colaborador |
-| `METRICS_API_MANAGER_PATH` | Não, até a SUI-356 publicar a rota | vazio | Caminho da API de métricas usado pelo BFF para gestor |
-| `METRICS_API_COMPANY_ADMIN_PATH` | Não, até a SUI-356 publicar a rota | vazio | Caminho da API de métricas usado pelo BFF para admin da empresa |
+| `METRICS_API_BASE_URL` | Não no Compose | `http://backend:8080` | Endereço base da API de métricas consumida pelo BFF |
 | `OPENAI_API_KEY` | Não | vazio | Somente para chamada real ao provedor |
 
 As demais variáveis e valores seguros estão documentados em `backend/.env.example`.
@@ -111,9 +109,9 @@ O resultado esperado possui `status: SUCCESS`, os serviços `postgres`, `backend
 `frontend`, os três health checks ativos, `apiProxyStatus: 401`, `bffProxyStatus: 401` e o
 mesmo número de migrations aplicadas e versionadas.
 
-Os caminhos upstream dos dashboards permanecem vazios no exemplo até a SUI-356 publicar
-as rotas oficiais. BFF e frontend ficam saudáveis, mas a consulta de cada visão responde
-`503` enquanto sua variável `METRICS_API_*_PATH` não estiver configurada.
+O BFF usa o endpoint oficial da SUI-356 e recebe a URL base do backend pelo Compose.
+Sem autenticação, a consulta responde `401`; com sessão válida, o token é encaminhado ao
+backend para validar o escopo autorizado.
 
 O mesmo smoke é executado em ambiente Linux limpo pelo workflow
 `.github/workflows/docker-environment.yml`. A validação manual local continua útil para
