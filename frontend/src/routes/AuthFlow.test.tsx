@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from './AppRoutes';
 import { SessionBootstrap } from './SessionBootstrap';
 import { useAuthStore } from '../store/authStore';
+import { dashboardApiResponse } from '../test/fixtures/dashboard';
 
 function accessToken() {
   const payload = btoa(JSON.stringify({
@@ -46,17 +47,7 @@ describe('fluxo integrado de autenticação', () => {
         }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (url.includes('/api/bff/dashboards/collaborator')) {
-        return new Response(JSON.stringify({
-          period: 'BIMONTHLY',
-          currentPeriod: { label: '01 ago – 30 set 2026', from: '2026-08-01', to: '2026-09-30' },
-          previousPeriod: { label: '01 jun – 31 jul 2026', from: '2026-06-01', to: '2026-07-31' },
-          metrics: {
-            aiCalls: { value: 18, previousValue: 15, status: 'AVAILABLE', coveragePercent: 100 },
-            tokensPerCall: { value: 340, previousValue: 360, status: 'AVAILABLE', coveragePercent: 100 },
-            successRate: { value: 95, previousValue: 93, status: 'AVAILABLE', coveragePercent: 100 },
-          },
-          dataSource: 'LIVE',
-        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify(dashboardApiResponse()), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (url.endsWith('/api/logout')) return new Response(null, { status: 204 });
       throw new Error(`Requisição inesperada no teste: ${url} ${init?.method ?? 'GET'}`);

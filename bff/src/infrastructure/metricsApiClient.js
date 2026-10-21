@@ -1,3 +1,5 @@
+const ALLOWED_METRICS = new Set(Array.from({ length: 10 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
+
 export class MetricsApiConfigurationError extends Error {
   constructor(message) {
     super(message);
@@ -14,37 +16,114 @@ export class MetricsApiResponseError extends Error {
   }
 }
 
-/** Adapter for the metrics API. The endpoint path is injected because SUI-356
- * is still defining/publishing its HTTP contract. */
-export function createMetricsApiClient({
-  baseUrl,
-  dashboardPaths = {},
-  fetchImplementation = fetch,
-  timeoutMs = 5000,
-}) {
-  return {
-    async getDashboard({ view, period, authorization }) {
-      const dashboardPath = dashboardPaths[view];
-      if (!baseUrl || !dashboardPath) {
-        throw new MetricsApiConfigurationError('A API de métricas ainda não está configurada.');
-      }
+function companyIdFromBearer(authorization) {
+  try {
+    const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!token) throw new Error('Bearer ausente');
+    const parts = token.split('.');
+    if (parts.length !== 3) throw new Error('JWT inválido');
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    const companyId = payload.company_id;
+    if (typeof companyId !== 'string' || !companyId.trim() || companyId.length > 64) {
+      throw new Error('Empresa ausente');
+    }
+    return companyId;
+  } catch {
+    throw new MetricsApiResponseError('A sessão não contém uma empresa válida.', 401);
+  }
+}
 
-      let target;
+function validateMetric(metric) {
+  if (!metric || typeof metric !== 'object' || Array.isArray(metric)
+    || typeof metric.metricId !== 'string' || !ALLOWED_METRICS.has(metric.metricId)
+    || !(metric.valor === null || (typeof metric.valor === 'number' && Number.isFinite(metric.valor)))
+    || typeof metric.unidade !== 'string'
+    || !['CONCLUSIVO', 'INCONCLUSIVO'].includes(metric.status)
+    || (metric.status === 'CONCLUSIVO' && metric.valor === null)
+    || (metric.status === 'INCONCLUSIVO' && metric.valor !== null)
+    || !metric.cobertura || typeof metric.cobertura !== 'object' || Array.isArray(metric.cobertura)) {
+    throw new MetricsApiResponseError('A API de métricas retornou um formato incompatível.');
+  }
+  const coverage = metric.cobertura;
+  if (!Number.isInteger(coverage.total) || coverage.total < 0
+    || !Number.isInteger(coverage.comDadosObrigatorios) || coverage.comDadosObrigatorios < 0
+    || coverage.comDadosObrigatorios > coverage.total
+    || !(coverage.percentual === null || (typeof coverage.percentual === 'number' && Number.isFinite(coverage.percentual)))
+    || (coverage.percentual !== null && (coverage.percentual < 0 || coverage.percentual > 100))
+    || typeof coverage.completa !== 'boolean'
+    || !(coverage.observacao === null || typeof coverage.observacao === 'string')) {
+    throw new MetricsApiResponseError('A API de métricas retornou uma cobertura inválida.');
+  }
+
+  // Explicit field allowlist: prompt, response, identifiers, and future upstream
+  // fields can never leak through this adapter to the browser.
+  return {
+    metricId: metric.metricId,
+    valor: metric.valor,
+    unidade: metric.unidade,
+    status: metric.status,
+    cobertura: {
+      total: coverage.total,
+      comDadosObrigatorios: coverage.comDadosObrigatorios,
+      percentual: coverage.percentual,
+      completa: coverage.completa,
+      observacao: coverage.observacao,
+    },
+  };
+}
+
+function validateResponse(body, requestedRange) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || typeof body.formulaVersion !== 'string' || !body.formulaVersion.trim()
+    || !body.periodo || typeof body.periodo !== 'object'
+    || body.periodo.inicioInclusivo !== requestedRange.inicio
+    || body.periodo.fimExclusivo !== requestedRange.fim
+    || !Array.isArray(body.metricas)) {
+    throw new MetricsApiResponseError('A API de métricas retornou um contrato incompatível com a consulta.');
+  }
+
+  const metrics = body.metricas.map(validateMetric);
+  if (new Set(metrics.map((metric) => metric.metricId)).size !== metrics.length) {
+    throw new MetricsApiResponseError('A API de métricas retornou indicadores duplicados.');
+  }
+  return {
+    formulaVersion: body.formulaVersion,
+    periodo: {
+      inicioInclusivo: body.periodo.inicioInclusivo,
+      fimExclusivo: body.periodo.fimExclusivo,
+    },
+    metricas: metrics,
+  };
+}
+
+export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, timeoutMs = 5000 }) {
+  return {
+    async getMetrics({ authorization, range, filters = {}, companyId: requestedCompanyId }) {
+      if (!baseUrl) throw new MetricsApiConfigurationError('Configure METRICS_API_BASE_URL para conectar à API.');
+
+      let base;
       try {
-        target = new URL(dashboardPath, baseUrl);
+        base = new URL(baseUrl);
+        if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) throw new Error('URL inválida');
       } catch {
         throw new MetricsApiConfigurationError('A configuração da API de métricas é inválida.');
       }
-      target.searchParams.set('period', period);
+
+      const companyId = requestedCompanyId ?? companyIdFromBearer(authorization);
+      if (typeof companyId !== 'string' || !companyId.trim() || companyId.length > 64) {
+        throw new MetricsApiResponseError('A empresa selecionada é inválida.', 400);
+      }
+      const target = new URL(`/api/v1/empresas/${encodeURIComponent(companyId)}/metricas`, base);
+      target.searchParams.set('inicio', range.inicio);
+      target.searchParams.set('fim', range.fim);
+      if (filters.departmentId) target.searchParams.set('departamentoId', filters.departmentId);
+      if (filters.toolId) target.searchParams.set('ferramentaId', filters.toolId);
 
       let response;
       try {
         response = await fetchImplementation(target, {
           method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            Authorization: authorization,
-          },
+          headers: { Accept: 'application/json', Authorization: authorization },
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch {
@@ -54,9 +133,10 @@ export function createMetricsApiClient({
       if (response.status === 401 || response.status === 403) {
         throw new MetricsApiResponseError('A API de métricas recusou a consulta.', response.status);
       }
-      if (!response.ok) {
-        throw new MetricsApiResponseError('Não foi possível consultar as métricas.', 502);
+      if (response.status === 400 || response.status === 422) {
+        throw new MetricsApiResponseError('A API recusou os filtros enviados.', 400);
       }
+      if (!response.ok) throw new MetricsApiResponseError('Não foi possível consultar as métricas.', 502);
 
       let body;
       try {
@@ -64,12 +144,7 @@ export function createMetricsApiClient({
       } catch {
         throw new MetricsApiResponseError('A API de métricas retornou uma resposta inválida.');
       }
-
-      if (!body || typeof body !== 'object' || Array.isArray(body)) {
-        throw new MetricsApiResponseError('A API de métricas retornou um formato incompatível.');
-      }
-
-      return body;
+      return validateResponse(body, range);
     },
   };
 }
