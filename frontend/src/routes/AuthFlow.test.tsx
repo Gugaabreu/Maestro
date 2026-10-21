@@ -64,8 +64,13 @@ describe('fluxo integrado de autenticação', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     await screen.findByText('Empresa Teste');
+    expect(await screen.findByText('Chamadas de IA')).toBeInTheDocument();
     const profileMenu = screen.getByRole('button', { name: 'Abrir menu de Pessoa Teste' });
     expect(useAuthStore.getState().token).toBeTruthy();
+    const dashboardCall = fetchMock.mock.calls.find(([input]) => String(input).includes('/api/bff/dashboards/collaborator'));
+    expect(dashboardCall).toBeDefined();
+    expect(String(dashboardCall?.[0])).not.toMatch(/employeeId|userId/i);
+    expect(new Headers(dashboardCall?.[1]?.headers).get('Authorization')).toBe(`Bearer ${useAuthStore.getState().token}`);
     fireEvent.click(profileMenu);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
 

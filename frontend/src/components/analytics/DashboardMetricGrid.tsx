@@ -71,8 +71,10 @@ function MetricCard({ metric, data }: { metric: DashboardMetric; data: Dashboard
   );
 }
 
-export function DashboardMetricGrid({ data }: { data: DashboardData }) {
-  if (data.metrics.length === 0) {
+export function DashboardMetricGrid({ data, metricIds }: { data: DashboardData; metricIds?: readonly string[] }) {
+  const metrics = metricIds ? data.metrics.filter((metric) => metricIds.includes(metric.metricId)) : data.metrics;
+
+  if (metrics.length === 0) {
     return (
       <div role="status" className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
         A API não retornou indicadores para este escopo e período.
@@ -86,7 +88,7 @@ export function DashboardMetricGrid({ data }: { data: DashboardData }) {
         {data.currentPeriod.label} · comparação: {data.previousPeriod.label} · fórmula {data.formulaVersion}
       </p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {data.metrics.map((metric) => <MetricCard key={metric.metricId} metric={metric} data={data} />)}
+        {metrics.map((metric) => <MetricCard key={metric.metricId} metric={metric} data={data} />)}
       </div>
     </>
   );
