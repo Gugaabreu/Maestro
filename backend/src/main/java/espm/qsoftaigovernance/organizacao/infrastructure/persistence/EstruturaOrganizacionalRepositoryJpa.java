@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 import java.util.function.Supplier;
 
 @Repository
@@ -52,6 +53,25 @@ public class EstruturaOrganizacionalRepositoryJpa implements EstruturaOrganizaci
     @Override
     public Optional<Empresa> consultarEmpresa(String id) {
         return empresas.findById(id).map(EstruturaOrganizacionalRepositoryJpa::mapear);
+    }
+
+    @Override
+    public List<Empresa> listarEmpresas() {
+        return empresas.findAll(org.springframework.data.domain.Sort.by("nome")).stream()
+                .map(EstruturaOrganizacionalRepositoryJpa::mapear)
+                .toList();
+    }
+
+    @Override
+    public void excluirEmpresa(String id) {
+        if (!empresas.existsById(id)) {
+            throw naoEncontrado("Empresa");
+        }
+        persistir(() -> {
+            empresas.deleteById(id);
+            empresas.flush();
+            return null;
+        });
     }
 
     @Override
