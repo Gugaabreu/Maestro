@@ -1,0 +1,13 @@
+{
+  "fonte": "C:\\Users\\rodrigo.neiland\\OneDrive - ESPM\\Documentos\\ESPM\\4sem\\Projeto-Integrado-IV\\backend\\R_Exportado",
+  "cutoff": "2026-07-31T00:00:00",
+  "periodo_demanda_inicio": "2026-06-01",
+  "periodo_demanda_fim": "2026-06-30",
+  "criterio_beneficio": "Soma de request_count com request_status=success no último mês completo.",
+  "regra_licenciamento": "Somente ferramentas derivadas de licensing_type=POR USUARIO (ASSINATURA).",
+  "restricoes": [
+    "Uma licença simulada por colaborador.",
+    "Capacidade por empresa e ferramenta limitada aos assentos ativos e válidos, com variação por cenário.",
+    "Somente colaborador ativo, ferramenta aprovada e departamento autorizado."
+  ]
+}
