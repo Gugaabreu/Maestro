@@ -1,8 +1,9 @@
-import { CalendarRange, RefreshCw, ShieldCheck } from 'lucide-react';
+import { CalendarRange, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { DashboardMetricGrid } from './DashboardMetricGrid';
 import { dashboardFailure, type DashboardLoader, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import type { DashboardPeriod } from '../../services/dashboards';
+import { downloadDashboardCsv } from '../../services/dashboardCsv';
 
 const periods: Array<{ value: DashboardPeriod; label: string }> = [
   { value: 'BIMONTHLY', label: 'Bimestre (2 meses)' },
@@ -83,7 +84,15 @@ export function ScopedDashboard({
           {failure.retry && <button type="button" onClick={() => void retry()} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white"><RefreshCw size={15} aria-hidden="true" /> Tentar novamente</button>}
         </div>
       ) : dashboard ? (
-        <div className="mt-5"><DashboardMetricGrid data={dashboard} /></div>
+        <div className="mt-5">
+          <div className="mb-3 flex justify-end">
+            <button type="button" onClick={() => downloadDashboardCsv(dashboard)}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-maestro-navy hover:bg-slate-50">
+              <Download size={16} aria-hidden="true" /> Baixar indicadores em CSV
+            </button>
+          </div>
+          <DashboardMetricGrid data={dashboard} />
+        </div>
       ) : null}
     </section>
   );

@@ -18,10 +18,9 @@ export function ManagerDashboard() {
       <ScopedDashboard
         eyebrow="Indicadores da equipe"
         title="Visão do departamento"
-        description="Acompanhe o uso de inteligência artificial apenas nos departamentos atribuídos ao seu perfil."
+        description="Acompanhe os indicadores agregados do seu departamento."
         scopeLabel="Escopo definido pela sessão"
         load={load}
-        allowDepartmentFilter
       />
     </AppShell>
   );

@@ -30,6 +30,7 @@ describe('ManagerDashboard', () => {
 
     expect(await screen.findByText(/45 chamadas/)).toBeInTheDocument();
     expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'BIMONTHLY' }, expect.any(AbortSignal));
+    expect(screen.queryByLabelText('Departamento (opcional)')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'SEMESTERLY' } });
     expect(dashboards.getManagerDashboard).toHaveBeenLastCalledWith(
