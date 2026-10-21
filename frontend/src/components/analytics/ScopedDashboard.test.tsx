@@ -17,6 +17,10 @@ describe('ScopedDashboard', () => {
     const load = vi.fn().mockResolvedValue(dashboard);
     renderDashboard(load);
     expect(await screen.findByText(/120 chamadas/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sinais objetivos de atenção' })).toBeInTheDocument();
+    expect(screen.getByText('Regra: Sinalizar quando a taxa ou o volume for maior que zero.')).toBeInTheDocument();
+    expect(screen.getAllByText(/Aumento de 1 p\.p\. em relação ao período anterior/)).toHaveLength(4);
+    expect(screen.getByText(/não recomendam ações/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
     expect(load).toHaveBeenLastCalledWith({ period: 'QUARTERLY' }, expect.any(AbortSignal));
     expect(await screen.findByText(/comparação: 01\/06\/2026 a 31\/07\/2026/)).toBeInTheDocument();
@@ -42,6 +46,16 @@ describe('ScopedDashboard', () => {
     expect(await screen.findByText(/0 chamadas/)).toBeInTheDocument();
     expect(screen.getByText('Inconclusivo')).toBeInTheDocument();
     expect(screen.getByText(/Sem registros válidos suficientes neste período/)).toBeInTheDocument();
+    expect(screen.getByText(/0 de 0 registros com dados obrigatórios/)).toBeInTheDocument();
+  });
+
+  it('apresenta uma fonte ausente como sinal desconhecido com a regra visível', async () => {
+    const withoutSecurityMetric = dashboardFixture({ metrics: dashboard.metrics.filter((metric) => metric.metricId !== 'MET-10') });
+    const load = vi.fn().mockResolvedValue(withoutSecurityMetric);
+    renderDashboard(load);
+    expect(await screen.findByText('Indicador não retornado pela API')).toBeInTheDocument();
+    expect(screen.getByText('Regra: Sinalizar quando o indicador for maior que zero.')).toBeInTheDocument();
+    expect(screen.getByText('Cobertura indisponível')).toBeInTheDocument();
   });
 
   it('trata acesso negado sem manter dados nem oferecer repetição', async () => {

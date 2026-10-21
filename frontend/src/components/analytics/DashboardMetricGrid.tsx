@@ -1,9 +1,10 @@
 import {
-  Activity, BadgeDollarSign, CheckCircle2, CircleHelp, CircleDollarSign, Gauge,
-  ShieldAlert, Sparkles, TriangleAlert, UsersRound,
+  Activity, ArrowDownRight, ArrowUpRight, BadgeDollarSign, CheckCircle2, CircleHelp, CircleDollarSign, Gauge,
+  Minus, ShieldAlert, Sparkles, TriangleAlert, UsersRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { DashboardData, DashboardMetric, MetricSnapshot } from '../../services/dashboards';
+import { deriveMetricTrend } from './dashboardInsights';
 
 const definitions: Record<string, { title: string; description: string; icon: LucideIcon }> = {
   'MET-01': { title: 'Chamadas de IA', description: 'Quantidade de chamadas registradas no período.', icon: Activity },
@@ -31,14 +32,22 @@ function formatValue(metric: MetricSnapshot | null) {
   return value;
 }
 
-function MetricCard({ metric, data }: { metric: DashboardMetric; data: DashboardData }) {
+function MetricCard({ metric, data, showTrend }: { metric: DashboardMetric; data: DashboardData; showTrend: boolean }) {
   const definition = definitions[metric.metricId];
   if (!definition) return null;
   const Icon = definition.icon;
   const current = metric.atual;
   const currentValueIsValid = current?.status === 'CONCLUSIVO' && current.valor !== null;
   const priorValue = formatValue(metric.anterior);
-  const currentCoverage = current?.cobertura.percentual;
+  const coverageLabel = current
+    ? current.cobertura.percentual !== null
+      ? `Cobertura ${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(current.cobertura.percentual)}%`
+      : `${current.cobertura.comDadosObrigatorios} de ${current.cobertura.total} registros com dados obrigatórios`
+    : null;
+  const trend = deriveMetricTrend(metric);
+  const TrendIcon = trend.direction === 'increase' ? ArrowUpRight
+    : trend.direction === 'decrease' ? ArrowDownRight
+      : trend.direction === 'same' ? Minus : CircleHelp;
 
   return (
     <article className="flex min-h-52 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -46,9 +55,9 @@ function MetricCard({ metric, data }: { metric: DashboardMetric; data: Dashboard
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-maestro-teal/10 text-maestro-teal">
           <Icon size={19} aria-hidden="true" />
         </span>
-        {currentCoverage !== null && currentCoverage !== undefined && (
+        {coverageLabel && (
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
-            Cobertura {new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(currentCoverage)}%
+            {coverageLabel}
           </span>
         )}
       </div>
@@ -57,6 +66,12 @@ function MetricCard({ metric, data }: { metric: DashboardMetric; data: Dashboard
         {formatValue(current)}
       </p>
       <p className="mt-2 text-xs leading-5 text-slate-500">{definition.description}</p>
+      {showTrend && (
+        <p className={`mt-2 flex items-start gap-1.5 text-xs leading-5 ${trend.available ? 'text-slate-600' : 'text-slate-400'}`}>
+          <TrendIcon size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{trend.text}</span>
+        </p>
+      )}
       {current && !currentValueIsValid && (
         <p className="mt-2 text-xs text-amber-700">
           {current.cobertura.total === 0 ? 'Sem registros válidos suficientes neste período.' : 'A API não conseguiu concluir este indicador.'}
@@ -71,7 +86,7 @@ function MetricCard({ metric, data }: { metric: DashboardMetric; data: Dashboard
   );
 }
 
-export function DashboardMetricGrid({ data, metricIds }: { data: DashboardData; metricIds?: readonly string[] }) {
+export function DashboardMetricGrid({ data, metricIds, showTrends = false }: { data: DashboardData; metricIds?: readonly string[]; showTrends?: boolean }) {
   const metrics = metricIds ? data.metrics.filter((metric) => metricIds.includes(metric.metricId)) : data.metrics;
 
   if (metrics.length === 0) {
@@ -88,7 +103,7 @@ export function DashboardMetricGrid({ data, metricIds }: { data: DashboardData; 
         {data.currentPeriod.label} · comparação: {data.previousPeriod.label} · fórmula {data.formulaVersion}
       </p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {metrics.map((metric) => <MetricCard key={metric.metricId} metric={metric} data={data} />)}
+        {metrics.map((metric) => <MetricCard key={metric.metricId} metric={metric} data={data} showTrend={showTrends} />)}
       </div>
     </>
   );
