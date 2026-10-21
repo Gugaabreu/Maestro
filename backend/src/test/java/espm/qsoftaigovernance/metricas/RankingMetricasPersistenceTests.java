@@ -1,7 +1,9 @@
 package espm.qsoftaigovernance.metricas;
 
 import espm.qsoftaigovernance.metricas.application.ConsultaRanking;
+import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.PesosRanking;
+import espm.qsoftaigovernance.metricas.application.spi.MetricasMvpRepository;
 import espm.qsoftaigovernance.metricas.application.spi.PesosRankingRepository;
 import espm.qsoftaigovernance.metricas.application.spi.RankingMetricasRepository;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional
 class RankingMetricasPersistenceTests {
     @Autowired RankingMetricasRepository repository;
+    @Autowired MetricasMvpRepository metricasMvpRepository;
     @Autowired PesosRankingRepository pesosRepository;
     @Autowired JdbcTemplate jdbc;
 
@@ -37,13 +40,20 @@ class RankingMetricasPersistenceTests {
     void calculaMetricasConhecidasPorColaboradorSemMisturarOutroTenant() {
         inserirEstrutura("RANK-C1", "RANK-D1", "RANK-E1", "RANK-T", "RANK-M");
         inserirEstrutura("RANK-C2", "RANK-D2", "RANK-E2", "RANK-T2", "RANK-M2");
+        inserirFuncionario("RANK-C1", "RANK-D1", "RANK-GESTOR");
+        inserirUsuario("RANK-C1", "RANK-GESTOR", "MANAGER");
+        jdbc.update("INSERT INTO departments (department_id, company_id, department_name, department_name_normalized) VALUES (?, ?, ?, ?)",
+                "RANK-D3", "RANK-C1", "RANK-D3", "rank-d3");
+        inserirFuncionario("RANK-C1", "RANK-D3", "RANK-E3");
         aprovar("RANK-C1", "RANK-D1", "RANK-T");
         aprovar("RANK-C2", "RANK-D2", "RANK-T2");
-        inserirUso("RANK-U1", "RANK-C1", "RANK-D1", "RANK-E1", "RANK-T", "RANK-M", 2, 21, 10, "success");
+        inserirUso("RANK-U1", "RANK-C1", "RANK-D1", "RANK-E1", "RANK-T", "RANK-M", 2, 21, 10, " success ");
+        inserirUso("RANK-UG", "RANK-C1", "RANK-D1", "RANK-GESTOR", "RANK-T", "RANK-M", 1, 50, 10, "success");
+        inserirUso("RANK-U3", "RANK-C1", "RANK-D3", "RANK-E3", "RANK-T", "RANK-M", 1, 40, 10, "success");
         inserirUso("RANK-U2", "RANK-C2", "RANK-D2", "RANK-E2", "RANK-T2", "RANK-M2", 1, 99, 1, "error");
 
         var itens = repository.listar("RANK-C1", new ConsultaRanking(
-                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 8, 1, 0, 0), null));
+                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 8, 1, 0, 0), "RANK-D1"));
 
         assertThat(itens).singleElement().satisfies(item -> {
             assertThat(item.funcionarioId()).isEqualTo("RANK-E1");
@@ -54,6 +64,11 @@ class RankingMetricasPersistenceTests {
             assertThat(item.met04Completa()).isTrue();
             assertThat(item.met09Completa()).isTrue();
         });
+        var resumoOficial = metricasMvpRepository.resumir("RANK-C1", new ConsultaMetricasSeguranca(
+                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 8, 1, 0, 0),
+                null, "RANK-D1", "RANK-E1"));
+        assertThat(resumoOficial.chamadas()).isEqualTo(2);
+        assertThat(resumoOficial.chamadasComSucesso()).isEqualTo(2);
     }
 
     @Test
@@ -75,12 +90,23 @@ class RankingMetricasPersistenceTests {
         inserirEmpresa(empresa);
         jdbc.update("INSERT INTO departments (department_id, company_id, department_name, department_name_normalized) VALUES (?, ?, ?, ?)",
                 departamento, empresa, departamento, departamento.toLowerCase());
+        inserirFuncionario(empresa, departamento, funcionario);
+        jdbc.update("INSERT INTO ai_tools VALUES (?, ?, 'Fornecedor', 'IA', 'Uso')", ferramenta, ferramenta);
+        jdbc.update("INSERT INTO ai_models VALUES (?, ?, ?, 'Familia', 0, 0)", modelo, ferramenta, modelo);
+    }
+
+    private void inserirFuncionario(String empresa, String departamento, String funcionario) {
         jdbc.update("""
                 INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority, hire_date, cost_center, active)
                 VALUES (?, ?, ?, 'Analista', 'Pleno', DATE '2026-01-01', 'CC', TRUE)
                 """, funcionario, empresa, departamento);
-        jdbc.update("INSERT INTO ai_tools VALUES (?, ?, 'Fornecedor', 'IA', 'Uso')", ferramenta, ferramenta);
-        jdbc.update("INSERT INTO ai_models VALUES (?, ?, ?, 'Familia', 0, 0)", modelo, ferramenta, modelo);
+    }
+
+    private void inserirUsuario(String empresa, String funcionario, String papel) {
+        jdbc.update("""
+                INSERT INTO auth_users (user_id, company_id, email_normalized, password_hash, active, access_role, full_name)
+                VALUES (?, ?, ?, 'hash', TRUE, ?, ?)
+                """, funcionario, empresa, funcionario.toLowerCase() + "@example.com", papel, funcionario);
     }
 
     private void aprovar(String empresa, String departamento, String ferramenta) {

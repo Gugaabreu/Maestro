@@ -27,7 +27,7 @@ class RankingMetricasServiceTests {
     );
 
     @Test
-    void normalizaMet09ComDirecaoInversaEAtribuiDesempateDeterministico() {
+    void normalizaMet09ComDirecaoInversa() {
         var repositorio = mock(RankingMetricasRepository.class);
         var pesos = mock(PesosRankingRepository.class);
         var escopo = mock(EscopoEmpresaUseCase.class);
@@ -44,6 +44,26 @@ class RankingMetricasServiceTests {
         assertThat(resultado.colaboradores().getFirst().pontuacaoFinal()).isEqualByComparingTo("1.00000000");
         assertThat(resultado.colaboradores().get(1).pontuacaoFinal()).isEqualByComparingTo("0.28571429");
         assertThat(resultado.colaboradores().getFirst().dentroDoTop()).isTrue();
+    }
+
+    @Test
+    void desempataPontuacoesIguaisPeloIdentificadorDoFuncionario() {
+        var repositorio = mock(RankingMetricasRepository.class);
+        var pesos = mock(PesosRankingRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirConsultaRanking("EMP", null)).thenReturn(contextoEmpresa());
+        when(pesos.consultar("EMP")).thenReturn(Optional.of(new PesosRanking(3, 3, 3, true)));
+        when(repositorio.listar(eq("EMP"), any())).thenReturn(List.of(
+                dados("FUNC-B", "Bia", "20", "90", "10"),
+                dados("FUNC-A", "Ana", "20", "90", "10")
+        ));
+
+        var resultado = service(repositorio, pesos, escopo).consultarRanking("EMP", CONSULTA);
+
+        assertThat(resultado.colaboradores()).extracting(item -> item.funcionarioId())
+                .containsExactly("FUNC-A", "FUNC-B");
+        assertThat(resultado.colaboradores()).extracting(item -> item.pontuacaoFinal())
+                .allMatch(pontuacao -> pontuacao.compareTo(BigDecimal.ONE) == 0);
     }
 
     @Test
@@ -68,21 +88,26 @@ class RankingMetricasServiceTests {
     }
 
     @Test
-    void calculaTopDoisComVinteColaboradoresElegiveis() {
+    void calculaQuantidadeDePosicoesNosLimitesDeCadaFaixa() {
         var repositorio = mock(RankingMetricasRepository.class);
         var pesos = mock(PesosRankingRepository.class);
         var escopo = mock(EscopoEmpresaUseCase.class);
         when(escopo.exigirConsultaRanking("EMP", null)).thenReturn(contextoEmpresa());
         when(pesos.consultar("EMP")).thenReturn(Optional.of(new PesosRanking(3, 3, 3, true)));
-        var colaboradores = java.util.stream.IntStream.range(0, 20)
-                .mapToObj(indice -> dados(String.format("FUNC-%02d", indice), "Nome", String.valueOf(indice + 1), "90", "1"))
-                .toList();
-        when(repositorio.listar(eq("EMP"), any())).thenReturn(colaboradores);
+        var service = service(repositorio, pesos, escopo);
+        for (var caso : List.of(new int[]{1, 1}, new int[]{19, 1}, new int[]{20, 2}, new int[]{39, 2},
+                new int[]{40, 3}, new int[]{59, 3}, new int[]{60, 4})) {
+            var colaboradores = java.util.stream.IntStream.range(0, caso[0])
+                    .mapToObj(indice -> dados(String.format("FUNC-%02d", indice), "Nome",
+                            String.valueOf(indice + 1), "90", "1"))
+                    .toList();
+            when(repositorio.listar(eq("EMP"), any())).thenReturn(colaboradores);
 
-        var resultado = service(repositorio, pesos, escopo).consultarRanking("EMP", CONSULTA);
+            var resultado = service.consultarRanking("EMP", CONSULTA);
 
-        assertThat(resultado.quantidadePosicoes()).isEqualTo(2);
-        assertThat(resultado.colaboradores()).filteredOn(item -> item.dentroDoTop()).hasSize(2);
+            assertThat(resultado.quantidadePosicoes()).isEqualTo(caso[1]);
+            assertThat(resultado.colaboradores()).filteredOn(item -> item.dentroDoTop()).hasSize(caso[1]);
+        }
     }
 
     @Test
@@ -160,6 +185,19 @@ class RankingMetricasServiceTests {
     }
 
     @Test
+    void exigeDepartamentoParaRankingAdministrativo() {
+        var repositorio = mock(RankingMetricasRepository.class);
+        var pesos = mock(PesosRankingRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirConsultaRanking("EMP", null))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
+
+        assertThatThrownBy(() -> service(repositorio, pesos, escopo).consultarRanking("EMP", CONSULTA))
+                .isInstanceOf(espm.qsoftaigovernance.metricas.application.RankingInvalidoException.class)
+                .hasMessageContaining("departamento");
+    }
+
+    @Test
     void informaTodasAsMetricasPendentesEZeroPosicoesSemElegiveis() {
         var repositorio = mock(RankingMetricasRepository.class);
         var pesos = mock(PesosRankingRepository.class);
@@ -184,7 +222,7 @@ class RankingMetricasServiceTests {
     }
 
     private static EscopoEmpresaUseCase.ContextoMetricas contextoEmpresa() {
-        return new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null);
+        return new EscopoEmpresaUseCase.ContextoMetricas(null, "DEP", null, null);
     }
 
     private static RankingMetricasService service(RankingMetricasRepository repositorio, PesosRankingRepository pesos,

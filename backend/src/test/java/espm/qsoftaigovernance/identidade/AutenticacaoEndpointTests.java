@@ -253,6 +253,9 @@ class AutenticacaoEndpointTests {
         jdbcTemplate.update("DELETE FROM department_managers WHERE manager_id = ?", usuarioId());
         jdbcTemplate.update("UPDATE auth_users SET access_role = 'TENANT_ADMIN' WHERE user_id = ?", usuarioId());
         var tokenAdministrador = corpo(login(email(), SENHA)).get("accessToken").asString();
+        assertThat(get(caminho, tokenAdministrador).statusCode()).isEqualTo(400);
+        assertThat(get(caminho + "&departamentoId=" + departamentoId(), tokenAdministrador).statusCode())
+                .isEqualTo(200);
         var pesosInvalidos = json.createObjectNode().put("met03", 0).put("met04", 4).put("met09", 1);
         assertThat(put("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenAdministrador, pesosInvalidos).statusCode())
                 .isEqualTo(400);
@@ -261,6 +264,21 @@ class AutenticacaoEndpointTests {
         assertThat(respostaPesos.statusCode()).isEqualTo(200);
         assertThat(respostaPesos.body()).contains("\"met03\":5", "\"configurado\":true");
         assertThat(get(caminho.replace(empresaId(), prefixo + "-OUTRA"), tokenAdministrador).statusCode()).isEqualTo(403);
+
+        var tokenPlataforma = corpo(login(EMAIL_ADMIN_GLOBAL, SENHA_ADMIN_GLOBAL))
+                .get("accessToken").asString();
+        assertThat(get(caminho + "&departamentoId=" + departamentoId(), tokenPlataforma).statusCode())
+                .isEqualTo(200);
+        assertThat(get("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenPlataforma).statusCode())
+                .isEqualTo(200);
+        assertThat(put("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenPlataforma, pesos).statusCode())
+                .isEqualTo(403);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM authentication_login_events
+                WHERE user_id = (SELECT user_id FROM auth_users WHERE email_normalized = ?)
+                  AND target_company_id = ? AND event_type = 'AUTHORIZATION' AND result = 'SUCCESS'
+                  AND origin IN ('ranking-platform-admin-scope', 'ranking-weights-platform-admin-scope')
+                """, Integer.class, EMAIL_ADMIN_GLOBAL, empresaId())).isEqualTo(2);
     }
 
     @Test

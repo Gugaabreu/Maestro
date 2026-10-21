@@ -12,6 +12,7 @@ import espm.qsoftaigovernance.metricas.application.ResultadoRanking.EstadoDados;
 import espm.qsoftaigovernance.metricas.application.spi.PesosRankingRepository;
 import espm.qsoftaigovernance.metricas.application.spi.RankingMetricasRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -50,6 +51,7 @@ public class RankingMetricasService implements RankingMetricasUseCase {
     }
 
     @Override
+    @Transactional
     public PesosRanking salvarPesos(String empresaId, PesosRanking pesosSolicitados) {
         if (pesosSolicitados == null) throw new RankingInvalidoException("Os pesos do ranking são obrigatórios.");
         escopo.exigirAdministracaoRanking(empresaId);
@@ -62,6 +64,9 @@ public class RankingMetricasService implements RankingMetricasUseCase {
     public ResultadoRanking consultarRanking(String empresaId, ConsultaRanking consultaSolicitada) {
         validarConsulta(consultaSolicitada);
         var contexto = escopo.exigirConsultaRanking(empresaId, consultaSolicitada.departamentoId());
+        if (contexto.departamentoId() == null) {
+            throw new RankingInvalidoException("O departamento é obrigatório para calcular o ranking.");
+        }
         var consultaEfetiva = new ConsultaRanking(
                 consultaSolicitada.inicioInclusivo(), consultaSolicitada.fimExclusivo(), contexto.departamentoId()
         );
