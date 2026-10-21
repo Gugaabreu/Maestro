@@ -3,26 +3,48 @@
 ## Escopo
 
 Este contrato documenta as regras de autorização implementadas no backend para os
-papéis `PLATFORM_ADMIN`, `COLLABORATOR` e `MANAGER`. `TENANT_USER` é aceito apenas
+papéis `PLATFORM_ADMIN`, `TENANT_ADMIN`, `COLLABORATOR` e `MANAGER`. `TENANT_USER` é aceito apenas
 como compatibilidade temporária para tokens emitidos antes da migration V18. Todas as rotas não listadas pela
 configuração de segurança são negadas por padrão. Login, refresh, logout e health são
 as exceções públicas já documentadas.
 
 ## Matriz de autorização
 
-| Operação | `PLATFORM_ADMIN` | `COLLABORATOR` | `MANAGER` |
-| --- | --- | --- | --- |
-| Manter empresas, departamentos, cargos e usuários | Permitido | Negado | Negado |
-| Promover, consultar, listar e transferir gerentes | Permitido | Negado | Negado |
-| Importação e consumo geral do próprio tenant | Negado | Permitido | Negado |
-| Listar e consultar funcionários do departamento gerenciado | Negado | Negado | Permitido |
-| Consultar consumo de funcionário do departamento gerenciado | Negado | Negado | Permitido |
+| Operação | `PLATFORM_ADMIN` | `TENANT_ADMIN` | `COLLABORATOR` | `MANAGER` |
+| --- | --- | --- | --- | --- |
+| Manter empresas, departamentos, cargos e usuários | Permitido | Negado | Negado | Negado |
+| Promover, consultar, listar e transferir gerentes | Permitido | Negado | Negado | Negado |
+| Importação e consumo geral do próprio tenant | Negado | Negado | Permitido | Negado |
+| Listar e consultar funcionários do departamento gerenciado | Negado | Negado | Negado | Permitido |
+| Consultar consumo de funcionário do departamento gerenciado | Negado | Negado | Negado | Permitido |
+| Consultar métricas | Permitido, por empresa alvo existente e com auditoria | Permitido, somente na empresa autenticada | Permitido, somente os próprios indicadores | Permitido, somente o departamento gerenciado |
 
 Token ausente ou inválido retorna `401`. Papel sem permissão retorna `403` antes da
 execução do caso de uso. Uma empresa diferente do claim `company_id` também retorna
 `403`. Para um `MANAGER`, departamento ou funcionário fora de seu escopo retorna `404`,
 evitando revelar a existência de recursos de outra área. Leituras retornam
 `Cache-Control: no-store`.
+
+## Consulta de métricas
+
+`GET /api/v1/empresas/{empresaId}/metricas` exige JWT e aceita os filtros opcionais
+`inicio`, `fim`, `ferramentaId` e `departamentoId`. A API nunca confia no escopo
+enviado pelo cliente: resolve-o novamente a partir do token e dos vínculos persistidos.
+
+- `COLLABORATOR`: o backend impõe o próprio `funcionarioId`; um departamento enviado
+  só é aceito se corresponder ao departamento do colaborador.
+- `MANAGER`: o backend impõe o único departamento gerenciado; outro departamento
+  informado retorna `403`.
+- `TENANT_ADMIN`: pode consultar a empresa autenticada e um departamento que pertença
+  a ela; outra empresa ou departamento retorna `403`.
+- `PLATFORM_ADMIN`: pode informar uma empresa alvo existente. Toda consulta permitida
+  é auditada como `AUTHORIZATION/SUCCESS` com origem
+  `metrics-platform-admin-scope`; uma empresa inexistente ou fora do fluxo retorna
+  `403` e é auditada como negação.
+
+Os filtros de empresa, funcionário e departamento efetivos são aplicados nas consultas
+de agregação. A resposta não expõe prompts, respostas de IA, tokens de autenticação,
+chaves ou evidências sensíveis.
 
 ## Regras de gerência
 

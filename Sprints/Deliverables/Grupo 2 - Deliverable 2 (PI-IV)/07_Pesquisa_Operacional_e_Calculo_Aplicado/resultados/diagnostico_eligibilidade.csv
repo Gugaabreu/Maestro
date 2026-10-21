@@ -1,0 +1,44 @@
+company_id,ai_tool_id,tool_name,candidatos_eligiveis,demanda_historica_sucesso
+C01,T02,Claude for Work,256,33666
+C01,T05,GitHub Copilot,183,140082
+C01,T07,Tabnine,199,146960
+C01,T08,Microsoft 365 Copilot,264,24804
+C01,T09,Notion AI,263,24258
+C02,T01,ChatGPT Enterprise,86,9927
+C02,T05,GitHub Copilot,67,58767
+C02,T07,Tabnine,68,57016
+C02,T08,Microsoft 365 Copilot,89,8255
+C03,T05,GitHub Copilot,15,11708
+C03,T07,Tabnine,17,9794
+C03,T08,Microsoft 365 Copilot,22,1698
+C03,T09,Notion AI,22,1821
+C04,T01,ChatGPT Enterprise,57,5419
+C04,T04,Microsoft Copilot Chat,62,5477
+C04,T05,GitHub Copilot,45,23001
+C04,T06,Amazon Q Developer,44,24035
+C04,T09,Notion AI,63,3410
+C05,T02,Claude for Work,13,2801
+C05,T04,Microsoft Copilot Chat,15,2527
+C05,T05,GitHub Copilot,10,9808
+C06,T08,Microsoft 365 Copilot,118,12736
+C07,T02,Claude for Work,18,2495
+C07,T04,Microsoft Copilot Chat,16,2430
+C08,T02,Claude for Work,13,2130
+C08,T08,Microsoft 365 Copilot,13,1720
+C09,T02,Claude for Work,56,3919
+C09,T04,Microsoft Copilot Chat,57,3297
+C10,T01,ChatGPT Enterprise,25,3391
+C10,T04,Microsoft Copilot Chat,23,2994
+C12,T01,ChatGPT Enterprise,68,7738
+C12,T08,Microsoft 365 Copilot,67,5778
+C13,T04,Microsoft Copilot Chat,23,2709
+C14,T03,Gemini for Google Workspace,63,10147
+C14,T09,Notion AI,61,6103
+C15,T08,Microsoft 365 Copilot,46,5194
+C15,T09,Notion AI,43,4871
+C16,T02,Claude for Work,8,928
+C16,T08,Microsoft 365 Copilot,8,740
+C17,T04,Microsoft Copilot Chat,28,6544
+C17,T09,Notion AI,27,3394
+C18,T03,Gemini for Google Workspace,44,12590
+C18,T08,Microsoft 365 Copilot,45,5980
