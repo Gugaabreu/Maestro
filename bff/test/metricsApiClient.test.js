@@ -1,73 +1,117 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  createMetricsApiClient,
-  MetricsApiConfigurationError,
-  MetricsApiResponseError,
+  createMetricsApiClient, MetricsApiConfigurationError, MetricsApiResponseError,
 } from '../src/infrastructure/metricsApiClient.js';
 
-test('encaminha período e token do usuário para a API de métricas', async () => {
+function bearer(companyId = 'TENANT-1') {
+  const payload = Buffer.from(JSON.stringify({ company_id: companyId })).toString('base64url');
+  return `Bearer e30.${payload}.assinatura`;
+}
+
+function metric(overrides = {}) {
+  return {
+    metricId: 'MET-01', valor: 0, unidade: 'CHAMADAS', status: 'CONCLUSIVO',
+    cobertura: { total: 0, comDadosObrigatorios: 0, percentual: null, completa: false, observacao: 'Sem registros.' },
+    ...overrides,
+  };
+}
+
+function responseFor(url, metrics = [metric()]) {
+  return {
+    formulaVersion: '1.0-rc6',
+    periodo: { inicioInclusivo: url.searchParams.get('inicio'), fimExclusivo: url.searchParams.get('fim') },
+    metricas: metrics,
+  };
+}
+
+const range = { inicio: '2026-08-01T00:00:00', fim: '2026-10-01T00:00:00' };
+
+test('usa o endpoint SUI-356, propaga autenticação e parâmetros de data/filtros', async () => {
   let request;
   const client = createMetricsApiClient({
-    baseUrl: 'http://metrics-api:8080',
-    dashboardPaths: { collaborator: '/api/v1/metricas/colaborador' },
+    baseUrl: 'http://backend:8080',
     fetchImplementation: async (url, options) => {
       request = { url: new URL(url), options };
-      return Response.json({ metrics: [] });
+      return Response.json(responseFor(new URL(url)));
     },
   });
-
-  const result = await client.getDashboard({
-    view: 'collaborator',
-    period: 'BIMONTHLY',
-    authorization: 'Bearer user-token',
+  const result = await client.getMetrics({
+    authorization: bearer(), range, filters: { departmentId: 'DEP-1', toolId: 'TOOL-1' },
   });
 
-  assert.equal(request.url.pathname, '/api/v1/metricas/colaborador');
-  assert.equal(request.url.searchParams.get('period'), 'BIMONTHLY');
-  assert.equal(request.options.headers.Authorization, 'Bearer user-token');
-  assert.deepEqual(result, { metrics: [] });
+  assert.equal(request.url.pathname, '/api/v1/empresas/TENANT-1/metricas');
+  assert.equal(request.url.searchParams.get('inicio'), range.inicio);
+  assert.equal(request.url.searchParams.get('fim'), range.fim);
+  assert.equal(request.url.searchParams.get('departamentoId'), 'DEP-1');
+  assert.equal(request.url.searchParams.get('ferramentaId'), 'TOOL-1');
+  assert.equal(request.options.headers.Authorization, bearer());
+  assert.equal(result.metricas[0].valor, 0);
 });
 
-test('retorna indisponibilidade segura quando endpoint ainda não foi configurado', async () => {
-  const client = createMetricsApiClient({ baseUrl: 'http://backend:8080' });
-  await assert.rejects(
-    client.getDashboard({ view: 'collaborator', period: 'BIMONTHLY', authorization: 'Bearer token' }),
-    MetricsApiConfigurationError,
-  );
-});
-
-test('preserva negação de acesso da API e não repassa erros internos do upstream', async () => {
-  const forbiddenClient = createMetricsApiClient({
-    baseUrl: 'http://backend:8080',
-    dashboardPaths: { collaborator: '/metrics' },
-    fetchImplementation: async () => new Response(null, { status: 403 }),
-  });
-  const internalErrorClient = createMetricsApiClient({
-    baseUrl: 'http://backend:8080',
-    dashboardPaths: { collaborator: '/metrics' },
-    fetchImplementation: async () => new Response('stacktrace', { status: 500 }),
-  });
-
-  await assert.rejects(
-    forbiddenClient.getDashboard({ view: 'collaborator', period: 'BIMONTHLY', authorization: 'Bearer token' }),
-    (error) => error instanceof MetricsApiResponseError && error.status === 403,
-  );
-  await assert.rejects(
-    internalErrorClient.getDashboard({ view: 'collaborator', period: 'BIMONTHLY', authorization: 'Bearer token' }),
-    (error) => error instanceof MetricsApiResponseError && error.status === 502 && !error.message.includes('stacktrace'),
-  );
-});
-
-test('rejeita resposta de sucesso que não seja um objeto JSON', async () => {
+test('remove campos não permitidos e mantém unidade, estado, cobertura e fórmula', async () => {
+  const source = metric({ prompt: 'segredo', resposta: 'segredo', pessoaId: 'P-1' });
   const client = createMetricsApiClient({
     baseUrl: 'http://backend:8080',
-    dashboardPaths: { collaborator: '/metrics' },
-    fetchImplementation: async () => Response.json([]),
+    fetchImplementation: async (url) => Response.json(responseFor(new URL(url), [source])),
   });
+  const result = await client.getMetrics({ authorization: bearer(), range });
 
-  await assert.rejects(
-    client.getDashboard({ view: 'collaborator', period: 'BIMONTHLY', authorization: 'Bearer token' }),
-    (error) => error instanceof MetricsApiResponseError && error.status === 502,
-  );
+  assert.equal(result.formulaVersion, '1.0-rc6');
+  assert.equal(result.metricas[0].unidade, 'CHAMADAS');
+  assert.equal(result.metricas[0].status, 'CONCLUSIVO');
+  assert.equal(result.metricas[0].cobertura.total, 0);
+  assert.equal('prompt' in result.metricas[0], false);
+  assert.equal('resposta' in result.metricas[0], false);
+  assert.equal('pessoaId' in result.metricas[0], false);
+});
+
+test('preserva estado inconclusivo de denominador zero sem converter null para zero', async () => {
+  const unavailable = metric({
+    valor: null, status: 'INCONCLUSIVO',
+    cobertura: { total: 4, comDadosObrigatorios: 4, percentual: 100, completa: true, observacao: 'Orçamento configurado com denominador zero.' },
+  });
+  const client = createMetricsApiClient({
+    baseUrl: 'http://backend:8080',
+    fetchImplementation: async (url) => Response.json(responseFor(new URL(url), [unavailable])),
+  });
+  const result = await client.getMetrics({ authorization: bearer(), range });
+  assert.equal(result.metricas[0].valor, null);
+  assert.equal(result.metricas[0].status, 'INCONCLUSIVO');
+});
+
+test('recusa sessão sem empresa e configuração inválida', async () => {
+  const client = createMetricsApiClient({ baseUrl: 'http://backend:8080' });
+  await assert.rejects(client.getMetrics({ authorization: bearer(''), range }),
+    (error) => error instanceof MetricsApiResponseError && error.status === 401);
+  await assert.rejects(createMetricsApiClient({ baseUrl: 'file:///tmp' }).getMetrics({ authorization: bearer(), range }),
+    MetricsApiConfigurationError);
+});
+
+test('usa a empresa explicitamente selecionada apenas para a rota privilegiada e encaminha o JWT ao backend', async () => {
+  let request;
+  const client = createMetricsApiClient({
+    baseUrl: 'http://backend:8080',
+    fetchImplementation: async (url, options) => {
+      request = { url: new URL(url), options };
+      return Response.json(responseFor(new URL(url)));
+    },
+  });
+  await client.getMetrics({ authorization: 'Bearer platform-token', companyId: 'COMP-9', range });
+
+  assert.equal(request.url.pathname, '/api/v1/empresas/COMP-9/metricas');
+  assert.equal(request.options.headers.Authorization, 'Bearer platform-token');
+});
+
+test('preserva 403 do backend e oculta mensagens internas de falha', async () => {
+  const forbidden = createMetricsApiClient({
+    baseUrl: 'http://backend:8080', fetchImplementation: async () => new Response('segredo interno', { status: 403 }),
+  });
+  await assert.rejects(forbidden.getMetrics({ authorization: bearer(), range }),
+    (error) => error instanceof MetricsApiResponseError && error.status === 403 && !error.message.includes('segredo interno'));
+
+  const invalid = createMetricsApiClient({
+    baseUrl: 'http://backend:8080', fetchImplementation: async () => Response.json({ metrics: [] }),
+  });
+  await assert.rejects(invalid.getMetrics({ authorization: bearer(), range }), MetricsApiResponseError);
 });

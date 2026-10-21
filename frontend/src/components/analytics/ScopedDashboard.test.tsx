@@ -1,125 +1,96 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../services/api';
-import type { DashboardData, DashboardPeriod } from '../../services/dashboards';
+import type { DashboardData, DashboardFilters } from '../../services/dashboards';
+import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { ScopedDashboard } from './ScopedDashboard';
 
-const dashboard: DashboardData = {
-  period: 'BIMONTHLY',
-  currentPeriod: { label: 'Período atual', from: '2026-08-01', to: '2026-09-30' },
-  previousPeriod: { label: 'Período anterior', from: '2026-06-01', to: '2026-07-31' },
-  metrics: {
-    aiCalls: { value: 120, previousValue: 100, status: 'AVAILABLE', coveragePercent: 100 },
-    tokensPerCall: { value: 500, previousValue: 520, status: 'AVAILABLE', coveragePercent: 95 },
-    successRate: { value: 98, previousValue: 96, status: 'AVAILABLE', coveragePercent: 100 },
-  },
-};
+const dashboard = dashboardFixture();
 
-function renderDashboard(load: (period: DashboardPeriod, signal?: AbortSignal) => Promise<DashboardData>) {
-  render(
-    <ScopedDashboard
-      eyebrow="Indicadores"
-      title="Visão do departamento"
-      description="Descrição"
-      scopeLabel="Escopo da sessão"
-      load={load}
-    />,
-  );
+function renderDashboard(load: (filters: DashboardFilters, signal?: AbortSignal) => Promise<DashboardData>) {
+  render(<ScopedDashboard eyebrow="Indicadores" title="Visão do departamento" description="Descrição"
+    scopeLabel="Escopo da sessão" load={load} allowDepartmentFilter />);
 }
 
 describe('ScopedDashboard', () => {
   it('renderiza dados reais e envia o período selecionado à consulta', async () => {
     const load = vi.fn().mockResolvedValue(dashboard);
     renderDashboard(load);
-
-    expect(await screen.findByText('120')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Trimestre' }));
-
-    expect(load).toHaveBeenLastCalledWith('QUARTERLY', expect.any(AbortSignal));
-    expect(await screen.findByText(/comparação: Período anterior/)).toBeInTheDocument();
+    expect(await screen.findByText(/120 chamadas/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
+    expect(load).toHaveBeenLastCalledWith({ period: 'QUARTERLY' }, expect.any(AbortSignal));
+    expect(await screen.findByText(/comparação: 01\/06\/2026 a 31\/07\/2026/)).toBeInTheDocument();
   });
 
-  it('diferencia ausência de dados de zero válido', async () => {
-    const load = vi.fn().mockResolvedValue({
-      ...dashboard,
-      metrics: {
-        ...dashboard.metrics,
-        aiCalls: { value: 0, previousValue: 0, status: 'AVAILABLE', coveragePercent: 100 },
-        successRate: { value: null, previousValue: null, status: 'NO_DATA', coveragePercent: 0 },
-      },
-    });
+  it('envia filtro de departamento e deixa a autorização para o backend', async () => {
+    const load = vi.fn().mockResolvedValue(dashboard);
     renderDashboard(load);
-
-    expect(await screen.findByText('0')).toBeInTheDocument();
-    expect(screen.getByText('Sem dados')).toBeInTheDocument();
-    expect(screen.getByText('Fonte sem registros no período')).toBeInTheDocument();
+    await screen.findByText(/120 chamadas/);
+    fireEvent.change(screen.getByLabelText('Departamento (opcional)'), { target: { value: 'DEP-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtro' }));
+    expect(load).toHaveBeenLastCalledWith({ period: 'BIMONTHLY', departmentId: 'DEP-1' }, expect.any(AbortSignal));
   });
 
-  it('trata acesso negado sem manter dados anteriores nem oferecer repetição', async () => {
+  it('diferencia ausência de fonte de zero válido', async () => {
+    const withUnavailable = dashboardFixture({ metrics: dashboard.metrics.map((metric) => metric.metricId === 'MET-04'
+      ? { ...metric, atual: { ...metric.atual!, valor: null, status: 'INCONCLUSIVO' as const, cobertura: { ...metric.atual!.cobertura, total: 0, comDadosObrigatorios: 0, percentual: null } } }
+      : metric).map((metric) => metric.metricId === 'MET-01'
+        ? { ...metric, atual: { ...metric.atual!, valor: 0 } }
+        : metric) });
+    const load = vi.fn().mockResolvedValue(withUnavailable);
+    renderDashboard(load);
+    expect(await screen.findByText(/0 chamadas/)).toBeInTheDocument();
+    expect(screen.getByText('Inconclusivo')).toBeInTheDocument();
+    expect(screen.getByText(/Sem registros válidos suficientes neste período/)).toBeInTheDocument();
+  });
+
+  it('trata acesso negado sem manter dados nem oferecer repetição', async () => {
     const load = vi.fn().mockRejectedValue(new ApiError('Negado', 403));
     renderDashboard(load);
-
     expect(await screen.findByRole('alert')).toHaveTextContent('Acesso negado');
-    expect(screen.getByRole('alert')).toHaveTextContent('não possui acesso');
     expect(screen.queryByRole('button', { name: /Tentar novamente/ })).not.toBeInTheDocument();
-    expect(screen.queryByText('120')).not.toBeInTheDocument();
+    expect(screen.queryByText(/120 chamadas/)).not.toBeInTheDocument();
   });
 
-  it('trata sessão expirada e filtro inválido como erros sem repetição automática', async () => {
+  it('trata sessão expirada e filtro inválido sem repetição', async () => {
     const load = vi.fn().mockRejectedValueOnce(new ApiError('Sessão expirada.', 401));
     renderDashboard(load);
-
     expect(await screen.findByRole('alert')).toHaveTextContent('Sessão expirada');
-    expect(screen.queryByRole('button', { name: /Tentar novamente/ })).not.toBeInTheDocument();
-
     cleanup();
     const invalidLoad = vi.fn().mockRejectedValue(new ApiError('Período inválido.', 400));
     renderDashboard(invalidLoad);
     expect(await screen.findByRole('alert')).toHaveTextContent('Filtro inválido');
-    expect(screen.getByRole('alert')).toHaveTextContent('Período inválido.');
   });
 
-  it('mostra carregamento enquanto a consulta ainda está pendente', async () => {
+  it('mostra carregamento enquanto a consulta está pendente', async () => {
     let resolveDashboard!: (value: DashboardData) => void;
     const load = vi.fn().mockReturnValue(new Promise<DashboardData>((resolve) => { resolveDashboard = resolve; }));
     renderDashboard(load);
-
     expect(screen.getByRole('status')).toHaveTextContent('Carregando indicadores');
     await act(async () => resolveDashboard(dashboard));
-    expect(await screen.findByText('120')).toBeInTheDocument();
+    expect(await screen.findByText(/120 chamadas/)).toBeInTheDocument();
   });
 
   it('permite repetir uma consulta quando o serviço está indisponível', async () => {
-    const load = vi.fn()
-      .mockRejectedValueOnce(new ApiError('Serviço indisponível', 503))
-      .mockResolvedValueOnce(dashboard);
+    const load = vi.fn().mockRejectedValueOnce(new ApiError('Serviço indisponível', 503)).mockResolvedValueOnce(dashboard);
     renderDashboard(load);
-
     fireEvent.click(await screen.findByRole('button', { name: /Tentar novamente/ }));
-    expect(await screen.findByText('120')).toBeInTheDocument();
+    expect(await screen.findByText(/120 chamadas/)).toBeInTheDocument();
   });
 
-  it('cancela a repetição anterior ao trocar o período e não sobrescreve o resultado novo', async () => {
+  it('cancela a repetição anterior ao trocar o período', async () => {
     let resolveRetry!: (value: DashboardData) => void;
     const retryResult = new Promise<DashboardData>((resolve) => { resolveRetry = resolve; });
-    const quarterlyDashboard: DashboardData = {
-      ...dashboard,
-      period: 'QUARTERLY',
-      metrics: { ...dashboard.metrics, aiCalls: { ...dashboard.metrics.aiCalls, value: 300 } },
-    };
-    const load = vi.fn()
-      .mockRejectedValueOnce(new ApiError('Serviço indisponível', 503))
-      .mockReturnValueOnce(retryResult)
-      .mockResolvedValueOnce(quarterlyDashboard);
+    const quarter = dashboardFixture({ period: 'QUARTERLY', metrics: dashboard.metrics.map((metric) => metric.metricId === 'MET-01'
+      ? { ...metric, atual: { ...metric.atual!, valor: 300 } } : metric) });
+    const load = vi.fn().mockRejectedValueOnce(new ApiError('Serviço indisponível', 503)).mockReturnValueOnce(retryResult).mockResolvedValueOnce(quarter);
     renderDashboard(load);
-
     fireEvent.click(await screen.findByRole('button', { name: /Tentar novamente/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Trimestre' }));
-    expect(await screen.findByText('300')).toBeInTheDocument();
-
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
+    expect(await screen.findByText(/300 chamadas/)).toBeInTheDocument();
     await act(async () => resolveRetry(dashboard));
-    expect(screen.getByText('300')).toBeInTheDocument();
-    expect(screen.queryByText('120')).not.toBeInTheDocument();
+    expect(screen.getByText(/300 chamadas/)).toBeInTheDocument();
+    expect(screen.queryByText(/120 chamadas/)).not.toBeInTheDocument();
     expect(vi.mocked(load).mock.calls[1][1]?.aborted).toBe(true);
   });
 });

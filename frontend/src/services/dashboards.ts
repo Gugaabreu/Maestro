@@ -1,100 +1,143 @@
-/**
- * Serviços responsáveis por solicitar os dados dos dashboards.
- *
- * Cada função representa o endpoint de um papel. Identidade e escopo
- * organizacional são sempre derivados do token no backend.
- */
 import { ApiError, apiRequest } from './api';
 
 export type DashboardPeriod = 'BIMONTHLY' | 'QUARTERLY' | 'SEMESTERLY';
 
-/** Shared period filter accepted by the dashboard BFF routes. */
 export interface DashboardFilters {
   period?: DashboardPeriod;
+  departmentId?: string;
+  toolId?: string;
+  companyId?: string;
 }
 
-export type MetricStatus = 'AVAILABLE' | 'NO_DATA' | 'INCONCLUSIVE';
+export interface MetricCoverage {
+  total: number;
+  comDadosObrigatorios: number;
+  percentual: number | null;
+  completa: boolean;
+  observacao: string | null;
+}
 
-export interface PeriodRange {
-  label: string;
-  from: string;
-  to: string;
+export interface MetricSnapshot {
+  metricId: string;
+  valor: number | null;
+  unidade: string;
+  status: 'CONCLUSIVO' | 'INCONCLUSIVO';
+  cobertura: MetricCoverage;
 }
 
 export interface DashboardMetric {
-  value: number | null;
-  previousValue: number | null;
-  status: MetricStatus;
-  coveragePercent: number | null;
+  metricId: string;
+  atual: MetricSnapshot | null;
+  anterior: MetricSnapshot | null;
 }
 
-/** Contrato já exercitado pelo BFF enquanto a API MET-01..MET-10 é concluída. */
 export interface DashboardData {
   period: DashboardPeriod;
-  currentPeriod: PeriodRange;
-  previousPeriod: PeriodRange;
-  metrics: {
-    aiCalls: DashboardMetric;
-    tokensPerCall: DashboardMetric;
-    successRate: DashboardMetric;
-  };
+  formulaVersion: string;
+  previousFormulaVersion: string;
+  currentPeriod: { from: string; to: string; label: string };
+  previousPeriod: { from: string; to: string; label: string };
+  metrics: DashboardMetric[];
 }
 
-const dashboardPeriods: DashboardPeriod[] = ['BIMONTHLY', 'QUARTERLY', 'SEMESTERLY'];
-const metricStatuses: MetricStatus[] = ['AVAILABLE', 'NO_DATA', 'INCONCLUSIVE'];
+const allowedPeriods: DashboardPeriod[] = ['BIMONTHLY', 'QUARTERLY', 'SEMESTERLY'];
+const allowedMetricIds = new Set(Array.from({ length: 10 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
 
-function isObject(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isNullableFiniteNumber(value: unknown): value is number | null {
-  return value === null || (typeof value === 'number' && Number.isFinite(value));
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
 }
 
-function parsePeriodRange(value: unknown): PeriodRange | null {
-  if (!isObject(value)) return null;
-  const { label, from, to } = value;
-  if (typeof label !== 'string' || !label.trim()
-    || typeof from !== 'string' || !from.trim()
-    || typeof to !== 'string' || !to.trim()) return null;
-  return { label, from, to };
+function parseSnapshot(value: unknown): MetricSnapshot | null {
+  if (!isRecord(value) || typeof value.metricId !== 'string' || !allowedMetricIds.has(value.metricId)
+    || !(value.valor === null || isFiniteNumber(value.valor))
+    || typeof value.unidade !== 'string'
+    || (value.status !== 'CONCLUSIVO' && value.status !== 'INCONCLUSIVO')
+    || (value.status === 'CONCLUSIVO' && value.valor === null)
+    || (value.status === 'INCONCLUSIVO' && value.valor !== null)
+    || !isRecord(value.cobertura)) return null;
+
+  const coverage = value.cobertura;
+  if (!Number.isInteger(coverage.total) || (coverage.total as number) < 0
+    || !Number.isInteger(coverage.comDadosObrigatorios) || (coverage.comDadosObrigatorios as number) < 0
+    || (coverage.comDadosObrigatorios as number) > (coverage.total as number)
+    || !(coverage.percentual === null || isFiniteNumber(coverage.percentual))
+    || (coverage.percentual !== null && ((coverage.percentual as number) < 0 || (coverage.percentual as number) > 100))
+    || typeof coverage.completa !== 'boolean'
+    || !(coverage.observacao === null || typeof coverage.observacao === 'string')) return null;
+
+  return {
+    metricId: value.metricId,
+    valor: value.valor,
+    unidade: value.unidade,
+    status: value.status,
+    cobertura: {
+      total: coverage.total as number,
+      comDadosObrigatorios: coverage.comDadosObrigatorios as number,
+      percentual: coverage.percentual,
+      completa: coverage.completa,
+      observacao: coverage.observacao,
+    },
+  };
 }
 
-function parseMetric(value: unknown): DashboardMetric | null {
-  if (!isObject(value)) return null;
-  const { value: metricValue, previousValue, status, coveragePercent } = value;
-  if (!isNullableFiniteNumber(metricValue)
-    || !isNullableFiniteNumber(previousValue)
-    || typeof status !== 'string'
-    || !metricStatuses.includes(status as MetricStatus)
-    || !isNullableFiniteNumber(coveragePercent)
-    || (coveragePercent !== null && (coveragePercent < 0 || coveragePercent > 100))
-    || (status === 'AVAILABLE' && metricValue === null)) return null;
-  return { value: metricValue, previousValue, status: status as MetricStatus, coveragePercent };
+function parsePeriod(value: unknown) {
+  if (!isRecord(value) || typeof value.inicioInclusivo !== 'string' || typeof value.fimExclusivo !== 'string') return null;
+  const exclusiveEnd = new Date(value.fimExclusivo);
+  if (Number.isNaN(exclusiveEnd.valueOf())) return null;
+  exclusiveEnd.setDate(exclusiveEnd.getDate() - 1);
+  return {
+    from: value.inicioInclusivo,
+    to: value.fimExclusivo,
+    label: `${new Date(value.inicioInclusivo).toLocaleDateString('pt-BR')} a ${exclusiveEnd.toLocaleDateString('pt-BR')}`,
+  };
 }
 
 export function parseDashboardData(payload: unknown): DashboardData {
-  if (!isObject(payload) || typeof payload.period !== 'string'
-    || !dashboardPeriods.includes(payload.period as DashboardPeriod)
-    || !isObject(payload.metrics)) {
+  if (!isRecord(payload) || !allowedPeriods.includes(payload.period as DashboardPeriod)
+    || typeof payload.formulaVersion !== 'string' || typeof payload.previousFormulaVersion !== 'string'
+    || !Array.isArray(payload.metrics)) {
     throw new ApiError('A API retornou um contrato de dashboard inválido.', 502, payload);
   }
 
-  const currentPeriod = parsePeriodRange(payload.currentPeriod);
-  const previousPeriod = parsePeriodRange(payload.previousPeriod);
-  const aiCalls = parseMetric(payload.metrics.aiCalls);
-  const tokensPerCall = parseMetric(payload.metrics.tokensPerCall);
-  const successRate = parseMetric(payload.metrics.successRate);
-  if (!currentPeriod || !previousPeriod || !aiCalls || !tokensPerCall || !successRate) {
+  const currentPeriod = parsePeriod(payload.currentPeriod);
+  const previousPeriod = parsePeriod(payload.previousPeriod);
+  const metrics = payload.metrics.map((entry) => {
+    if (!isRecord(entry) || typeof entry.metricId !== 'string' || !allowedMetricIds.has(entry.metricId)) return null;
+    const atual = entry.atual === null ? null : parseSnapshot(entry.atual);
+    const anterior = entry.anterior === null ? null : parseSnapshot(entry.anterior);
+    if ((entry.atual !== null && !atual) || (entry.anterior !== null && !anterior)
+      || (!atual && !anterior) || (atual && atual.metricId !== entry.metricId)
+      || (anterior && anterior.metricId !== entry.metricId)) return null;
+    return { metricId: entry.metricId, atual, anterior };
+  });
+  if (!currentPeriod || !previousPeriod || metrics.some((metric) => !metric)) {
+    throw new ApiError('A API retornou um contrato de dashboard inválido.', 502, payload);
+  }
+  const validMetrics = metrics as DashboardMetric[];
+  if (new Set(validMetrics.map((metric) => metric.metricId)).size !== validMetrics.length) {
     throw new ApiError('A API retornou um contrato de dashboard inválido.', 502, payload);
   }
 
   return {
     period: payload.period as DashboardPeriod,
+    formulaVersion: payload.formulaVersion,
+    previousFormulaVersion: payload.previousFormulaVersion,
     currentPeriod,
     previousPeriod,
-    metrics: { aiCalls, tokensPerCall, successRate },
+    metrics: validMetrics,
   };
+}
+
+function queryString(filters: DashboardFilters = {}, includeCompany = false) {
+  const params = new URLSearchParams({ period: filters.period ?? 'BIMONTHLY' });
+  if (filters.departmentId) params.set('departmentId', filters.departmentId);
+  if (filters.toolId) params.set('toolId', filters.toolId);
+  if (includeCompany && filters.companyId) params.set('companyId', filters.companyId);
+  return `?${params.toString()}`;
 }
 
 async function parseDashboardResponse(response: Response) {
@@ -102,34 +145,22 @@ async function parseDashboardResponse(response: Response) {
   return response.ok ? parseDashboardData(payload) : payload;
 }
 
-function queryString(filters?: DashboardFilters) {
-  // URLSearchParams codifica corretamente os parâmetros e evita montar a URL
-  // manualmente com concatenações frágeis.
-  const params = new URLSearchParams();
-  if (filters?.period) params.set('period', filters.period);
-
-  const query = params.toString();
-  return query ? `?${query}` : '';
+function dashboardRequest(path: string, filters?: DashboardFilters, signal?: AbortSignal, includeCompany = false) {
+  return apiRequest<DashboardData>(`${path}${queryString(filters, includeCompany)}`, { signal, parseResponse: parseDashboardResponse });
 }
 
-/**
- * Dashboard responses come through the BFF. The server derives identity and
- * organization scope from the authenticated token.
- */
 export function getAdminDashboard(filters?: DashboardFilters, signal?: AbortSignal) {
-  return apiRequest<DashboardData>(`/api/bff/dashboards/company-admin${queryString(filters)}`, {
-    signal, parseResponse: parseDashboardResponse,
-  });
+  return dashboardRequest('/api/bff/dashboards/company-admin', filters, signal);
+}
+
+export function getPlatformAdminDashboard(filters: DashboardFilters & { companyId: string }, signal?: AbortSignal) {
+  return dashboardRequest('/api/bff/dashboards/platform-admin', filters, signal, true);
 }
 
 export function getManagerDashboard(filters?: DashboardFilters, signal?: AbortSignal) {
-  return apiRequest<DashboardData>(`/api/bff/dashboards/manager${queryString(filters)}`, {
-    signal, parseResponse: parseDashboardResponse,
-  });
+  return dashboardRequest('/api/bff/dashboards/manager', filters, signal);
 }
 
 export function getCollaboratorDashboard(filters?: DashboardFilters, signal?: AbortSignal) {
-  return apiRequest<DashboardData>(`/api/bff/dashboards/collaborator${queryString(filters)}`, {
-    signal, parseResponse: parseDashboardResponse,
-  });
+  return dashboardRequest('/api/bff/dashboards/collaborator', filters, signal);
 }

@@ -1,26 +1,26 @@
 # MAESTRO BFF
 
-Back-for-Frontend separado da aplicação React e da API de negócio Spring Boot.
-O serviço recebe as requisições do frontend e encaminha consultas à API de métricas,
-preservando o token autenticado para que a API aplique RBAC e isolamento multiempresa.
+O BFF atende as telas de dashboards e consulta a API de métricas do backend. Ele encaminha o bearer token, monta os intervalos do período selecionado e combina os resultados do intervalo atual e do imediatamente anterior. Não calcula fórmulas de negócio e não acessa banco de dados ou CSV.
 
-## Estado desta entrega
+## Contrato do dashboard
 
-Esta primeira estrutura implementa o serviço HTTP, health check, validação do período,
-encaminhamento do Bearer token, proteção contra parâmetros que tentem trocar o colaborador
-ou o escopo organizacional e testes automatizados. Há rotas separadas para colaborador,
-gestor e admin da empresa. O contrato HTTP definitivo da API de métricas pertence à SUI-356
-e ainda precisa ser publicado. Por isso, as integrações upstream são configuradas por
-ambiente e retornam `503` quando a rota correspondente ainda não está configurada. O BFF
-preserva a resposta da API sem afirmar se os dados são reais ou sintéticos. O mapeamento
-final para o contrato de cada dashboard depende do formato que a SUI-356 publicar. O BFF não
-calcula métricas nem acessa banco/CSV. A consulta privilegiada do Admin Geral depende do
-fluxo auditado da SUI-357 e ainda não está exposta.
+As rotas são `GET /api/bff/dashboards/collaborator`, `GET /api/bff/dashboards/manager`, `GET /api/bff/dashboards/company-admin` e `GET /api/bff/dashboards/platform-admin`.
+
+Parâmetros aceitos:
+
+- `period`: `BIMONTHLY` (2 meses completos), `QUARTERLY` (3 meses completos) ou `SEMESTERLY` (6 meses completos). O padrão é `BIMONTHLY`.
+- `departmentId` e `toolId`: opcionais; a API de métricas valida se o usuário tem acesso ao filtro.
+- `companyId`: aceito somente na rota `platform-admin`, obrigatório e escolhido a partir do catálogo administrativo protegido.
+
+O BFF consulta a API oficial `GET /api/v1/empresas/{empresaId}/metricas` duas vezes, com `inicio`, `fim`, `departamentoId` e `ferramentaId`. Nas rotas de colaborador, gestor e administrador da empresa, o identificador é lido do token. Na rota de plataforma, é usado o `companyId` escolhido. Em ambos os casos o bearer original é encaminhado e o backend valida assinatura e escopo; para `PLATFORM_ADMIN`, confirma a empresa e registra a consulta privilegiada.
+
+A resposta contém a versão da fórmula, os dois intervalos e a lista de métricas MET-01 a MET-10 que a API retornou. Cada métrica mantém valor, unidade, estado e cobertura para os dois períodos. O BFF só copia os campos previstos no contrato; prompts, respostas e campos desconhecidos do backend não são repassados.
+
+Zero válido continua sendo `0`; valor indisponível continua `null`. A API atual representa os estados como `CONCLUSIVO` e `INCONCLUSIVO` e informa cobertura. Ela ainda não tem um estado separado de N/A; por isso o BFF preserva os estados disponíveis sem inventar uma classificação.
 
 ## Executar localmente
 
-Requer Node.js 22 ou superior. A aplicação usa módulos nativos do Node, sem dependências
-externas.
+Requer Node.js 22 ou superior.
 
 ```powershell
 cd bff
@@ -28,34 +28,8 @@ npm test
 npm start
 ```
 
-O health check fica em `http://localhost:3000/health`. Para encaminhar consultas, configure:
+Configure `METRICS_API_BASE_URL` (por exemplo, `http://localhost:8080`). No Docker Compose ela aponta para `http://backend:8080`. O health check fica em `http://localhost:3000/health`.
 
-```dotenv
-PORT=3000
-METRICS_API_BASE_URL=http://localhost:8080
-METRICS_API_COLLABORATOR_PATH=<rota publicada pela SUI-356>
-METRICS_API_MANAGER_PATH=<rota publicada pela SUI-356>
-METRICS_API_COMPANY_ADMIN_PATH=<rota publicada pela SUI-356>
-```
+## Segurança e escopos
 
-Não configure uma rota aproximada: use o caminho e o formato confirmados pelo contrato da
-SUI-356. A API de métricas valida o JWT e deriva a identidade do usuário autenticado.
-
-## Endpoint inicial
-
-`GET /api/bff/dashboards/collaborator?period=BIMONTHLY`
-
-Rotas também reservadas para `GET /api/bff/dashboards/manager` e
-`GET /api/bff/dashboards/company-admin`.
-
-Períodos aceitos: `BIMONTHLY`, `QUARTERLY` e `SEMESTERLY`. A identidade do colaborador não
-é aceita em query string; a requisição exige `Authorization: Bearer <token>` e encaminha
-esse token à API. Até a configuração do endpoint da SUI-356, a resposta de consulta é `503`.
-
-## Estrutura
-
-- `src/domain`: validações e regras simples do contrato de entrada.
-- `src/application`: caso de uso e orquestração.
-- `src/infrastructure`: adaptador HTTP para a API de métricas.
-- `src/server.js`: rotas HTTP e conversão de erros em respostas seguras.
-- `test`: testes de contrato HTTP usando o test runner nativo do Node.
+O navegador não pode escolher empresa nas rotas de colaborador, gestor ou administrador da empresa. Somente a rota de plataforma aceita `companyId`, após seleção no catálogo protegido para esse perfil. Filtros de departamento e ferramenta também são validados pelo backend, que continua sendo a autoridade de autorização e isolamento multiempresa. Respostas 401 e 403 são preservadas sem detalhes internos e todas as respostas do BFF usam `Cache-Control: no-store`.
