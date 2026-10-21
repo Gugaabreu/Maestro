@@ -1,7 +1,7 @@
 # Diagrama de Containers — C4 Nível 2
 
-> **Versão:** 1.1<br>
-> **Atualizado em:** 31/08/2026<br>
+> **Versão:** 1.2<br>
+> **Atualizado em:** 21/10/2026<br>
 > **Status:** Pronto para revisão da equipe<br>
 > **Fonte editável:** este arquivo Markdown<br>
 > **Exportação:** [02-container.svg](exports/02-container.svg)
@@ -23,14 +23,17 @@ flowchart TB
 
     subgraph plataforma["Limite do sistema — Plataforma de Governança de IA"]
         direction LR
-        frontend["Aplicação Web<br/><b>React</b><br/>Interface responsiva e dashboards"]
+        frontend["Aplicação Web<br/><b>React</b><br/>Interface responsiva"]
+        bff["BFF de Dashboards<br/><b>Node.js 22</b><br/>Encaminha JWT; não calcula métricas"]
         backend["API de Negócio<br/><b>Java 25 + Spring Boot 4.1.1</b><br/>Spring Modulith 2.1.1 — camadas por módulo"]
-        analytics["Pipeline de ETL e Analytics<br/><b>Python + Pandas</b><br/>Processamento em lote"]
+        analytics["Pipeline de ETL e Analytics<br/><b>Python + Pandas</b><br/>Planejado — ainda não executável no repositório"]
         banco[("Banco de Dados<br/><b>PostgreSQL</b><br/>Dados, métricas e auditoria")]
 
-        frontend -->|"REST/JSON + JWT<br/>HTTPS"| backend
+        frontend -->|"Login e operações core<br/>REST/JSON + JWT"| backend
+        frontend -->|"Dashboards<br/>REST/JSON + JWT"| bff
+        bff -->|"Consulta de métricas<br/>REST/JSON + JWT encaminhado"| backend
         backend -->|"Dados transacionais<br/>SQL/JPA"| banco
-        analytics -->|"Dados tratados e indicadores<br/>SQL"| banco
+        analytics -. "Publicação futura de dados tratados e indicadores<br/>SQL" .-> banco
     end
 
     subgraph externos["Sistemas externos"]
@@ -47,11 +50,13 @@ flowchart TB
 
     classDef person fill:#e8f1fb,stroke:#1f5f99,color:#17324d,stroke-width:1px
     classDef container fill:#dceeff,stroke:#0b67b2,color:#11324d,stroke-width:1.5px
+    classDef planned fill:#f5f5f5,stroke:#777,color:#444,stroke-width:1px,stroke-dasharray: 5 5
     classDef database fill:#e9eef8,stroke:#4f6387,color:#23314a,stroke-width:1.5px
     classDef external fill:#f2f2f2,stroke:#666,color:#222,stroke-width:1px
 
     class colaborador,gestor,diretor person
-    class frontend,backend,analytics container
+    class frontend,bff,backend container
+    class analytics planned
     class banco database
     class fontes,provedor external
 ```
@@ -68,9 +73,10 @@ flowchart TB
 
 | Container | Responsabilidades principais | Tecnologias |
 | --- | --- | --- |
-| Aplicação Web | Autenticação, dashboards, consultas, alertas, recomendações e interação do usuário com o Gateway de IA. | React. |
+| Aplicação Web | Interface responsiva, autenticação e operações core; consulta dashboards pelo BFF. | React. |
+| BFF de Dashboards | Receber consultas de dashboard, validar o período permitido, encaminhar o Bearer token e propagar respostas seguras da API. Não calcula métricas, não acessa banco nem concede autorização. | Node.js 22. |
 | API de Negócio | API REST, regras de negócio, JWT/RBAC, isolamento por empresa, auditoria, persistência transacional e integração com IA. | Java 25, Spring Boot 4.1.1, Spring Modulith 2.1.1, Spring Web, Spring Security, Spring Data JPA e Bean Validation. |
-| Pipeline de ETL e Analytics | Leitura dos CSVs, validação, limpeza, padronização, cálculo de métricas e publicação de resultados analíticos. | Python, Pandas e Scikit-learn quando aplicável. |
+| Pipeline de ETL e Analytics | Arquitetura planejada para leitura dos CSVs, validação, limpeza, padronização, cálculo e publicação de resultados analíticos. Ainda não há módulo executável no repositório. | Python, Pandas e Scikit-learn quando aplicável. |
 | Banco de Dados | Dados organizacionais, usuários, auditoria, metadados de IA, custos, métricas, maturidade e resultados analíticos. | PostgreSQL. |
 
 ## Integrações e protocolos
@@ -78,7 +84,9 @@ flowchart TB
 | Origem | Destino | Finalidade | Protocolo/formato |
 | --- | --- | --- | --- |
 | Pessoas | Aplicação Web | Usar as funcionalidades permitidas pelo perfil. | HTTPS |
-| Aplicação Web | API de Negócio | Executar operações autenticadas e consultar dados. | REST/JSON sobre HTTPS + JWT |
+| Aplicação Web | API de Negócio | Executar login e operações core autenticadas. | REST/JSON sobre HTTPS + JWT |
+| Aplicação Web | BFF de Dashboards | Solicitar dashboards por perfil. | REST/JSON sobre HTTPS + JWT |
+| BFF de Dashboards | API de Negócio | Encaminhar consulta de métricas e o JWT original; a API impõe RBAC e isolamento. | REST/JSON sobre HTTPS + JWT |
 | API de Negócio | Banco de Dados | Consultar e persistir dados transacionais e analíticos. | SQL por JPA |
 | Pipeline de ETL e Analytics | Fontes corporativas | Ler e validar os arquivos de entrada. | CSV em lote |
 | Pipeline de ETL e Analytics | Banco de Dados | Publicar dados tratados e indicadores após processamento válido. | SQL |
@@ -88,8 +96,9 @@ flowchart TB
 ## Limites e regras arquiteturais
 
 - A Aplicação Web, a API, o pipeline analítico e o PostgreSQL pertencem ao limite da plataforma.
-- O pipeline Python executa em lote e permanece separado da API Spring Boot, conforme o ADR-004.
-- A troca de dados entre o pipeline e a API ocorre por dados publicados no PostgreSQL; não há chamada Python durante requisições HTTP comuns.
+- O BFF é um container separado para dashboards. Ele não é fonte de autorização: encaminha o JWT e a API Spring Boot impõe RBAC e isolamento multiempresa.
+- O pipeline Python permanece uma decisão arquitetural planejada conforme o ADR-004; não é serviço executável no compose atual.
+- Quando implementado, o pipeline executará em lote e trocará dados com a API por dados publicados no PostgreSQL; não haverá chamada Python durante requisições HTTP comuns.
 - O Gateway de IA é um módulo interno da API e o único ponto autorizado de acesso ao provedor externo.
 - O Spring Modulith define e verifica os módulos de negócio; cada módulo organiza internamente suas camadas de apresentação, aplicação, domínio e infraestrutura.
 - O frontend não acessa diretamente o banco de dados nem o provedor de IA.
@@ -101,7 +110,8 @@ flowchart TB
 - **Frontend:** React.
 - **Backend:** Java 25, Spring Boot 4.1.1 e Spring Modulith 2.1.1.
 - **Banco de dados do MVP:** PostgreSQL.
-- **ETL e Analytics:** Python e Pandas, com Scikit-learn quando aplicável.
+- **BFF de dashboards:** Node.js 22.
+- **ETL e Analytics planejado:** Python e Pandas, com Scikit-learn quando aplicável.
 
 Essas tecnologias e seus impactos estão documentados nos ADRs relacionados abaixo. O [índice de ADRs](../adr/README.md) mantém a matriz completa de decisões do MVP.
 
@@ -123,6 +133,7 @@ Essas tecnologias e seus impactos estão documentados nos ADRs relacionados abai
 | --- | --- | --- | --- | --- |
 | 31/08/2026 | 1.0 | Equipe Ananditos | A definir | Aguardando revisão |
 | 31/08/2026 | 1.1 | Equipe Ananditos | A definir | Incluídos Spring Modulith e camadas internas por módulo |
+| 21/10/2026 | 1.2 | Equipe Ananditos | A definir | Incluído BFF de dashboards e separado o pipeline analítico planejado dos containers executáveis. |
 
 ## Critérios atendidos
 
@@ -130,5 +141,7 @@ Essas tecnologias e seus impactos estão documentados nos ADRs relacionados abai
 - Limite da plataforma e sistemas externos representados.
 - Protocolos, integrações e relacionamentos nomeados.
 - Gateway de IA explicitado como módulo interno da API.
+- BFF de dashboards, encaminhamento de JWT e responsabilidade final da API pelo RBAC explicitados.
+- Pipeline analítico identificado como planejado, sem afirmar execução inexistente.
 - Spring Modulith e organização em camadas por módulo explicitados.
 - Fonte Mermaid renderizável e exportação SVG associada.
