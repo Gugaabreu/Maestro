@@ -1,0 +1,81 @@
+name: Docker environment smoke
+
+on:
+  pull_request:
+    paths:
+      - "compose.yaml"
+      - "backend/Dockerfile"
+      - "backend/.dockerignore"
+      - "backend/.env.example"
+      - "backend/pom.xml"
+      - "backend/.mvn/**"
+      - "backend/mvnw"
+      - "backend/src/main/**"
+      - "bff/**"
+      - "frontend/Dockerfile"
+      - "frontend/.dockerignore"
+      - "frontend/nginx.conf"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - "frontend/index.html"
+      - "frontend/vite.config.ts"
+      - "frontend/tsconfig*.json"
+      - "frontend/postcss.config.js"
+      - "frontend/tailwind.config.ts"
+      - "frontend/src/**"
+      - "scripts/environment/**"
+      - ".github/workflows/docker-environment.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "compose.yaml"
+      - "backend/Dockerfile"
+      - "backend/.dockerignore"
+      - "backend/.env.example"
+      - "backend/pom.xml"
+      - "backend/.mvn/**"
+      - "backend/mvnw"
+      - "backend/src/main/**"
+      - "bff/**"
+      - "frontend/Dockerfile"
+      - "frontend/.dockerignore"
+      - "frontend/nginx.conf"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - "frontend/index.html"
+      - "frontend/vite.config.ts"
+      - "frontend/tsconfig*.json"
+      - "frontend/postcss.config.js"
+      - "frontend/tailwind.config.ts"
+      - "frontend/src/**"
+      - "scripts/environment/**"
+      - ".github/workflows/docker-environment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROJECT_NAME: qsoft-sprint2-${{ github.run_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Docker environment
+        shell: pwsh
+        run: >-
+          ./scripts/environment/Test-Sprint2Environment.ps1
+          -EnvironmentFile backend/.env.example
+          -ResetData
+
+      - name: Show diagnostics on failure
+        if: failure()
+        run: docker compose --env-file backend/.env.example logs --tail 100 postgres backend bff frontend
+
+      - name: Remove validation environment
+        if: always()
+        run: docker compose --env-file backend/.env.example down --volumes --remove-orphans
