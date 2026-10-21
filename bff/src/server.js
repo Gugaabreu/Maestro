@@ -2,6 +2,12 @@ import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGetDashboard, DashboardRequestError } from './application/getDashboard.js';
+import { createManageCompanies, CompanyRequestError } from './application/manageCompanies.js';
+import {
+  createOrganizationApiClient,
+  OrganizationApiConfigurationError,
+  OrganizationApiResponseError,
+} from './infrastructure/organizationApiClient.js';
 import {
   createMetricsApiClient,
   MetricsApiConfigurationError,
@@ -14,6 +20,14 @@ const DASHBOARD_VIEWS = new Map([
   ['/api/bff/dashboards/company-admin', 'company-admin'],
 ]);
 
+class RequestBodyError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'RequestBodyError';
+    this.status = status;
+  }
+}
+
 function sendJson(response, status, body) {
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -23,7 +37,7 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-export function createRequestHandler({ metricsApi } = {}) {
+export function createRequestHandler({ metricsApi, organizationApi: organizationApiOverride } = {}) {
   const apiClient = metricsApi ?? createMetricsApiClient({
     baseUrl: process.env.METRICS_API_BASE_URL,
     dashboardPaths: {
@@ -35,6 +49,10 @@ export function createRequestHandler({ metricsApi } = {}) {
   const dashboardQueries = new Map(
     [...DASHBOARD_VIEWS.entries()].map(([path, view]) => [path, createGetDashboard(apiClient, view)]),
   );
+  const organizationApi = organizationApiOverride ?? createOrganizationApiClient({
+    baseUrl: process.env.BACKEND_API_BASE_URL ?? 'http://localhost:8080',
+  });
+  const manageCompanies = createManageCompanies(organizationApi);
 
   return async (request, response) => {
     const requestUrl = new URL(request.url ?? '/', 'http://bff.local');
@@ -45,6 +63,65 @@ export function createRequestHandler({ metricsApi } = {}) {
     }
 
     const view = DASHBOARD_VIEWS.get(requestUrl.pathname);
+    const companiesCollection = requestUrl.pathname === '/api/bff/admin/companies';
+    const companyMatch = requestUrl.pathname.match(/^\/api\/bff\/admin\/companies\/([^/]+)$/);
+    let companyId;
+    try {
+      companyId = companyMatch ? decodeURIComponent(companyMatch[1]) : undefined;
+    } catch {
+      sendJson(response, 400, { code: 'INVALID_REQUEST', message: 'Identificador da empresa inválido.' });
+      return;
+    }
+
+    if (companiesCollection || companyMatch) {
+      if (requestUrl.search) {
+        sendJson(response, 400, { code: 'INVALID_REQUEST', message: 'Esta operação não aceita filtros por URL.' });
+        return;
+      }
+      const supported = companiesCollection
+        ? ['GET', 'POST'].includes(request.method)
+        : ['GET', 'PUT', 'DELETE'].includes(request.method);
+      if (!supported) {
+        sendJson(response, 405, { code: 'METHOD_NOT_ALLOWED', message: 'Método não permitido.' });
+        return;
+      }
+      try {
+        const body = ['POST', 'PUT'].includes(request.method) ? await readJsonBody(request) : undefined;
+        const result = await manageCompanies({
+          method: request.method,
+          companyId,
+          body,
+          authorization: request.headers.authorization,
+        });
+        if (result.status === 204) {
+          response.writeHead(204, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+          response.end();
+        } else {
+          sendJson(response, result.status, result.body);
+        }
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 500;
+        const safeMessage = error instanceof CompanyRequestError
+          || error instanceof OrganizationApiConfigurationError
+          || error instanceof OrganizationApiResponseError
+          || error instanceof RequestBodyError
+          ? error.message
+          : 'Não foi possível concluir a operação de empresas.';
+        const codeByStatus = new Map([
+          [400, 'INVALID_REQUEST'],
+          [401, 'UNAUTHORIZED'],
+          [403, 'FORBIDDEN'],
+          [404, 'NOT_FOUND'],
+          [409, 'CONFLICT'],
+          [413, 'PAYLOAD_TOO_LARGE'],
+          [503, 'UPSTREAM_UNAVAILABLE'],
+        ]);
+        const code = codeByStatus.get(status) ?? 'COMPANY_OPERATION_ERROR';
+        sendJson(response, status, { code, message: safeMessage });
+      }
+      return;
+    }
+
     if (request.method !== 'GET' || !view) {
       sendJson(response, 404, { code: 'NOT_FOUND', message: 'Recurso não encontrado.' });
       return;
@@ -73,6 +150,24 @@ export function createRequestHandler({ metricsApi } = {}) {
       sendJson(response, status, { code, message: safeMessage });
     }
   };
+}
+
+async function readJsonBody(request) {
+  const chunks = [];
+  let totalBytes = 0;
+  for await (const chunk of request) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += bytes.length;
+    if (totalBytes > 65536) {
+      throw new RequestBodyError('O corpo da requisição excede o limite permitido.', 413);
+    }
+    chunks.push(bytes);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new RequestBodyError('Envie um JSON válido.', 400);
+  }
 }
 
 export function createServer(options) {
