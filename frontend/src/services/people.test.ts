@@ -18,7 +18,7 @@ describe('operações de perfil gerencial', () => {
 
     await promotePersonToManager('EMPRESA 1', 'PESSOA/1');
 
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/empresas/EMPRESA%201/gerentes');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/bff/admin/companies/EMPRESA%201/managers');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST' });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({
       funcionarioId: 'PESSOA/1', principal: false,
@@ -30,7 +30,7 @@ describe('operações de perfil gerencial', () => {
 
     await demoteManagerToCollaborator('EMPRESA 1', 'PESSOA/1');
 
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/empresas/EMPRESA%201/gerentes/PESSOA%2F1');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/bff/admin/companies/EMPRESA%201/managers/PESSOA%2F1');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'DELETE' });
   });
 });

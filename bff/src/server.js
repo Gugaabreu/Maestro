@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { createGetDashboard, DashboardRequestError } from './application/getDashboard.js';
 import { createManageCompanies, CompanyRequestError } from './application/manageCompanies.js';
 import {
+  AdminOrganizationRequestError,
+  createManageAdminOrganization,
+} from './application/manageAdminOrganization.js';
+import {
   createOrganizationApiClient,
   OrganizationApiConfigurationError,
   OrganizationApiResponseError,
@@ -53,6 +57,7 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
     baseUrl: process.env.BACKEND_API_BASE_URL ?? 'http://localhost:8080',
   });
   const manageCompanies = createManageCompanies(organizationApi);
+  const manageAdminOrganization = createManageAdminOrganization(organizationApi);
 
   return async (request, response) => {
     const requestUrl = new URL(request.url ?? '/', 'http://bff.local');
@@ -63,6 +68,46 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
     }
 
     const view = DASHBOARD_VIEWS.get(requestUrl.pathname);
+    const isAdminOrganizationRoute = ['/api/bff/admin/people', '/api/bff/admin/departments']
+      .some((prefix) => requestUrl.pathname === prefix || requestUrl.pathname.startsWith(`${prefix}/`))
+      || /^\/api\/bff\/admin\/companies\/[^/]+\/managers(?:\/[^/]+)?$/.test(requestUrl.pathname);
+    if (isAdminOrganizationRoute) {
+      try {
+        const body = ['POST', 'PUT', 'PATCH'].includes(request.method) ? await readJsonBody(request) : undefined;
+        const result = await manageAdminOrganization({
+          pathname: requestUrl.pathname,
+          searchParams: requestUrl.searchParams,
+          method: request.method,
+          body,
+          authorization: request.headers.authorization,
+        });
+        if (result.status === 204) {
+          response.writeHead(204, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+          response.end();
+        } else {
+          sendJson(response, result.status, result.body);
+        }
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 500;
+        const safeMessage = error instanceof AdminOrganizationRequestError
+          || error instanceof OrganizationApiConfigurationError
+          || error instanceof OrganizationApiResponseError
+          || error instanceof RequestBodyError
+          ? error.message
+          : 'Não foi possível concluir a operação administrativa.';
+        const code = status === 401 ? 'UNAUTHORIZED'
+          : status === 403 ? 'FORBIDDEN'
+            : status === 404 ? 'NOT_FOUND'
+              : status === 409 ? 'CONFLICT'
+                : status === 400 ? 'INVALID_REQUEST'
+                  : status === 413 ? 'PAYLOAD_TOO_LARGE'
+                    : status === 503 ? 'UPSTREAM_UNAVAILABLE'
+                      : 'ADMIN_OPERATION_ERROR';
+        sendJson(response, status, { code, message: safeMessage });
+      }
+      return;
+    }
+
     const companiesCollection = requestUrl.pathname === '/api/bff/admin/companies';
     const companyMatch = requestUrl.pathname.match(/^\/api\/bff\/admin\/companies\/([^/]+)$/);
     let companyId;

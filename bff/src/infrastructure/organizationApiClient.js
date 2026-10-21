@@ -36,10 +36,22 @@ export function createOrganizationApiClient({
       const path = companyId === undefined
         ? '/api/v1/empresas'
         : `/api/v1/empresas/${encodeURIComponent(companyId)}`;
+      return requestPath({ path, method, body, authorization });
+    },
+    async requestAdmin({ path, search = '', method, body, authorization }) {
+      if (!isAllowedAdminPath(path)) {
+        throw new OrganizationApiConfigurationError('A rota administrativa não está autorizada no BFF.');
+      }
+      return requestPath({ path, search, method, body, authorization });
+    },
+  };
+
+  async function requestPath({ path, search = '', method, body, authorization }) {
       const target = new URL(path, origin);
       if (target.origin !== origin) {
         throw new OrganizationApiConfigurationError('A configuração da API organizacional é inválida.');
       }
+      target.search = search;
 
       const headers = { Accept: 'application/json', Authorization: authorization };
       if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -83,6 +95,10 @@ export function createOrganizationApiClient({
       } catch {
         throw new OrganizationApiResponseError('A API organizacional retornou uma resposta inválida.');
       }
-    },
-  };
+  }
+}
+
+function isAllowedAdminPath(path) {
+  return /^\/api\/v1\/admin\/(?:pessoas(?:\/(?:catalogos|[^/]{1,64}\/[^/]{1,64}(?:\/(?:status|senha))?)?)?|departamentos(?:\/(?:catalogos|[^/]{1,64}\/[^/]{1,64}(?:\/status)?)?)?)$/.test(path)
+    || /^\/api\/v1\/empresas\/[^/]{1,64}\/gerentes(?:\/[^/]{1,64})?$/.test(path);
 }
