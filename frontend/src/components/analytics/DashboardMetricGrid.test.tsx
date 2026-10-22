@@ -5,11 +5,11 @@ import { DashboardMetricGrid } from './DashboardMetricGrid';
 
 describe('DashboardMetricGrid', () => {
   it('apresenta variação entre períodos nas unidades corretas', () => {
-    render(<DashboardMetricGrid data={dashboardFixture()} />);
+    render(<DashboardMetricGrid data={dashboardFixture()} showTrends />);
 
     const callsCard = screen.getByRole('heading', { name: 'Chamadas de IA' }).closest('article');
-    expect(callsCard).toHaveTextContent(/Variação vs\. período anterior:.*\+1 chamadas/);
-    expect(screen.getAllByText('+1 p.p.').length).toBeGreaterThan(0);
+    expect(callsCard).toHaveTextContent(/Aumento de 1 chamadas/);
+    expect(screen.getAllByText(/Aumento de 1 p\.p\./).length).toBeGreaterThan(0);
   });
 
   it('não calcula variação quando um dos períodos é inconclusivo', () => {
@@ -19,16 +19,16 @@ describe('DashboardMetricGrid', () => {
         : metric),
     });
 
-    render(<DashboardMetricGrid data={dashboard} />);
+    render(<DashboardMetricGrid data={dashboard} showTrends />);
 
     const callsCard = screen.getByRole('heading', { name: 'Chamadas de IA' }).closest('article');
-    expect(callsCard).toHaveTextContent('Variação vs. período anterior: Comparação indisponível');
+    expect(callsCard).toHaveTextContent('Variação indisponível: um dos períodos não tem dados comparáveis.');
   });
 
   it('não compara períodos calculados por versões diferentes da fórmula', () => {
-    render(<DashboardMetricGrid data={dashboardFixture({ previousFormulaVersion: '1.0-rc5' })} />);
+    render(<DashboardMetricGrid data={dashboardFixture({ previousFormulaVersion: '1.0-rc5' })} showTrends />);
 
     const callsCard = screen.getByRole('heading', { name: 'Chamadas de IA' }).closest('article');
-    expect(callsCard).toHaveTextContent('Variação vs. período anterior: Comparação indisponível');
+    expect(callsCard).toHaveTextContent('Variação indisponível: um dos períodos não tem dados comparáveis.');
   });
 });
