@@ -4,10 +4,45 @@ import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
 import { DepartmentRankingPanel } from '../../components/analytics/DepartmentRankingPanel';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure } from '../../hooks/useDashboardQuery';
-import { getAdminDashboard, getPlatformAdminDashboard, type DashboardFilters, type DashboardPeriod } from '../../services/dashboards';
+import {
+  getAdminDashboard, getAdminDashboardFilterOptions, getPlatformAdminDashboard,
+  getPlatformAdminDashboardFilterOptions, type DashboardFilterOption, type DashboardFilters, type DashboardPeriod,
+} from '../../services/dashboards';
 import { getPeopleCatalogs, type CatalogOption } from '../../services/people';
 import { useAuthStore } from '../../store/authStore';
 import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : 'O serviço está indisponível.';
+}
+
+function useAuthorizedDepartments(companyId: string | undefined, enabled: boolean) {
+  const [departments, setDepartments] = useState<DashboardFilterOption[]>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!enabled) {
+      setDepartments([]);
+      setError('');
+      return;
+    }
+    const controller = new AbortController();
+    setError('');
+    getPeopleCatalogs(controller.signal, companyId).then((catalogs) => {
+      if (!controller.signal.aborted) {
+        setDepartments(catalogs.departamentos.map((department) => ({ id: department.id, name: department.nome })));
+      }
+    }).catch((caught: unknown) => {
+      if (!controller.signal.aborted) {
+        setDepartments([]);
+        setError(errorMessage(caught));
+      }
+    });
+    return () => controller.abort();
+  }, [companyId, enabled]);
+
+  return { departments, error };
+}
 
 function PlatformAdminDashboard() {
   const user = useAuthStore((state) => state.user);
@@ -17,6 +52,7 @@ function PlatformAdminDashboard() {
   const selectedCompanyId = selectedCompany?.id ?? '';
   const [loadingCompanies, setLoadingCompanies] = useState(true);
   const [companiesError, setCompaniesError] = useState<unknown>(null);
+  const authorizedDepartments = useAuthorizedDepartments(selectedCompanyId || undefined, Boolean(selectedCompanyId));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +75,10 @@ function PlatformAdminDashboard() {
     (filters: DashboardFilters, signal?: AbortSignal) => selectedCompanyId
       ? getPlatformAdminDashboard({ ...filters, companyId: selectedCompanyId }, signal)
       : Promise.reject(new Error('Selecione uma empresa para consultar os indicadores.')),
+    [selectedCompanyId],
+  );
+  const loadFilterOptions = useCallback(
+    (signal?: AbortSignal) => getPlatformAdminDashboardFilterOptions(selectedCompanyId, signal),
     [selectedCompanyId],
   );
 
@@ -91,7 +131,9 @@ function PlatformAdminDashboard() {
               description="Os indicadores são consultados pela API de métricas para a empresa selecionada."
               scopeLabel="Acesso global autorizado pelo backend"
               load={load}
-              allowDepartmentFilter
+              loadFilterOptions={loadFilterOptions}
+              departmentOptions={authorizedDepartments.departments}
+              departmentOptionsError={authorizedDepartments.error}
               exportContext={{
                 view: 'Dashboard do administrador da plataforma',
                 scope: 'Empresa selecionada por administrador da plataforma',
@@ -109,6 +151,8 @@ function PlatformAdminDashboard() {
 export function AdminDashboard() {
   const user = useAuthStore((state) => state.user);
   const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
+  const [departmentId, setDepartmentId] = useState('');
+  const authorizedDepartments = useAuthorizedDepartments(undefined, Boolean(user && user.accessRole !== 'PLATFORM_ADMIN'));
   const load = useCallback(
     (filters: DashboardFilters, signal?: AbortSignal) => getAdminDashboard(filters, signal),
     [],
@@ -125,7 +169,11 @@ export function AdminDashboard() {
         description="Acompanhe o uso de inteligência artificial nos departamentos da sua empresa."
         scopeLabel="Somente sua empresa"
         load={load}
-        allowDepartmentFilter
+        loadFilterOptions={getAdminDashboardFilterOptions}
+        departmentOptions={authorizedDepartments.departments}
+        departmentOptionsError={authorizedDepartments.error}
+        selectedDepartmentId={departmentId}
+        onDepartmentChange={setDepartmentId}
         selectedPeriod={period}
         onPeriodChange={setPeriod}
         exportContext={{
@@ -135,7 +183,7 @@ export function AdminDashboard() {
           companyName: user.company?.name,
         }}
       />
-      <DepartmentRankingPanel mode="company-admin" period={period} />
+      <DepartmentRankingPanel mode="company-admin" period={period} departmentId={departmentId} />
     </AppShell>
   );
 }

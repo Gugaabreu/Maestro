@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { DepartmentRankingPanel } from '../../components/analytics/DepartmentRankingPanel';
 import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
 import { AppShell } from '../../components/layout/AppShell';
-import { getManagerDashboard, type DashboardFilters, type DashboardPeriod } from '../../services/dashboards';
+import { getManagerDashboard, getManagerDashboardFilterOptions, type DashboardFilters, type DashboardPeriod } from '../../services/dashboards';
 import { useAuthStore } from '../../store/authStore';
 
 export function ManagerDashboard() {
@@ -23,6 +23,7 @@ export function ManagerDashboard() {
         description="Acompanhe os indicadores agregados do seu departamento."
         scopeLabel="Escopo definido pela sessão"
         load={load}
+        loadFilterOptions={getManagerDashboardFilterOptions}
         selectedPeriod={period}
         onPeriodChange={setPeriod}
         exportContext={{

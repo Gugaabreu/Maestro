@@ -49,6 +49,42 @@ test('usa o endpoint SUI-356, propaga autenticação e parâmetros de data/filtr
   assert.equal(result.metricas[0].valor, 0);
 });
 
+test('consulta o catálogo do tenant e devolve ferramentas únicas em ordem alfabética', async () => {
+  let request;
+  const client = createMetricsApiClient({
+    baseUrl: 'http://backend:8080',
+    fetchImplementation: async (url, options) => {
+      request = { url: new URL(url), options };
+      return Response.json([
+        { ferramentaId: 'TOOL-2', ferramenta: 'Zeta', provedor: 'Fornecedor', modeloId: 'M-1' },
+        { ferramentaId: 'TOOL-1', ferramenta: 'Alfa', provedor: 'Fornecedor', modeloId: 'M-2' },
+        { ferramentaId: 'TOOL-1', ferramenta: 'Alfa', provedor: 'Fornecedor', modeloId: 'M-3' },
+      ]);
+    },
+  });
+
+  const result = await client.getDashboardFilterOptions({ authorization: bearer() });
+
+  assert.equal(request.url.pathname, '/api/v1/empresas/TENANT-1/catalogo-modelos');
+  assert.equal(request.options.headers.Authorization, bearer());
+  assert.deepEqual(result.tools, [
+    { id: 'TOOL-1', name: 'Alfa', provider: 'Fornecedor' },
+    { id: 'TOOL-2', name: 'Zeta', provider: 'Fornecedor' },
+  ]);
+});
+
+test('recusa catálogo inconsistente sem repassar campos desconhecidos', async () => {
+  const client = createMetricsApiClient({
+    baseUrl: 'http://backend:8080',
+    fetchImplementation: async () => Response.json([
+      { ferramentaId: 'TOOL-1', ferramenta: 'Alfa', provedor: 'Fornecedor' },
+      { ferramentaId: 'TOOL-1', ferramenta: 'Outro nome', provedor: 'Fornecedor' },
+    ]),
+  });
+
+  await assert.rejects(client.getDashboardFilterOptions({ authorization: bearer() }), MetricsApiResponseError);
+});
+
 test('remove campos não permitidos e mantém unidade, estado, cobertura e fórmula', async () => {
   const source = metric({ prompt: 'segredo', resposta: 'segredo', pessoaId: 'P-1' });
   const client = createMetricsApiClient({

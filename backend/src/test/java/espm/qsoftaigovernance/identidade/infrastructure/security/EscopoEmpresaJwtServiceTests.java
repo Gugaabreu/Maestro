@@ -254,7 +254,7 @@ class EscopoEmpresaJwtServiceTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MANAGER", "COLLABORATOR"})
+    @ValueSource(strings = {"TENANT_ADMIN", "MANAGER", "COLLABORATOR"})
     void consultaCatalogoPermitePerfisTenantEsperados(String papel) {
         var perfil = PapelAcesso.valueOf(papel);
         autenticar(EMPRESA, papel);
@@ -264,7 +264,7 @@ class EscopoEmpresaJwtServiceTests {
     }
 
     @Test
-    void consultaCatalogoNegaTenantAdminEClaimAusente() {
+    void consultaCatalogoNegaClaimDeEmpresaAusente() {
         autenticar(null, PapelAcesso.TENANT_ADMIN.name());
 
         assertThatThrownBy(() -> service.exigirConsultaCatalogo(EMPRESA))

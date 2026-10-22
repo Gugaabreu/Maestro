@@ -12,6 +12,9 @@ function makeHandler({ status = 200 } = {}) {
   return createRequestHandler({
     now: () => new Date('2026-10-21T12:00:00.000Z'),
     metricsApi: {
+      getDashboardFilterOptions: async () => ({
+        tools: [{ id: 'TOOL-1', name: 'Ferramenta Um', provider: 'Fornecedor' }],
+      }),
       getMetrics: async (request) => {
         calls.push(request);
         if (status !== 200) {
@@ -83,6 +86,28 @@ test('repassa somente filtros de período e filtros organizacionais aceitos', as
   assert.equal('companyId' in calls[0].filters, false);
 });
 
+test('lista somente ferramentas autorizadas para a empresa da sessão', async () => {
+  const response = await request(makeHandler(), 'GET', '/api/bff/dashboards/manager/filters', {
+    authorization: 'Bearer token',
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, {
+    tools: [{ id: 'TOOL-1', name: 'Ferramenta Um', provider: 'Fornecedor' }],
+  });
+});
+
+test('rejeita ferramenta manipulada fora do catálogo autorizado', async () => {
+  calls.length = 0;
+  const response = await request(makeHandler(), 'GET',
+    '/api/bff/dashboards/manager?period=BIMONTHLY&toolId=TOOL-FORA-DO-ESCOPO',
+    { authorization: 'Bearer token' });
+
+  assert.equal(response.status, 403);
+  assert.equal(response.body.code, 'FORBIDDEN');
+  assert.equal(calls.length, 0);
+});
+
 test('permite ao fluxo de plataforma consultar a empresa selecionada usando autorização do backend', async () => {
   calls.length = 0;
   const handler = makeHandler();
@@ -101,6 +126,12 @@ test('exige empresa no fluxo de plataforma e não aceita empresa em rotas de ten
   const handler = makeHandler();
   assert.equal((await request(handler, 'GET', '/api/bff/dashboards/platform-admin', { authorization: 'Bearer token' })).status, 400);
   assert.equal((await request(handler, 'GET', '/api/bff/dashboards/company-admin?companyId=COMP-9', { authorization: 'Bearer token' })).status, 400);
+});
+
+test('exige empresa também ao listar filtros da plataforma e proíbe seleção em rotas tenant', async () => {
+  const handler = makeHandler();
+  assert.equal((await request(handler, 'GET', '/api/bff/dashboards/platform-admin/filters', { authorization: 'Bearer token' })).status, 400);
+  assert.equal((await request(handler, 'GET', '/api/bff/dashboards/company-admin/filters?companyId=COMP-9', { authorization: 'Bearer token' })).status, 400);
 });
 
 test('mantém ausente da resposta separada de métrica inconclusiva', async () => {
