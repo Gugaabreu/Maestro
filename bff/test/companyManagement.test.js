@@ -89,13 +89,13 @@ test('encaminha consultas de pessoas pelo caminho administrativo fixo e preserva
     } },
   });
 
-  const response = await request(handler, 'GET', '/api/bff/admin/people?pagina=0&tamanho=20&perfil=COLLABORATOR', {
+  const response = await request(handler, 'GET', '/api/bff/admin/people?pagina=0&tamanho=20&empresa=EMP-1&perfil=COLLABORATOR', {
     authorization: 'Bearer token-moderador',
   });
 
   assert.equal(response.status, 200);
   assert.equal(call.path, '/api/v1/admin/pessoas');
-  assert.equal(call.search, 'pagina=0&tamanho=20&perfil=COLLABORATOR');
+  assert.equal(call.search, 'pagina=0&tamanho=20&empresa=EMP-1&perfil=COLLABORATOR');
   assert.equal(call.authorization, 'Bearer token-moderador');
 });
 
@@ -112,5 +112,18 @@ test('rejeita rota arbitrária e filtros desconhecidos antes de encaminhar', asy
 
   assert.equal(badRoute.status, 404);
   assert.equal(badFilter.status, 400);
+  assert.equal(called, false);
+});
+
+test('impede misturar duas empresas na mesma visão administrativa', async () => {
+  let called = false;
+  const handler = createRequestHandler({ organizationApi: { requestAdmin: async () => { called = true; } } });
+
+  const response = await request(handler, 'GET', '/api/bff/admin/people?empresa=EMP-1&empresa=EMP-2&pagina=0&tamanho=20', {
+    authorization: 'Bearer token-moderador',
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.code, 'INVALID_REQUEST');
   assert.equal(called, false);
 });

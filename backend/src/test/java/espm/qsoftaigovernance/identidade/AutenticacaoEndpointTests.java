@@ -301,6 +301,29 @@ class AutenticacaoEndpointTests {
     }
 
     @Test
+    void administradorGlobalFiltraPessoasEDepartamentosPelaEmpresaEmContexto() throws Exception {
+        var tokenAdministradorGlobal = corpo(login(EMAIL_ADMIN_GLOBAL, SENHA_ADMIN_GLOBAL))
+                .get("accessToken").asString();
+
+        var pessoasDaEmpresa = get("/api/v1/admin/pessoas?empresa=" + empresaId(), tokenAdministradorGlobal);
+        assertThat(pessoasDaEmpresa.statusCode()).isEqualTo(200);
+        assertThat(pessoasDaEmpresa.body()).contains(usuarioId(), empresaId());
+
+        var pessoasForaDoContexto = get("/api/v1/admin/pessoas?empresa=EMP-FORJADA", tokenAdministradorGlobal);
+        assertThat(pessoasForaDoContexto.statusCode()).isEqualTo(200);
+        assertThat(pessoasForaDoContexto.body()).doesNotContain(usuarioId(), empresaId());
+
+        var departamentosDaEmpresa = get("/api/v1/admin/departamentos?empresa=" + empresaId(), tokenAdministradorGlobal);
+        assertThat(departamentosDaEmpresa.statusCode()).isEqualTo(200);
+        assertThat(departamentosDaEmpresa.body()).contains(departamentoId(), empresaId());
+
+        assertThat(get("/api/v1/admin/pessoas/catalogos?empresa=" + empresaId(), tokenAdministradorGlobal).body())
+                .contains(empresaId());
+        assertThat(get("/api/v1/admin/departamentos/catalogos?empresa=EMP-FORJADA", tokenAdministradorGlobal).body())
+                .doesNotContain(empresaId());
+    }
+
+    @Test
     void credenciaisInvalidasRetornam401SemEmitirToken() throws Exception {
         for (var resposta : List.of(
                 login(email(), "senha-incorreta"),

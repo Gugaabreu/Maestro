@@ -7,7 +7,7 @@ export class AdminOrganizationRequestError extends Error {
 }
 
 const QUERY_KEYS = {
-  people: new Set(['nome', 'perfil', 'departamento', 'cargo', 'ativo', 'pagina', 'tamanho', 'ordenarPor', 'crescente']),
+  people: new Set(['nome', 'empresa', 'perfil', 'departamento', 'cargo', 'ativo', 'pagina', 'tamanho', 'ordenarPor', 'crescente']),
   departments: new Set(['nome', 'empresa', 'gerente', 'ativo', 'pagina', 'tamanho', 'ordenarPor', 'crescente']),
 };
 
@@ -23,6 +23,9 @@ export function createManageAdminOrganization(organizationApi) {
       if (!allowedQueryKeys.has(key)) {
         throw new AdminOrganizationRequestError('Filtro não permitido para esta operação.');
       }
+    }
+    if (searchParams.getAll('empresa').length > 1) {
+      throw new AdminOrganizationRequestError('Selecione somente uma empresa por vez.');
     }
     if (endpoint.resource === 'managers' && [...searchParams.keys()].length > 0) {
       throw new AdminOrganizationRequestError('Esta operação não aceita filtros por URL.');

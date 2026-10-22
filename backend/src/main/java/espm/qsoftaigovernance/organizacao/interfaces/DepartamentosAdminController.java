@@ -57,14 +57,15 @@ public class DepartamentosAdminController {
     }
 
     @GetMapping(value = "/catalogos", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<AdministrarDepartamentosUseCase.Catalogos> catalogos() {
+    public ResponseEntity<AdministrarDepartamentosUseCase.Catalogos> catalogos(
+            @RequestParam(required = false) List<@Size(max = 64) String> empresa
+    ) {
         var catalogos = departamentos.catalogos();
-        var empresa = escopo.empresaRestrita();
-        if (empresa.isPresent()) {
-            var id = empresa.orElseThrow();
+        var empresas = escopo.empresaRestrita().map(List::of).orElseGet(() -> lista(empresa));
+        if (!empresas.isEmpty()) {
             catalogos = new AdministrarDepartamentosUseCase.Catalogos(
-                    catalogos.empresas().stream().filter(item -> id.equals(item.empresaId())).toList(),
-                    catalogos.gerentes().stream().filter(item -> id.equals(item.empresaId())).toList()
+                    catalogos.empresas().stream().filter(item -> empresas.contains(item.empresaId())).toList(),
+                    catalogos.gerentes().stream().filter(item -> empresas.contains(item.empresaId())).toList()
             );
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(catalogos);
