@@ -1,6 +1,7 @@
 import { CalendarRange, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { DashboardMetricGrid } from './DashboardMetricGrid';
+import { DashboardRiskSignals } from './DashboardRiskSignals';
 import { dashboardFailure, type DashboardLoader, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import type { DashboardPeriod } from '../../services/dashboards';
 import { downloadDashboardCsv, type DashboardCsvContext } from '../../services/dashboardCsv';
@@ -102,7 +103,8 @@ export function ScopedDashboard({
               <Download size={16} aria-hidden="true" /> Baixar indicadores em CSV
             </button>
           </div>
-          <DashboardMetricGrid data={dashboard} />
+          <DashboardRiskSignals data={dashboard} />
+          <DashboardMetricGrid data={dashboard} showTrends />
         </div>
       ) : null}
     </section>

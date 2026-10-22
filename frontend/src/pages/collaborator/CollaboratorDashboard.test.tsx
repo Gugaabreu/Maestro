@@ -32,6 +32,12 @@ describe('CollaboratorDashboard', () => {
     expect(screen.getByText(/284 chamadas/)).toBeInTheDocument();
     expect(screen.getByText(/510 tokens\/chamada/)).toBeInTheDocument();
     expect(screen.getByText('96,8%')).toBeInTheDocument();
+    expect(screen.queryByText('Adoção de IA')).not.toBeInTheDocument();
+    expect(screen.queryByText('Custo total')).not.toBeInTheDocument();
+    expect(screen.queryByText('Custo por chamada')).not.toBeInTheDocument();
+    expect(screen.queryByText('Orçamento consumido')).not.toBeInTheDocument();
+    expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
+    expect(screen.queryByText('Uso fora da política')).not.toBeInTheDocument();
     expect(screen.queryByText('Eventos de segurança')).not.toBeInTheDocument();
     expect(screen.getByText('Mais chamadas que no período anterior')).toBeInTheDocument();
     expect(screen.getByText('Maior média que no período anterior')).toBeInTheDocument();
