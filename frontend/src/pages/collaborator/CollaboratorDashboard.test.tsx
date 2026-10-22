@@ -21,6 +21,7 @@ describe('CollaboratorDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(dashboard);
+    vi.mocked(dashboardService.getCollaboratorDashboardFilterOptions).mockResolvedValue({ tools: [] });
     useAuthStore.setState({ token: 'access-token', initialized: true,
       user: { id: 'USER-101', name: 'Ana Pessoa', role: 'COLLABORATOR', company: { id: 'COMP-1', name: 'Empresa' } } });
   });

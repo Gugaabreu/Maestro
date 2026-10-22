@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from './api';
 import { ApiError } from './api';
 import {
-  getAdminDashboard, getCollaboratorDashboard, getManagerDashboard, getPlatformAdminDashboard, parseDashboardData,
+  getAdminDashboard, getAdminDashboardFilterOptions, getCollaboratorDashboard,
+  getManagerDashboard, getPlatformAdminDashboard, getPlatformAdminDashboardFilterOptions, parseDashboardData,
 } from './dashboards';
 
 vi.mock('./api', async (importOriginal) => {
@@ -46,6 +47,22 @@ describe('serviços de dashboard via BFF', () => {
       '/api/bff/dashboards/platform-admin?period=QUARTERLY&companyId=COMP-9',
       expect.objectContaining({ parseResponse: expect.any(Function) }),
     );
+  });
+
+  it('consulta opções de filtro pelo BFF e mantém a empresa apenas na rota privilegiada', async () => {
+    await getAdminDashboardFilterOptions();
+    await getPlatformAdminDashboardFilterOptions('COMP-9');
+
+    expect(apiRequest).toHaveBeenNthCalledWith(1, '/api/bff/dashboards/company-admin/filters',
+      expect.objectContaining({ parseResponse: expect.any(Function) }));
+    expect(apiRequest).toHaveBeenNthCalledWith(2, '/api/bff/dashboards/platform-admin/filters?companyId=COMP-9',
+      expect.objectContaining({ parseResponse: expect.any(Function) }));
+
+    const parser = vi.mocked(apiRequest).mock.calls[0][1]?.parseResponse;
+    await expect(parser?.(Response.json({ tools: [{ id: 'TOOL-1', name: 'Ferramenta', provider: 'Fornecedor' }] })))
+      .resolves.toEqual({ tools: [{ id: 'TOOL-1', name: 'Ferramenta', provider: 'Fornecedor' }] });
+    await expect(parser?.(Response.json({ tools: [{ id: 'TOOL-1' }] })))
+      .rejects.toThrow('opções de filtro inválidas');
   });
 
   it('valida os indicadores reais e preserva zero, cobertura e versões da fórmula', () => {

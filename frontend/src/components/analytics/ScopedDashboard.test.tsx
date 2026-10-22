@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../services/api';
 import * as dashboardCsv from '../../services/dashboardCsv';
@@ -12,7 +12,9 @@ afterEach(() => vi.restoreAllMocks());
 
 function renderDashboard(load: (filters: DashboardFilters, signal?: AbortSignal) => Promise<DashboardData>) {
   render(<ScopedDashboard eyebrow="Indicadores" title="Visão do departamento" description="Descrição"
-    scopeLabel="Escopo da sessão" load={load} allowDepartmentFilter
+    scopeLabel="Escopo da sessão" load={load}
+    loadFilterOptions={vi.fn().mockResolvedValue({ tools: [{ id: 'TOOL-1', name: 'Ferramenta Um', provider: 'Fornecedor' }] })}
+    departmentOptions={[{ id: 'DEP-1', name: 'Produto' }]}
     exportContext={{ view: 'Dashboard de teste', scope: 'Escopo da sessão', companyId: 'COMP-1', companyName: 'Empresa' }} />);
 }
 
@@ -37,9 +39,21 @@ describe('ScopedDashboard', () => {
     const load = vi.fn().mockResolvedValue(dashboard);
     renderDashboard(load);
     await screen.findByText(/120 chamadas/);
-    fireEvent.change(screen.getByLabelText('Departamento (opcional)'), { target: { value: 'DEP-1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtro' }));
-    expect(load).toHaveBeenLastCalledWith({ period: 'BIMONTHLY', departmentId: 'DEP-1' }, expect.any(AbortSignal));
+    fireEvent.change(screen.getByLabelText('Departamento'), { target: { value: 'DEP-1' } });
+    await waitFor(() => expect(load).toHaveBeenLastCalledWith(
+      { period: 'BIMONTHLY', departmentId: 'DEP-1' }, expect.any(AbortSignal),
+    ));
+  });
+
+  it('oferece somente ferramentas do catálogo autorizado e aplica o recorte em toda a visão', async () => {
+    const load = vi.fn().mockResolvedValue(dashboard);
+    renderDashboard(load);
+    const tool = await screen.findByLabelText('Ferramenta de IA');
+    expect(screen.getByRole('option', { name: 'Ferramenta Um · Fornecedor' })).toBeInTheDocument();
+    fireEvent.change(tool, { target: { value: 'TOOL-1' } });
+    await waitFor(() => expect(load).toHaveBeenLastCalledWith(
+      { period: 'BIMONTHLY', toolId: 'TOOL-1' }, expect.any(AbortSignal),
+    ));
   });
 
   it('preserva o departamento aplicado e a origem ao exportar', async () => {
@@ -47,8 +61,11 @@ describe('ScopedDashboard', () => {
     const load = vi.fn().mockResolvedValue(dashboard);
     renderDashboard(load);
     await screen.findByText(/120 chamadas/);
-    fireEvent.change(screen.getByLabelText('Departamento (opcional)'), { target: { value: 'DEP-1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtro' }));
+    fireEvent.change(screen.getByLabelText('Departamento'), { target: { value: 'DEP-1' } });
+    fireEvent.change(await screen.findByLabelText('Ferramenta de IA'), { target: { value: 'TOOL-1' } });
+    await waitFor(() => expect(load).toHaveBeenLastCalledWith(
+      { period: 'BIMONTHLY', departmentId: 'DEP-1', toolId: 'TOOL-1' }, expect.any(AbortSignal),
+    ));
     fireEvent.click(await screen.findByRole('button', { name: 'Baixar indicadores em CSV' }));
 
     expect(download).toHaveBeenCalledWith(dashboard, {
@@ -57,6 +74,9 @@ describe('ScopedDashboard', () => {
       companyId: 'COMP-1',
       companyName: 'Empresa',
       departmentId: 'DEP-1',
+      departmentName: 'Produto',
+      toolId: 'TOOL-1',
+      toolName: 'Ferramenta Um',
     });
   });
 
