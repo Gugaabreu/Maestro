@@ -268,17 +268,17 @@ class AutenticacaoEndpointTests {
         var tokenPlataforma = corpo(login(EMAIL_ADMIN_GLOBAL, SENHA_ADMIN_GLOBAL))
                 .get("accessToken").asString();
         assertThat(get(caminho + "&departamentoId=" + departamentoId(), tokenPlataforma).statusCode())
-                .isEqualTo(200);
+                .isEqualTo(403);
         assertThat(get("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenPlataforma).statusCode())
-                .isEqualTo(200);
+                .isEqualTo(403);
         assertThat(put("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenPlataforma, pesos).statusCode())
                 .isEqualTo(403);
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM authentication_login_events
                 WHERE user_id = (SELECT user_id FROM auth_users WHERE email_normalized = ?)
                   AND target_company_id = ? AND event_type = 'AUTHORIZATION' AND result = 'SUCCESS'
-                  AND origin IN ('ranking-platform-admin-scope', 'ranking-weights-platform-admin-scope')
-                """, Integer.class, EMAIL_ADMIN_GLOBAL, empresaId())).isEqualTo(2);
+                  AND origin LIKE 'ranking%'
+                """, Integer.class, EMAIL_ADMIN_GLOBAL, empresaId())).isZero();
     }
 
     @Test

@@ -34,6 +34,15 @@ O BFF encaminha operações protegidas de:
 
 As rotas usam lista fechada, preservam o bearer token e limitam corpos JSON a 64 KiB. O backend continua responsável por autorização, validação de vínculo e isolamento.
 
+## Ranking por departamento
+
+- `GET /api/bff/ranking/manager?period=BIMONTHLY|QUARTERLY|SEMESTERLY` consulta o ranking do departamento do gestor; o navegador não escolhe o departamento.
+- `GET /api/bff/ranking/company-admin?period=...&departmentId=...` consulta o departamento selecionado pelo Admin da Empresa.
+- `GET /api/bff/ranking/company-admin/weights` consulta a configuração vigente.
+- `PUT /api/bff/ranking/company-admin/weights` salva os pesos `met03`, `met04` e `met09`, cada um entre 1 e 5.
+
+O BFF deriva o período atual completo usando a mesma regra dos dashboards e encaminha o bearer token à API. O cálculo, a validação de perfil e o isolamento de empresa/departamento continuam no backend. O Admin Geral não recebe ranking nem nomes de colaboradores.
+
 ## Segurança
 
 O navegador não escolhe empresa nas rotas de colaborador, gestor ou administrador da empresa. Somente a rota `platform-admin` aceita `companyId`. Respostas `401` e `403` são preservadas sem detalhes internos e todas as respostas usam `Cache-Control: no-store`.

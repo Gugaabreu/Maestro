@@ -13,6 +13,14 @@ const metricNames: Record<string, string> = {
   'MET-10': 'Eventos de segurança',
 };
 
+export interface DashboardCsvContext {
+  view: string;
+  scope: string;
+  companyId?: string;
+  companyName?: string;
+  departmentId?: string;
+}
+
 function textCell(value: string) {
   const safe = /^[\s]*[=+@\-\t\r]/.test(value) ? `'${value}` : value;
   return `"${safe.replaceAll('"', '""')}"`;
@@ -32,6 +40,7 @@ function snapshotCells(snapshot: MetricSnapshot | null) {
     optionalNumber(snapshot?.cobertura.percentual),
     optionalNumber(snapshot?.cobertura.comDadosObrigatorios),
     optionalNumber(snapshot?.cobertura.total),
+    snapshot?.cobertura.observacao ? textCell(snapshot.cobertura.observacao) : '',
   ];
 }
 
@@ -44,14 +53,21 @@ function metricRow(metric: DashboardMetric) {
   ].join(';');
 }
 
-export function buildDashboardCsv(data: DashboardData) {
+export function buildDashboardCsv(data: DashboardData, context: DashboardCsvContext) {
   const header = [
     'ID do indicador', 'Indicador',
-    'Valor atual', 'Unidade atual', 'Estado atual', 'Cobertura atual (%)', 'Registros válidos atuais', 'Registros totais atuais',
-    'Valor anterior', 'Unidade anterior', 'Estado anterior', 'Cobertura anterior (%)', 'Registros válidos anteriores', 'Registros totais anteriores',
+    'Valor atual', 'Unidade atual', 'Estado atual', 'Cobertura atual (%)', 'Registros válidos atuais', 'Registros totais atuais', 'Observação atual',
+    'Valor anterior', 'Unidade anterior', 'Estado anterior', 'Cobertura anterior (%)', 'Registros válidos anteriores', 'Registros totais anteriores', 'Observação anterior',
   ].map(textCell).join(';');
   const rows = [header, ...data.metrics.map(metricRow)];
   const metadata = [
+    ['Visão', context.view],
+    ['Escopo autorizado', context.scope],
+    ['Fonte dos dados', 'BFF / API de métricas'],
+    ['Empresa', context.companyName ?? 'Não informada'],
+    ['ID da empresa', context.companyId ?? 'Não informado'],
+    ['Filtro de departamento', context.departmentId ?? 'Todos os departamentos autorizados'],
+    ['Periodicidade', data.period],
     ['Período atual', data.currentPeriod.label],
     ['Período anterior', data.previousPeriod.label],
     ['Fórmula atual', data.formulaVersion],
@@ -60,13 +76,21 @@ export function buildDashboardCsv(data: DashboardData) {
   return `\uFEFF${[...metadata, '', ...rows].join('\r\n')}`;
 }
 
-export function downloadDashboardCsv(data: DashboardData) {
-  const csv = buildDashboardCsv(data);
+function inclusiveEndToken(exclusiveEnd: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(exclusiveEnd);
+  if (!match) return 'atual';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  date.setUTCDate(date.getUTCDate() - 1);
+  return `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, '0')}${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+export function downloadDashboardCsv(data: DashboardData, context: DashboardCsvContext) {
+  const csv = buildDashboardCsv(data, context);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   const start = data.currentPeriod.from.replace(/[^\d]/g, '').slice(0, 8) || 'periodo';
-  const end = data.currentPeriod.to.replace(/[^\d]/g, '').slice(0, 8) || 'atual';
+  const end = inclusiveEndToken(data.currentPeriod.to);
 
   link.href = url;
   link.download = `maestro-indicadores-${data.period.toLowerCase()}-${start}-${end}.csv`;
