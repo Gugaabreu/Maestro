@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGetDashboard, DashboardRequestError } from './application/getDashboard.js';
+import { createGetRanking, createRankingWeights, RankingRequestError } from './application/getRanking.js';
 import { createManageCompanies, CompanyRequestError } from './application/manageCompanies.js';
 import {
   AdminOrganizationRequestError,
@@ -50,6 +51,11 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
     now,
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
+  const rankingQueries = new Map([
+    ['/api/bff/ranking/manager', createGetRanking(apiClient, { now, allowDepartment: false })],
+    ['/api/bff/ranking/company-admin', createGetRanking(apiClient, { now, allowDepartment: true })],
+  ]);
+  const rankingWeights = createRankingWeights(apiClient);
   const organizationApi = organizationApiOverride ?? createOrganizationApiClient({
     baseUrl: process.env.BACKEND_API_BASE_URL ?? 'http://localhost:8080',
   });
@@ -158,6 +164,41 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
           [503, 'UPSTREAM_UNAVAILABLE'],
         ]);
         const code = codeByStatus.get(status) ?? 'COMPANY_OPERATION_ERROR';
+        sendJson(response, status, { code, message: safeMessage });
+      }
+      return;
+    }
+
+    const rankingQuery = rankingQueries.get(requestUrl.pathname);
+    const isRankingWeightsRoute = requestUrl.pathname === '/api/bff/ranking/company-admin/weights';
+    if (rankingQuery || isRankingWeightsRoute) {
+      try {
+        let result;
+        if (rankingQuery) {
+          if (request.method !== 'GET') throw new RankingRequestError('Método não permitido.', 405);
+          result = await rankingQuery({ searchParams: requestUrl.searchParams, authorization: request.headers.authorization });
+        } else {
+          if (requestUrl.search) throw new RankingRequestError('Esta operação não aceita filtros por URL.');
+          if (!['GET', 'PUT'].includes(request.method)) throw new RankingRequestError('Método não permitido.', 405);
+          const body = request.method === 'PUT' ? await readJsonBody(request) : undefined;
+          result = await rankingWeights({ method: request.method, authorization: request.headers.authorization, body });
+        }
+        sendJson(response, 200, result);
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 500;
+        const safeMessage = error instanceof RankingRequestError
+          || error instanceof MetricsApiConfigurationError
+          || error instanceof MetricsApiResponseError
+          || error instanceof RequestBodyError
+          ? error.message
+          : 'Não foi possível concluir a operação de ranking.';
+        const code = status === 401 ? 'UNAUTHORIZED'
+          : status === 403 ? 'FORBIDDEN'
+            : status === 400 ? 'INVALID_REQUEST'
+              : status === 405 ? 'METHOD_NOT_ALLOWED'
+                : status === 413 ? 'PAYLOAD_TOO_LARGE'
+                : status === 503 ? 'UPSTREAM_UNAVAILABLE'
+                  : 'RANKING_ERROR';
         sendJson(response, status, { code, message: safeMessage });
       }
       return;

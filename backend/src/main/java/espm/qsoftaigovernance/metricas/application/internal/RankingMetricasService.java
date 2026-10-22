@@ -1,6 +1,6 @@
 package espm.qsoftaigovernance.metricas.application.internal;
 
-import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.metricas.application.ConsultaRanking;
 import espm.qsoftaigovernance.metricas.application.PesosRanking;
@@ -15,38 +15,37 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.BiConsumer;
 
 /** Calcula o ranking exclusivamente no backend, sem expor dados de uso brutos. */
 @Service
 public class RankingMetricasService implements RankingMetricasUseCase {
-    private static final String VERSAO_FORMULA = "ranking-v1-minmax-1";
+    private static final String VERSAO_FORMULA = "ranking-v2-zscore-1";
     private static final int ESCALA = 8;
     private final RankingMetricasRepository metricas;
     private final PesosRankingRepository pesos;
     private final EscopoEmpresaUseCase escopo;
-    private final AuditarConsultaPrivilegiadaUseCase auditoria;
 
     public RankingMetricasService(
             RankingMetricasRepository metricas,
             PesosRankingRepository pesos,
-            EscopoEmpresaUseCase escopo,
-            AuditarConsultaPrivilegiadaUseCase auditoria
+            EscopoEmpresaUseCase escopo
     ) {
         this.metricas = metricas;
         this.pesos = pesos;
         this.escopo = escopo;
-        this.auditoria = auditoria;
     }
 
     @Override
     public PesosRanking consultarPesos(String empresaId) {
         var contexto = escopo.exigirConsultaRanking(empresaId, null);
-        auditarSePlataforma(contexto, empresaId, "ranking-weights-platform-admin-scope");
+        exigirPerfilPermitido(contexto);
         return pesos.consultar(empresaId).orElse(PesosRanking.PADRAO);
     }
 
@@ -64,6 +63,7 @@ public class RankingMetricasService implements RankingMetricasUseCase {
     public ResultadoRanking consultarRanking(String empresaId, ConsultaRanking consultaSolicitada) {
         validarConsulta(consultaSolicitada);
         var contexto = escopo.exigirConsultaRanking(empresaId, consultaSolicitada.departamentoId());
+        exigirPerfilPermitido(contexto);
         if (contexto.departamentoId() == null) {
             throw new RankingInvalidoException("O departamento é obrigatório para calcular o ranking.");
         }
@@ -72,7 +72,6 @@ public class RankingMetricasService implements RankingMetricasUseCase {
         );
         var pesosEfetivos = pesos.consultar(empresaId).orElse(PesosRanking.PADRAO);
         var classificacao = classificar(metricas.listar(empresaId, consultaEfetiva), pesosEfetivos);
-        auditarSePlataforma(contexto, empresaId, "ranking-platform-admin-scope");
         return new ResultadoRanking(VERSAO_FORMULA, consultaEfetiva.inicioInclusivo(), consultaEfetiva.fimExclusivo(),
                 pesosEfetivos, quantidadePosicoes(classificacao.elegiveis().size()), classificacao.colaboradores());
     }
@@ -84,10 +83,8 @@ public class RankingMetricasService implements RankingMetricasUseCase {
         }
     }
 
-    private void auditarSePlataforma(EscopoEmpresaUseCase.ContextoMetricas contexto, String empresaId, String origem) {
-        if (contexto.usuarioIdAuditoria() != null) {
-            auditoria.registrarPermitido(contexto.usuarioIdAuditoria(), null, empresaId, origem);
-        }
+    private static void exigirPerfilPermitido(EscopoEmpresaUseCase.ContextoMetricas contexto) {
+        if (contexto.usuarioIdAuditoria() != null) throw new AcessoEmpresaNegadoException();
     }
 
     private static Classificacao classificar(
@@ -95,7 +92,7 @@ public class RankingMetricasService implements RankingMetricasUseCase {
     ) {
         var elegiveis = itens.stream().filter(RankingMetricasService::elegivel)
                 .map(Candidato::novo).toList();
-        normalizar(elegiveis, Candidato::met03, Candidato::met03Normalizado, false);
+        normalizar(elegiveis, Candidato::met03, Candidato::met03Normalizado, true);
         normalizar(elegiveis, Candidato::met04, Candidato::met04Normalizado, false);
         normalizar(elegiveis, Candidato::met09, Candidato::met09Normalizado, true);
         elegiveis.forEach(candidato -> candidato.calcularPontuacao(pesos));
@@ -103,8 +100,17 @@ public class RankingMetricasService implements RankingMetricasUseCase {
                 .thenComparing(Candidato::funcionarioId)).toList();
         var quantidadeTop = quantidadePosicoes(ordenados.size());
         var resposta = new ArrayList<Colaborador>();
+        var pontuacaoCorte = quantidadeTop == 0 ? BigDecimal.ZERO : ordenados.get(quantidadeTop - 1).pontuacao();
+        BigDecimal pontuacaoAnterior = null;
+        int posicaoAtual = 0;
         for (int indice = 0; indice < ordenados.size(); indice++) {
-            resposta.add(ordenados.get(indice).resposta(indice + 1, indice < quantidadeTop));
+            var candidato = ordenados.get(indice);
+            if (pontuacaoAnterior == null || candidato.pontuacao().compareTo(pontuacaoAnterior) != 0) {
+                posicaoAtual = indice + 1;
+            }
+            resposta.add(candidato.resposta(posicaoAtual,
+                    quantidadeTop > 0 && candidato.pontuacao().compareTo(pontuacaoCorte) >= 0));
+            pontuacaoAnterior = candidato.pontuacao();
         }
         itens.stream().filter(item -> !elegivel(item)).sorted(Comparator.comparing(RankingMetricasRepository.MetricasColaborador::funcionarioId))
                 .map(RankingMetricasService::inelegivel).forEach(resposta::add);
@@ -127,15 +133,19 @@ public class RankingMetricasService implements RankingMetricasUseCase {
     }
 
     private static void normalizar(List<Candidato> itens, Function<Candidato, BigDecimal> valor,
-                                   Normalizador destino, boolean inverter) {
+                                   BiConsumer<Candidato, BigDecimal> destino, boolean inverter) {
         if (itens.isEmpty()) return;
-        var minimo = itens.stream().map(valor).min(BigDecimal::compareTo).orElseThrow();
-        var maximo = itens.stream().map(valor).max(BigDecimal::compareTo).orElseThrow();
-        var amplitude = maximo.subtract(minimo);
+        var media = itens.stream().map(valor).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(itens.size()), ESCALA + 4, RoundingMode.HALF_UP);
+        var variancia = itens.stream().map(valor)
+                .map(item -> item.subtract(media).pow(2))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(itens.size()), ESCALA + 4, RoundingMode.HALF_UP);
+        var desvioPadrao = variancia.sqrt(new MathContext(ESCALA + 4, RoundingMode.HALF_UP));
         for (var item : itens) {
-            var resultado = amplitude.signum() == 0 ? BigDecimal.ONE
-                    : item.normalizar(valor.apply(item), minimo, amplitude, inverter);
-            destino.aplicar(item, resultado);
+            var resultado = desvioPadrao.signum() == 0 ? BigDecimal.ZERO
+                    : item.normalizar(valor.apply(item), media, desvioPadrao, inverter);
+            destino.accept(item, resultado);
         }
     }
 
@@ -144,9 +154,6 @@ public class RankingMetricasService implements RankingMetricasUseCase {
     }
 
     private record Classificacao(List<Candidato> elegiveis, List<Colaborador> colaboradores) { }
-
-    @FunctionalInterface
-    private interface Normalizador { void aplicar(Candidato candidato, BigDecimal valor); }
 
     private static final class Candidato {
         private final RankingMetricasRepository.MetricasColaborador origem;
@@ -168,9 +175,9 @@ public class RankingMetricasService implements RankingMetricasUseCase {
         void met04Normalizado(BigDecimal valor) { met04Normalizado = valor; }
         void met09Normalizado(BigDecimal valor) { met09Normalizado = valor; }
 
-        BigDecimal normalizar(BigDecimal valor, BigDecimal minimo, BigDecimal amplitude, boolean inverter) {
-            var base = valor.subtract(minimo).divide(amplitude, ESCALA, RoundingMode.HALF_UP);
-            return inverter ? BigDecimal.ONE.subtract(base) : base;
+        BigDecimal normalizar(BigDecimal valor, BigDecimal media, BigDecimal desvioPadrao, boolean inverter) {
+            var zScore = valor.subtract(media).divide(desvioPadrao, ESCALA, RoundingMode.HALF_UP);
+            return inverter ? zScore.negate() : zScore;
         }
 
         void calcularPontuacao(PesosRanking pesos) {

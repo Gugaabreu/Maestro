@@ -3,9 +3,9 @@ info:
   title: MAESTRO Weighted Ranking API
   version: 1.0.0
   description: |
-    Backend-calculated ranking for MET-03, MET-04 and MET-09. Scores use min-max
-    normalization inside the authorized company or department and requested period.
-    MET-03 and MET-04 have positive direction; MET-09 has inverse direction.
+    Backend-calculated ranking for MET-03, MET-04 and MET-09. Scores use population
+    z-score normalization inside the authorized department and requested period.
+    MET-04 has positive direction; MET-03 and MET-09 have inverse direction.
     Missing or incomplete source data makes a collaborator ineligible and never zero.
     The ranking is departmental: managers automatically use their assigned department;
     company and platform administrators must provide departamentoId. If no weights have
@@ -14,7 +14,7 @@ paths:
   /api/v1/empresas/{empresaId}/ranking/pesos:
     get:
       summary: Query effective company ranking weights
-      description: Available to the company administrator, managers of that company and audited platform administrators.
+      description: Available to the company administrator and managers of that company.
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/EmpresaId' }]
       responses:
@@ -38,14 +38,14 @@ paths:
     get:
       summary: Query backend-calculated weighted employee ranking
       description: |
-        Only company administrators, managers within their assigned department, and audited
-        platform administrators may access this endpoint. inicio and fim must be supplied
+        Only company administrators and managers within their assigned department may access
+        this endpoint. Platform administrators cannot access identifiable rankings. inicio and fim must be supplied
         together and represent an inclusive-exclusive interval. When both are absent, the last
         complete calendar month is used. Managers may omit departamentoId because their assigned
-        department is imposed by the backend; administrators must supply it. Scores use min-max
-        normalization and the configured Likert-weighted mean. When a metric has zero amplitude,
-        every eligible collaborator receives 1 for that metric. Ties are ordered by employee ID.
-        Top positions equal floor(eligible/20)+1, except that zero eligible collaborators produce
+        department is imposed by the backend; administrators must supply it. Scores use population
+        z-scores and the configured Likert-weighted mean. A metric with zero standard deviation
+        contributes zero. Equal final scores share the same position, and all people tied at the
+        TopK cutoff are included. TopK equals floor(eligible/20)+1, except that zero eligible collaborators produce
         zero positions.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -86,7 +86,7 @@ components:
       type: object
       required: [formulaVersion, periodo, pesos, metricas, quantidadePosicoes, colaboradores]
       properties:
-        formulaVersion: { type: string, example: ranking-v1-minmax-1 }
+        formulaVersion: { type: string, example: ranking-v2-zscore-1 }
         periodo: { $ref: '#/components/schemas/Periodo' }
         pesos: { $ref: '#/components/schemas/PesosRanking' }
         metricas:
@@ -117,7 +117,7 @@ components:
         nome: { type: string }
         posicao: { type: [integer, 'null'], minimum: 1 }
         dentroDoTop: { type: boolean }
-        pontuacaoFinal: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        pontuacaoFinal: { type: [number, 'null'] }
         estadoDados: { type: string, enum: [ELEGIVEL, INELEGIVEL_DADOS_INSUFICIENTES] }
         metricasInconclusivas:
           type: array

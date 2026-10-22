@@ -1,9 +1,10 @@
 package espm.qsoftaigovernance.metricas.application.internal;
 
-import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.metricas.application.ConsultaRanking;
 import espm.qsoftaigovernance.metricas.application.PesosRanking;
+import espm.qsoftaigovernance.metricas.application.ResultadoRanking.Colaborador;
 import espm.qsoftaigovernance.metricas.application.spi.PesosRankingRepository;
 import espm.qsoftaigovernance.metricas.application.spi.RankingMetricasRepository;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ class RankingMetricasServiceTests {
     );
 
     @Test
-    void normalizaMet09ComDirecaoInversa() {
+    void normalizaMet03EMet09ComoMenorMelhorECalculaZScore() {
         var repositorio = mock(RankingMetricasRepository.class);
         var pesos = mock(PesosRankingRepository.class);
         var escopo = mock(EscopoEmpresaUseCase.class);
@@ -41,8 +42,9 @@ class RankingMetricasServiceTests {
 
         assertThat(resultado.quantidadePosicoes()).isEqualTo(1);
         assertThat(resultado.colaboradores()).extracting(item -> item.funcionarioId()).containsExactly("FUNC-A", "FUNC-B");
-        assertThat(resultado.colaboradores().getFirst().pontuacaoFinal()).isEqualByComparingTo("1.00000000");
-        assertThat(resultado.colaboradores().get(1).pontuacaoFinal()).isEqualByComparingTo("0.28571429");
+        assertThat(resultado.formulaVersion()).isEqualTo("ranking-v2-zscore-1");
+        assertThat(resultado.colaboradores().getFirst().pontuacaoFinal()).isEqualByComparingTo("0.71428571");
+        assertThat(resultado.colaboradores().get(1).pontuacaoFinal()).isEqualByComparingTo("-0.71428571");
         assertThat(resultado.colaboradores().getFirst().dentroDoTop()).isTrue();
     }
 
@@ -63,7 +65,9 @@ class RankingMetricasServiceTests {
         assertThat(resultado.colaboradores()).extracting(item -> item.funcionarioId())
                 .containsExactly("FUNC-A", "FUNC-B");
         assertThat(resultado.colaboradores()).extracting(item -> item.pontuacaoFinal())
-                .allMatch(pontuacao -> pontuacao.compareTo(BigDecimal.ONE) == 0);
+                .allMatch(pontuacao -> pontuacao.compareTo(BigDecimal.ZERO) == 0);
+        assertThat(resultado.colaboradores()).extracting(item -> item.posicao()).containsOnly(1);
+        assertThat(resultado.colaboradores()).extracting(item -> item.dentroDoTop()).containsOnly(true);
     }
 
     @Test
@@ -111,14 +115,38 @@ class RankingMetricasServiceTests {
     }
 
     @Test
+    void incluiTodosOsEmpatadosNaPosicaoLimiteDoTopK() {
+        var repositorio = mock(RankingMetricasRepository.class);
+        var pesos = mock(PesosRankingRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirConsultaRanking("EMP", null)).thenReturn(contextoEmpresa());
+        when(pesos.consultar("EMP")).thenReturn(Optional.of(new PesosRanking(5, 1, 1, true)));
+        var colaboradores = new java.util.ArrayList<RankingMetricasRepository.MetricasColaborador>();
+        colaboradores.add(dados("FUNC-00", "Primeiro", "0", "90", "0"));
+        colaboradores.add(dados("FUNC-01", "Empate A", "1", "90", "0"));
+        colaboradores.add(dados("FUNC-02", "Empate B", "1", "90", "0"));
+        for (int valor = 2; valor <= 18; valor++) {
+            colaboradores.add(dados(String.format("FUNC-%02d", valor + 1), "Pessoa", String.valueOf(valor), "90", "0"));
+        }
+        when(repositorio.listar(eq("EMP"), any())).thenReturn(colaboradores);
+
+        var resultado = service(repositorio, pesos, escopo).consultarRanking("EMP", CONSULTA);
+
+        assertThat(resultado.quantidadePosicoes()).isEqualTo(2);
+        assertThat(resultado.colaboradores()).filteredOn(Colaborador::dentroDoTop).hasSize(3);
+        assertThat(resultado.colaboradores()).filteredOn(item -> item.posicao() == 2)
+                .extracting(Colaborador::funcionarioId).containsExactly("FUNC-01", "FUNC-02");
+    }
+
+    @Test
     void alterarPesosMudaAOrdenacaoSemTransferirCalculoAoCliente() {
         var repositorio = mock(RankingMetricasRepository.class);
         var pesos = mock(PesosRankingRepository.class);
         var escopo = mock(EscopoEmpresaUseCase.class);
         when(escopo.exigirConsultaRanking("EMP", null)).thenReturn(contextoEmpresa());
         when(repositorio.listar(eq("EMP"), any())).thenReturn(List.of(
-                dados("TOKENS", "Mais tokens", "100", "50", "0"),
-                dados("SUCESSO", "Mais sucesso", "10", "100", "0")
+                dados("TOKENS", "Menos tokens", "10", "50", "0"),
+                dados("SUCESSO", "Mais sucesso", "100", "100", "0")
         ));
         when(pesos.consultar("EMP")).thenReturn(
                 Optional.of(new PesosRanking(5, 1, 1, true)),
@@ -142,21 +170,33 @@ class RankingMetricasServiceTests {
     }
 
     @Test
-    void preservaDepartamentoImpostoPeloGestorEAuditaAdministradorDaPlataforma() {
+    void rejeitaAdministradorDaPlataformaParaRanking() {
         var repositorio = mock(RankingMetricasRepository.class);
         var pesos = mock(PesosRankingRepository.class);
         var escopo = mock(EscopoEmpresaUseCase.class);
-        var auditoria = mock(AuditarConsultaPrivilegiadaUseCase.class);
         var contexto = new EscopoEmpresaUseCase.ContextoMetricas(null, "DEP-REAL", "DEP-REAL", "ADMIN-PLATAFORMA");
+        when(escopo.exigirConsultaRanking("EMP", "DEP-FORJADO")).thenReturn(contexto);
+
+        assertThatThrownBy(() -> service(repositorio, pesos, escopo).consultarRanking("EMP", new ConsultaRanking(
+                CONSULTA.inicioInclusivo(), CONSULTA.fimExclusivo(), "DEP-FORJADO")))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+        verify(repositorio, org.mockito.Mockito.never()).listar(any(), any());
+    }
+
+    @Test
+    void gestorUsaSomenteODepartamentoImpostoPeloBackend() {
+        var repositorio = mock(RankingMetricasRepository.class);
+        var pesos = mock(PesosRankingRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        var contexto = new EscopoEmpresaUseCase.ContextoMetricas(null, "DEP-REAL", "DEP-REAL", null);
         when(escopo.exigirConsultaRanking("EMP", "DEP-FORJADO")).thenReturn(contexto);
         when(pesos.consultar("EMP")).thenReturn(Optional.empty());
         when(repositorio.listar(eq("EMP"), any())).thenReturn(List.of());
 
-        service(repositorio, pesos, escopo, auditoria).consultarRanking("EMP", new ConsultaRanking(
+        service(repositorio, pesos, escopo).consultarRanking("EMP", new ConsultaRanking(
                 CONSULTA.inicioInclusivo(), CONSULTA.fimExclusivo(), "DEP-FORJADO"));
 
         verify(repositorio).listar(eq("EMP"), eq(new ConsultaRanking(CONSULTA.inicioInclusivo(), CONSULTA.fimExclusivo(), "DEP-REAL")));
-        verify(auditoria).registrarPermitido("ADMIN-PLATAFORMA", null, "EMP", "ranking-platform-admin-scope");
     }
 
     @Test
@@ -227,11 +267,6 @@ class RankingMetricasServiceTests {
 
     private static RankingMetricasService service(RankingMetricasRepository repositorio, PesosRankingRepository pesos,
                                                   EscopoEmpresaUseCase escopo) {
-        return service(repositorio, pesos, escopo, mock(AuditarConsultaPrivilegiadaUseCase.class));
-    }
-
-    private static RankingMetricasService service(RankingMetricasRepository repositorio, PesosRankingRepository pesos,
-                                                  EscopoEmpresaUseCase escopo, AuditarConsultaPrivilegiadaUseCase auditoria) {
-        return new RankingMetricasService(repositorio, pesos, escopo, auditoria);
+        return new RankingMetricasService(repositorio, pesos, escopo);
     }
 }

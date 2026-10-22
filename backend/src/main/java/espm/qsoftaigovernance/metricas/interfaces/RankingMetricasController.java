@@ -107,7 +107,7 @@ public class RankingMetricasController {
         static RankingResposta de(ResultadoRanking resultado) {
             return new RankingResposta(resultado.formulaVersion(), new PeriodoResposta(resultado.inicioInclusivo(), resultado.fimExclusivo()),
                     PesosResposta.de(resultado.pesos()), List.of(
-                    new MetricaUsadaResposta("MET-03", "TOKENS_POR_CHAMADA", "MAIOR_MELHOR"),
+                    new MetricaUsadaResposta("MET-03", "TOKENS_POR_CHAMADA", "MENOR_MELHOR"),
                     new MetricaUsadaResposta("MET-04", "PERCENTUAL", "MAIOR_MELHOR"),
                     new MetricaUsadaResposta("MET-09", "PERCENTUAL", "MENOR_MELHOR")
             ), resultado.quantidadePosicoes(), resultado.colaboradores().stream().map(ColaboradorResposta::de).toList());

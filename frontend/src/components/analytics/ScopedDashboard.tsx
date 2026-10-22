@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { DashboardMetricGrid } from './DashboardMetricGrid';
 import { dashboardFailure, type DashboardLoader, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import type { DashboardPeriod } from '../../services/dashboards';
-import { downloadDashboardCsv } from '../../services/dashboardCsv';
+import { downloadDashboardCsv, type DashboardCsvContext } from '../../services/dashboardCsv';
 
 const periods: Array<{ value: DashboardPeriod; label: string }> = [
   { value: 'BIMONTHLY', label: 'Bimestre (2 meses)' },
@@ -18,12 +18,16 @@ interface ScopedDashboardProps {
   scopeLabel: string;
   load: DashboardLoader;
   allowDepartmentFilter?: boolean;
+  selectedPeriod?: DashboardPeriod;
+  onPeriodChange?: (period: DashboardPeriod) => void;
+  exportContext: Omit<DashboardCsvContext, 'departmentId'>;
 }
 
 export function ScopedDashboard({
-  eyebrow, title, description, scopeLabel, load, allowDepartmentFilter = false,
+  eyebrow, title, description, scopeLabel, load, allowDepartmentFilter = false, selectedPeriod, onPeriodChange, exportContext,
 }: ScopedDashboardProps) {
-  const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
+  const [localPeriod, setLocalPeriod] = useState<DashboardPeriod>('BIMONTHLY');
+  const period = selectedPeriod ?? localPeriod;
   const [departmentDraft, setDepartmentDraft] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const filters = { period, ...(departmentId ? { departmentId } : {}) };
@@ -52,7 +56,11 @@ export function ScopedDashboard({
           </div>
         </div>
         <label className="sr-only" htmlFor="dashboard-period">Período</label>
-        <select id="dashboard-period" value={period} onChange={(event) => setPeriod(event.target.value as DashboardPeriod)}
+        <select id="dashboard-period" value={period} onChange={(event) => {
+          const nextPeriod = event.target.value as DashboardPeriod;
+          setLocalPeriod(nextPeriod);
+          onPeriodChange?.(nextPeriod);
+        }}
           className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
           {periods.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
@@ -86,7 +94,10 @@ export function ScopedDashboard({
       ) : dashboard ? (
         <div className="mt-5">
           <div className="mb-3 flex justify-end">
-            <button type="button" onClick={() => downloadDashboardCsv(dashboard)}
+            <button type="button" onClick={() => downloadDashboardCsv(dashboard, {
+              ...exportContext,
+              ...(departmentId ? { departmentId } : {}),
+            })}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-maestro-navy hover:bg-slate-50">
               <Download size={16} aria-hidden="true" /> Baixar indicadores em CSV
             </button>

@@ -169,6 +169,11 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
 
     @Override
     public ContextoMetricas exigirConsultaRanking(String empresaId, String departamentoSolicitado) {
+        var jwt = token();
+        var papeis = jwt.getClaimAsStringList("roles");
+        if (possuiPapel(papeis, PapelAcesso.PLATFORM_ADMIN)) {
+            throw negarMetricas(jwt, empresaId, new AcessoEmpresaNegadoException(), "ranking-platform-scope");
+        }
         var contexto = exigirConsultaMetricas(empresaId, departamentoSolicitado);
         if (contexto.funcionarioId() != null) {
             throw negarMetricas(token(), empresaId, new AcessoEmpresaNegadoException(), "ranking-collaborator-scope");

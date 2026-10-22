@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Building2, LoaderCircle } from 'lucide-react';
 import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
+import { DepartmentRankingPanel } from '../../components/analytics/DepartmentRankingPanel';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure } from '../../hooks/useDashboardQuery';
-import { getAdminDashboard, getPlatformAdminDashboard, type DashboardFilters } from '../../services/dashboards';
+import { getAdminDashboard, getPlatformAdminDashboard, type DashboardFilters, type DashboardPeriod } from '../../services/dashboards';
 import { getPeopleCatalogs, type CatalogOption } from '../../services/people';
 import { useAuthStore } from '../../store/authStore';
 
@@ -80,6 +81,12 @@ function PlatformAdminDashboard() {
               scopeLabel="Acesso global autorizado pelo backend"
               load={load}
               allowDepartmentFilter
+              exportContext={{
+                view: 'Dashboard do administrador da plataforma',
+                scope: 'Empresa selecionada por administrador da plataforma',
+                companyId: selectedCompanyId,
+                companyName: companies.find((company) => company.id === selectedCompanyId)?.nome,
+              }}
             />
           </div>
         )}
@@ -90,6 +97,7 @@ function PlatformAdminDashboard() {
 
 export function AdminDashboard() {
   const user = useAuthStore((state) => state.user);
+  const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
   const load = useCallback(
     (filters: DashboardFilters, signal?: AbortSignal) => getAdminDashboard(filters, signal),
     [],
@@ -107,7 +115,16 @@ export function AdminDashboard() {
         scopeLabel="Somente sua empresa"
         load={load}
         allowDepartmentFilter
+        selectedPeriod={period}
+        onPeriodChange={setPeriod}
+        exportContext={{
+          view: 'Dashboard administrativo da empresa',
+          scope: 'Empresa do usuário autenticado',
+          companyId: user.company?.id,
+          companyName: user.company?.name,
+        }}
       />
+      <DepartmentRankingPanel mode="company-admin" period={period} />
     </AppShell>
   );
 }

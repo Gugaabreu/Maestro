@@ -1,11 +1,13 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { DepartmentRankingPanel } from '../../components/analytics/DepartmentRankingPanel';
 import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
 import { AppShell } from '../../components/layout/AppShell';
-import { getManagerDashboard, type DashboardFilters } from '../../services/dashboards';
+import { getManagerDashboard, type DashboardFilters, type DashboardPeriod } from '../../services/dashboards';
 import { useAuthStore } from '../../store/authStore';
 
 export function ManagerDashboard() {
   const user = useAuthStore((state) => state.user);
+  const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
   const load = useCallback(
     (filters: DashboardFilters, signal?: AbortSignal) => getManagerDashboard(filters, signal),
     [],
@@ -21,7 +23,16 @@ export function ManagerDashboard() {
         description="Acompanhe os indicadores agregados do seu departamento."
         scopeLabel="Escopo definido pela sessão"
         load={load}
+        selectedPeriod={period}
+        onPeriodChange={setPeriod}
+        exportContext={{
+          view: 'Dashboard gerencial',
+          scope: 'Departamento autorizado pela sessão',
+          companyId: user.company?.id,
+          companyName: user.company?.name,
+        }}
       />
+      <DepartmentRankingPanel mode="manager" period={period} />
     </AppShell>
   );
 }

@@ -37,6 +37,8 @@ class RankingMetricasControllerTests {
         assertThat(resposta.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(resposta.getBody()).isNotNull();
         assertThat(resposta.getBody().periodo().inicioInclusivo()).isEqualTo(inicio);
+        assertThat(resposta.getBody().metricas()).extracting(RankingMetricasController.MetricaUsadaResposta::direcao)
+                .containsExactly("MENOR_MELHOR", "MAIOR_MELHOR", "MENOR_MELHOR");
         verify(useCase).consultarRanking("EMP-1", new ConsultaRanking(inicio, fim, null));
     }
 
@@ -93,6 +95,6 @@ class RankingMetricasControllerTests {
     }
 
     private static ResultadoRanking resultado(LocalDateTime inicio, LocalDateTime fim) {
-        return new ResultadoRanking("ranking-v1-minmax-1", inicio, fim, PesosRanking.PADRAO, 0, List.of());
+        return new ResultadoRanking("ranking-v2-zscore-1", inicio, fim, PesosRanking.PADRAO, 0, List.of());
     }
 }
