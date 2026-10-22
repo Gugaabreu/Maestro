@@ -5,6 +5,22 @@ import { listDepartments, type DepartmentRecord } from '../../services/departmen
 import { getCompanyAdminRanking, getManagerRanking, type DepartmentRanking } from '../../services/ranking';
 import type { DashboardPeriod } from '../../services/dashboards';
 
+const RANKING_METRIC_LABELS: Record<string, string> = {
+  'MET-03': 'Tokens por chamada',
+  'MET-04': 'Taxa de sucesso',
+  'MET-09': 'Uso fora de política',
+};
+
+const RANKING_WEIGHT_KEYS = {
+  'MET-03': 'met03',
+  'MET-04': 'met04',
+  'MET-09': 'met09',
+} as const;
+
+function metricDirection(direction: 'MAIOR_MELHOR' | 'MENOR_MELHOR') {
+  return direction === 'MAIOR_MELHOR' ? 'Maior é melhor' : 'Menor é melhor';
+}
+
 function message(error: unknown) {
   return error instanceof ApiError || error instanceof Error ? error.message : 'Ocorreu um erro inesperado.';
 }
@@ -74,6 +90,7 @@ export function DepartmentRankingPanel({ mode, period }: DepartmentRankingPanelP
   const top = ranking?.colaboradores.filter((person) => person.dentroDoTop) ?? [];
   const eligible = ranking?.colaboradores.filter((person) => person.estadoDados === 'ELEGIVEL') ?? [];
   const insufficient = ranking?.colaboradores.filter((person) => person.estadoDados !== 'ELEGIVEL').length ?? 0;
+  const total = ranking?.colaboradores.length ?? 0;
 
   return (
     <section aria-labelledby="department-ranking-title" className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -102,8 +119,31 @@ export function DepartmentRankingPanel({ mode, period }: DepartmentRankingPanelP
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
             <span>Período: {new Date(ranking.periodo.inicioInclusivo).toLocaleDateString('pt-BR')} – {new Date(new Date(ranking.periodo.fimExclusivo).getTime() - 86400000).toLocaleDateString('pt-BR')}</span>
             <span>Regra: Top {ranking.quantidadePosicoes}; maiores pontuações padronizadas ficam acima.</span>
-            <span>Pesos: MET-03 {ranking.pesos.met03} · MET-04 {ranking.pesos.met04} · MET-09 {ranking.pesos.met09}{ranking.pesos.configurado ? '' : ' (padrão)'}</span>
+            <span>Cobertura do ranking: {eligible.length} de {total} colaborador(es) elegível(is).</span>
           </div>
+
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="text-sm font-semibold text-maestro-navy">Como a pontuação é formada</h3>
+            <p className="mt-1 text-xs leading-5 text-slate-600">
+              A API compara os colaboradores deste departamento no mesmo período, padroniza cada métrica pela média e pelo desvio padrão e calcula a média ponderada. Dados ausentes não viram zero.
+            </p>
+            <ul aria-label="Métricas pontuadas no ranking" className="mt-3 grid gap-2 md:grid-cols-3">
+              {ranking.metricas.map((metric) => {
+                const weightKey = RANKING_WEIGHT_KEYS[metric.metricId as keyof typeof RANKING_WEIGHT_KEYS];
+                return (
+                  <li key={metric.metricId} className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
+                    <strong className="block text-sm text-maestro-navy">{metric.metricId} · {RANKING_METRIC_LABELS[metric.metricId] ?? metric.metricId}</strong>
+                    <span className="mt-1 block">{metricDirection(metric.direcao)} · Peso {weightKey ? ranking.pesos[weightKey] : 'não informado'}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-3 text-xs text-slate-500">
+              {ranking.pesos.configurado ? 'Os pesos foram definidos pelo Admin da Empresa.' : 'A empresa ainda não configurou os pesos; a API usa o padrão 3 / 3 / 3.'}
+              {' '}MET-01 · Chamadas de IA aparece apenas como contexto no dashboard e não altera a pontuação.
+            </p>
+          </div>
+
           {top.length ? <ol className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
             {top.map((person) => (
               <li key={person.funcionarioId} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -112,7 +152,7 @@ export function DepartmentRankingPanel({ mode, period }: DepartmentRankingPanelP
               </li>
             ))}
           </ol> : <p role="status" className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Ainda não há colaboradores elegíveis para o ranking neste período.</p>}
-          {insufficient > 0 && <p className="mt-3 text-xs text-slate-500">{insufficient} colaborador(es) não aparecem no ranking por falta de dados completos nas três métricas pontuadas.</p>}
+          {insufficient > 0 && <p className="mt-3 text-xs text-slate-500">{insufficient} colaborador(es) não aparecem no ranking por falta de dados completos em MET-03, MET-04 ou MET-09.</p>}
           {eligible.length === 1 && <p className="mt-2 text-xs text-slate-500">Este é o único colaborador elegível no departamento neste período.</p>}
         </> : !rankingError && !departmentsError && <p role="status" className="mt-4 text-sm text-slate-500">Selecione um departamento para ver o ranking.</p>}
     </section>
