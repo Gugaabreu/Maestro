@@ -3,7 +3,7 @@ package espm.qsoftaigovernance.identidade.interfaces;
 import espm.qsoftaigovernance.identidade.application.AdministrarUsuarioUseCase;
 import espm.qsoftaigovernance.identidade.application.ConsultarPessoasAdminUseCase;
 import espm.qsoftaigovernance.identidade.application.PapelAcesso;
-import espm.qsoftaigovernance.identidade.infrastructure.security.EscopoAdministracaoOrganizacionalService;
+import espm.qsoftaigovernance.organizacao.application.EscopoAdministracaoOrganizacionalUseCase;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -36,12 +36,12 @@ public class PessoasAdminController {
 
     private final ConsultarPessoasAdminUseCase consultas;
     private final AdministrarUsuarioUseCase usuarios;
-    private final EscopoAdministracaoOrganizacionalService escopo;
+    private final EscopoAdministracaoOrganizacionalUseCase escopo;
 
     public PessoasAdminController(
             ConsultarPessoasAdminUseCase consultas,
             AdministrarUsuarioUseCase usuarios,
-            EscopoAdministracaoOrganizacionalService escopo
+            EscopoAdministracaoOrganizacionalUseCase escopo
     ) {
         this.consultas = consultas;
         this.usuarios = usuarios;

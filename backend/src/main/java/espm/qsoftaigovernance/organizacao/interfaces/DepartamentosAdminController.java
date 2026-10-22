@@ -1,7 +1,7 @@
 package espm.qsoftaigovernance.organizacao.interfaces;
 
 import espm.qsoftaigovernance.organizacao.application.AdministrarDepartamentosUseCase;
-import espm.qsoftaigovernance.identidade.infrastructure.security.EscopoAdministracaoOrganizacionalService;
+import espm.qsoftaigovernance.organizacao.application.EscopoAdministracaoOrganizacionalUseCase;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -30,10 +30,10 @@ import java.util.List;
 public class DepartamentosAdminController {
 
     private final AdministrarDepartamentosUseCase departamentos;
-    private final EscopoAdministracaoOrganizacionalService escopo;
+    private final EscopoAdministracaoOrganizacionalUseCase escopo;
 
     public DepartamentosAdminController(AdministrarDepartamentosUseCase departamentos,
-                                        EscopoAdministracaoOrganizacionalService escopo) {
+                                        EscopoAdministracaoOrganizacionalUseCase escopo) {
         this.departamentos = departamentos;
         this.escopo = escopo;
     }
