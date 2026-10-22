@@ -1,5 +1,7 @@
 # Smoke test integrado do MVP (T2.3)
 
+> Atualização de controle: a execução autenticada requer duas empresas carregadas, um departamento externo ao gestor e a variável `MVP_SMOKE_OTHER_DEPARTMENT_ID`. O script valida esses dados pelo fluxo privilegiado e gera evidência JSON tanto em sucesso quanto em falha, sem dados sensíveis.
+
 ## Objetivo
 
 Validar rapidamente o caminho integrado do MVP depois da carga inicial controlada: frontend, proxy Nginx, BFF, backend, PostgreSQL, autenticação, dashboards de métricas e bloqueio cross-tenant.
@@ -24,6 +26,7 @@ $env:MVP_SMOKE_COLLABORATOR_EMAIL = '...'
 $env:MVP_SMOKE_COLLABORATOR_PASSWORD = '...'
 $env:MVP_SMOKE_DEMO_COMPANY_ID = '...'
 $env:MVP_SMOKE_OTHER_COMPANY_ID = '...'
+$env:MVP_SMOKE_OTHER_DEPARTMENT_ID = '...'
 ```
 
 O arquivo `backend/.env` continua responsável somente pela infraestrutura local (banco, JWT e portas). As variáveis acima são lidas do processo que executa o smoke e não são repassadas ao relatório JSON.
