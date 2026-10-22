@@ -89,6 +89,7 @@ class CatalogoModelosEndpointTests {
         criarUsuario("A", "M", "COLLABORATOR");
         criarUsuario("A", "C", "COLLABORATOR");
         criarUsuario("A", "L", "TENANT_USER");
+        criarUsuario("A", "TA", "TENANT_ADMIN");
         corpo(enviar("POST", empresa("A") + "/gerentes", json.createObjectNode()
                 .put("funcionarioId", id("A-M")).put("principal", true), admin), 201);
     }
@@ -160,6 +161,18 @@ class CatalogoModelosEndpointTests {
                 .put("status", "BLOQUEADO"), colaborador).statusCode()).isEqualTo(403);
         assertThat(enviar("GET", catalogo("A") + "/" + id("TOOL") + "/" + id("INEXISTENTE"),
                 null, colaborador).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void adminDaEmpresaConsultaSomenteCatalogoDoProprioTenantSemPoderAlteraLo() throws Exception {
+        cadastrarAutorizado("A");
+        var tenantAdmin = autenticar(email("A-TA"), SENHA);
+
+        assertThat(enviar("GET", catalogo("A"), null, tenantAdmin).statusCode()).isEqualTo(200);
+        assertThat(enviar("GET", catalogo("B"), null, tenantAdmin).statusCode()).isEqualTo(403);
+        assertThat(enviar("POST", catalogo("A"), json.createObjectNode()
+                .put("ferramentaId", id("TOOL")).put("modeloId", id("MODEL"))
+                .put("status", "AUTORIZADO"), tenantAdmin).statusCode()).isEqualTo(403);
     }
 
     @Test

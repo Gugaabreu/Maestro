@@ -18,6 +18,7 @@ describe('ManagerDashboard', () => {
     const dashboard = dashboardFixture({ metrics: dashboardFixture().metrics.map((metric) => metric.metricId === 'MET-01'
       ? { ...metric, atual: { ...metric.atual!, valor: 45 } } : metric) });
     vi.mocked(dashboards.getManagerDashboard).mockResolvedValue(dashboard);
+    vi.mocked(dashboards.getManagerDashboardFilterOptions).mockResolvedValue({ tools: [] });
     vi.mocked(ranking.getManagerRanking).mockResolvedValue({
       formulaVersion: 'ranking-v2-zscore-1',
       periodo: { inicioInclusivo: '2026-08-01T00:00:00', fimExclusivo: '2026-10-01T00:00:00' },
@@ -38,7 +39,7 @@ describe('ManagerDashboard', () => {
 
     expect(await screen.findByText(/45 chamadas/)).toBeInTheDocument();
     expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'BIMONTHLY' }, expect.any(AbortSignal));
-    expect(screen.queryByLabelText('Departamento (opcional)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Departamento')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'SEMESTERLY' } });
     expect(dashboards.getManagerDashboard).toHaveBeenLastCalledWith(

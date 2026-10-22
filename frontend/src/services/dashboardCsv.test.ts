@@ -8,6 +8,9 @@ const context = {
   companyId: 'COMP-1',
   companyName: 'Empresa Um',
   departmentId: 'DEP-1',
+  departmentName: 'Produto',
+  toolId: 'TOOL-1',
+  toolName: 'Ferramenta Um',
 };
 
 afterEach(() => {
@@ -38,7 +41,8 @@ describe('buildDashboardCsv', () => {
     expect(csv).toContain('"Empresa";"Empresa Um"');
     expect(csv).toContain('"Fonte dos dados";"BFF / API de métricas"');
     expect(csv).toContain('"ID da empresa";"COMP-1"');
-    expect(csv).toContain('"Filtro de departamento";"DEP-1"');
+    expect(csv).toContain('"Filtro de departamento";"Produto (DEP-1)"');
+    expect(csv).toContain('"Filtro de ferramenta";"Ferramenta Um (TOOL-1)"');
     expect(csv).toContain('"Observação atual"');
     expect(csv).toContain('"Fonte sem registros."');
   });

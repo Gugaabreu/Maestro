@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGetDashboard, DashboardRequestError } from './application/getDashboard.js';
+import { createGetDashboardFilterOptions } from './application/getDashboardFilterOptions.js';
 import { createGetRanking, createRankingWeights, RankingRequestError } from './application/getRanking.js';
 import { createManageCompanies, CompanyRequestError } from './application/manageCompanies.js';
 import {
@@ -49,6 +50,9 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
   });
   const dashboardQueries = new Map(DASHBOARD_PATHS.map((path) => [path, createGetDashboard(apiClient, {
     now,
+    allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
+  })]));
+  const dashboardFilterQueries = new Map(DASHBOARD_PATHS.map((path) => [`${path}/filters`, createGetDashboardFilterOptions(apiClient, {
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
   const rankingQueries = new Map([
@@ -199,6 +203,34 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
                 : status === 413 ? 'PAYLOAD_TOO_LARGE'
                 : status === 503 ? 'UPSTREAM_UNAVAILABLE'
                   : 'RANKING_ERROR';
+        sendJson(response, status, { code, message: safeMessage });
+      }
+      return;
+    }
+
+    const dashboardFilterQuery = dashboardFilterQueries.get(requestUrl.pathname);
+    if (dashboardFilterQuery) {
+      if (request.method !== 'GET') {
+        sendJson(response, 405, { code: 'METHOD_NOT_ALLOWED', message: 'Método não permitido.' });
+        return;
+      }
+      try {
+        sendJson(response, 200, await dashboardFilterQuery({
+          searchParams: requestUrl.searchParams,
+          authorization: request.headers.authorization,
+        }));
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 500;
+        const safeMessage = error instanceof DashboardRequestError
+          || error instanceof MetricsApiConfigurationError
+          || error instanceof MetricsApiResponseError
+          ? error.message
+          : 'Não foi possível carregar os filtros autorizados.';
+        const code = status === 401 ? 'UNAUTHORIZED'
+          : status === 403 ? 'FORBIDDEN'
+            : status === 400 ? 'INVALID_REQUEST'
+              : status === 503 ? 'UPSTREAM_UNAVAILABLE'
+                : 'DASHBOARD_FILTERS_ERROR';
         sendJson(response, status, { code, message: safeMessage });
       }
       return;
