@@ -282,6 +282,25 @@ class AutenticacaoEndpointTests {
     }
 
     @Test
+    void administradorDaEmpresaGerenciaSomentePessoasEDepartamentosDoProprioTenant() throws Exception {
+        jdbcTemplate.update("UPDATE auth_users SET access_role = 'TENANT_ADMIN' WHERE user_id = ?", usuarioId());
+        var tokenAdministrador = corpo(login(email(), SENHA)).get("accessToken").asString();
+
+        var departamentos = get("/api/v1/admin/departamentos?empresa=EMP-FORJADA", tokenAdministrador);
+        assertThat(departamentos.statusCode()).isEqualTo(200);
+        assertThat(departamentos.body()).contains(departamentoId(), empresaId()).doesNotContain("EMP-FORJADA");
+
+        var pessoas = get("/api/v1/admin/pessoas", tokenAdministrador);
+        assertThat(pessoas.statusCode()).isEqualTo(200);
+        assertThat(pessoas.body()).contains(usuarioId(), empresaId());
+
+        assertThat(get("/api/v1/admin/departamentos/EMP-FORJADA/DEP-FORJADO", tokenAdministrador).statusCode())
+                .isEqualTo(403);
+        assertThat(get("/api/v1/admin/pessoas/catalogos", tokenAdministrador).body())
+                .contains(empresaId()).doesNotContain("EMP-FORJADA");
+    }
+
+    @Test
     void credenciaisInvalidasRetornam401SemEmitirToken() throws Exception {
         for (var resposta : List.of(
                 login(email(), "senha-incorreta"),
