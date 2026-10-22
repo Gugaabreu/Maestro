@@ -41,6 +41,7 @@ export interface PeopleCatalogs {
 
 export interface PeopleFilters {
   nome?: string;
+  empresas?: string[];
   perfis?: BackendAccessProfile[];
   departamentos?: string[];
   cargos?: string[];
@@ -80,13 +81,15 @@ export function listPeople(filters: PeopleFilters, signal?: AbortSignal) {
   if (filters.nome) params.set('nome', filters.nome);
   if (filters.ativo !== undefined) params.set('ativo', String(filters.ativo));
   appendMany(params, 'perfil', filters.perfis);
+  appendMany(params, 'empresa', filters.empresas);
   appendMany(params, 'departamento', filters.departamentos);
   appendMany(params, 'cargo', filters.cargos);
   return apiRequest<PeoplePage>(`/api/bff/admin/people?${params}`, { signal });
 }
 
-export function getPeopleCatalogs(signal?: AbortSignal) {
-  return apiRequest<PeopleCatalogs>('/api/bff/admin/people/catalogs', { signal });
+export function getPeopleCatalogs(signal?: AbortSignal, companyId?: string) {
+  const params = companyId ? `?empresa=${encodeURIComponent(companyId)}` : '';
+  return apiRequest<PeopleCatalogs>(`/api/bff/admin/people/catalogs${params}`, { signal });
 }
 
 export function createPerson(request: SavePersonRequest) {

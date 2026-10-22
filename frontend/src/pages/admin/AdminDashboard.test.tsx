@@ -6,6 +6,7 @@ import * as departments from '../../services/departments';
 import * as ranking from '../../services/ranking';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { useAuthStore } from '../../store/authStore';
+import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 import { AdminDashboard } from './AdminDashboard';
 
 vi.mock('../../components/layout/AppShell', () => ({
@@ -19,6 +20,7 @@ vi.mock('../../services/ranking');
 describe('AdminDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    usePlatformCompanyStore.getState().clearCompany();
   });
 
   it('permite ao administrador da plataforma selecionar qualquer empresa autorizada e consultar pelo BFF privilegiado', async () => {
@@ -39,6 +41,7 @@ describe('AdminDashboard', () => {
     const selector = await screen.findByLabelText('Empresa');
     fireEvent.change(selector, { target: { value: 'COMP-2' } });
     expect(await screen.findByRole('heading', { name: 'Empresa Dois' })).toBeInTheDocument();
+    expect(usePlatformCompanyStore.getState().selectedCompany).toEqual({ id: 'COMP-2', name: 'Empresa Dois' });
     expect(dashboards.getPlatformAdminDashboard).toHaveBeenCalledWith(
       { period: 'BIMONTHLY', companyId: 'COMP-2' }, expect.any(AbortSignal),
     );

@@ -51,6 +51,7 @@ public class PessoasAdminController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ConsultarPessoasAdminUseCase.Pagina> listar(
             @RequestParam(required = false) @Size(max = 200) String nome,
+            @RequestParam(required = false) List<@Size(max = 64) String> empresa,
             @RequestParam(required = false) List<PapelAcesso> perfil,
             @RequestParam(required = false) List<@Size(max = 64) String> departamento,
             @RequestParam(required = false) List<@Size(max = 64) String> cargo,
@@ -60,7 +61,7 @@ public class PessoasAdminController {
             @RequestParam(defaultValue = "nome") String ordenarPor,
             @RequestParam(defaultValue = "true") boolean crescente
     ) {
-        var empresas = escopo.empresaRestrita().map(List::of).orElseGet(List::of);
+        var empresas = escopo.empresaRestrita().map(List::of).orElseGet(() -> lista(empresa));
         var filtro = new ConsultarPessoasAdminUseCase.Filtro(
                 nome, empresas, lista(perfil), lista(departamento), lista(cargo), ativo,
                 pagina, tamanho, ordenarPor, crescente
@@ -69,15 +70,16 @@ public class PessoasAdminController {
     }
 
     @GetMapping(value = "/catalogos", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ConsultarPessoasAdminUseCase.Catalogos> catalogos() {
+    public ResponseEntity<ConsultarPessoasAdminUseCase.Catalogos> catalogos(
+            @RequestParam(required = false) List<@Size(max = 64) String> empresa
+    ) {
         var catalogos = consultas.catalogos();
-        var empresa = escopo.empresaRestrita();
-        if (empresa.isPresent()) {
-            var id = empresa.orElseThrow();
+        var empresas = escopo.empresaRestrita().map(List::of).orElseGet(() -> lista(empresa));
+        if (!empresas.isEmpty()) {
             catalogos = new ConsultarPessoasAdminUseCase.Catalogos(
-                    catalogos.empresas().stream().filter(item -> id.equals(item.empresaId())).toList(),
-                    catalogos.departamentos().stream().filter(item -> id.equals(item.empresaId())).toList(),
-                    catalogos.cargos().stream().filter(item -> id.equals(item.empresaId())).toList()
+                    catalogos.empresas().stream().filter(item -> empresas.contains(item.empresaId())).toList(),
+                    catalogos.departamentos().stream().filter(item -> empresas.contains(item.empresaId())).toList(),
+                    catalogos.cargos().stream().filter(item -> empresas.contains(item.empresaId())).toList()
             );
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(catalogos);

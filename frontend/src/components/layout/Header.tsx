@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import type { AuthenticatedUser } from '../../types/auth';
 import { getInitials, roleLabel } from '../../types/auth';
 import type { AdminNavigationSection, AdminNavigationSectionId } from './navigation';
+import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 
 interface HeaderProps {
   user: AuthenticatedUser;
@@ -22,6 +23,15 @@ export function Header({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const selectedPlatformCompany = usePlatformCompanyStore((state) => state.selectedCompany);
+  const isPlatformAdmin = user.accessRole === 'PLATFORM_ADMIN';
+  const contextCompany = isPlatformAdmin ? selectedPlatformCompany : user.company;
+  const contextLabel = isPlatformAdmin
+    ? contextCompany ? 'EMPRESA EM CONTEXTO' : 'PLATAFORMA'
+    : user.company ? 'EMPRESA' : 'PLATAFORMA';
+  const contextName = isPlatformAdmin
+    ? contextCompany?.name ?? 'Selecione uma empresa em Análises'
+    : user.company?.name ?? 'Administração global';
 
   useEffect(() => setProfileMenuOpen(false), [location.pathname]);
 
@@ -47,8 +57,8 @@ export function Header({
           <Menu size={22} aria-hidden="true" />
         </button>
         <div className={`min-w-0 ${sectionTabs ? 'hidden lg:block' : ''}`}>
-          <p className="font-inter text-[11px] font-semibold tracking-[0.08em] text-slate-400">{user.company ? 'EMPRESA' : 'PLATAFORMA'}</p>
-          <p className="truncate font-inter text-sm font-semibold text-maestro-navy sm:text-base">{user.company?.name ?? 'Administração global'}</p>
+          <p className="font-inter text-[11px] font-semibold tracking-[0.08em] text-slate-400">{contextLabel}</p>
+          <p className="truncate font-inter text-sm font-semibold text-maestro-navy sm:text-base">{contextName}</p>
         </div>
       </div>
 

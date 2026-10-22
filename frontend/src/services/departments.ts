@@ -81,8 +81,9 @@ export function listDepartments(filters: DepartmentFilters, signal?: AbortSignal
   return apiRequest<DepartmentPage>(`/api/bff/admin/departments?${params}`, { signal });
 }
 
-export function getDepartmentCatalogs() {
-  return apiRequest<DepartmentCatalogs>('/api/bff/admin/departments/catalogs');
+export function getDepartmentCatalogs(companyId?: string, signal?: AbortSignal) {
+  const params = companyId ? `?empresa=${encodeURIComponent(companyId)}` : '';
+  return apiRequest<DepartmentCatalogs>(`/api/bff/admin/departments/catalogs${params}`, { signal });
 }
 
 export function getDepartment(empresaId: string, departamentoId: string) {
