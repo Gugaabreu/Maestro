@@ -7,9 +7,10 @@ info:
     z-score normalization inside the authorized department and requested period.
     MET-04 has positive direction; MET-03 and MET-09 have inverse direction.
     Missing or incomplete source data makes a collaborator ineligible and never zero.
-    The ranking is departmental: managers automatically use their assigned department;
-    company and platform administrators must provide departamentoId. If no weights have
-    been configured, the API uses 3/3/3 and returns configurado=false.
+    The ranking is departmental: managers automatically use their assigned department
+    and company administrators must provide departamentoId. Platform administrators cannot
+    access identifiable rankings. If no weights have been configured, the API uses 3/3/3
+    and returns configurado=false.
 paths:
   /api/v1/empresas/{empresaId}/ranking/pesos:
     get:
@@ -52,7 +53,7 @@ paths:
         - $ref: '#/components/parameters/EmpresaId'
         - { in: query, name: inicio, description: Inclusive start; must be supplied with fim., schema: { type: string, format: date-time } }
         - { in: query, name: fim, description: Exclusive end; must be supplied with inicio., schema: { type: string, format: date-time } }
-        - { in: query, name: departamentoId, description: Required for company and platform administrators; ignored in favor of the assigned scope for managers., schema: { type: string, maxLength: 64 } }
+        - { in: query, name: departamentoId, description: Required for company administrators; ignored in favor of the assigned scope for managers. Platform administrators cannot access identifiable rankings., schema: { type: string, maxLength: 64 } }
       responses:
         '200': { description: Ranking and ineligibility states, content: { application/json: { schema: { $ref: '#/components/schemas/RankingResponse' } } } }
         '400': { $ref: '#/components/responses/ConsultaInvalida' }
