@@ -9,6 +9,16 @@ export interface DashboardFilters {
   companyId?: string;
 }
 
+export interface DashboardFilterOption {
+  id: string;
+  name: string;
+  provider?: string;
+}
+
+export interface DashboardFilterOptions {
+  tools: DashboardFilterOption[];
+}
+
 export interface MetricCoverage {
   total: number;
   comDadosObrigatorios: number;
@@ -149,18 +159,62 @@ function dashboardRequest(path: string, filters?: DashboardFilters, signal?: Abo
   return apiRequest<DashboardData>(`${path}${queryString(filters, includeCompany)}`, { signal, parseResponse: parseDashboardResponse });
 }
 
+function parseDashboardFilterOptions(payload: unknown): DashboardFilterOptions {
+  if (!isRecord(payload) || !Array.isArray(payload.tools)) {
+    throw new ApiError('A API retornou opções de filtro inválidas.', 502, payload);
+  }
+  const tools = payload.tools.map((tool) => {
+    if (!isRecord(tool) || typeof tool.id !== 'string' || !tool.id.trim()
+      || typeof tool.name !== 'string' || !tool.name.trim()
+      || !(tool.provider === undefined || typeof tool.provider === 'string')) return null;
+    return { id: tool.id, name: tool.name, ...(tool.provider === undefined ? {} : { provider: tool.provider }) };
+  });
+  if (tools.some((tool) => !tool) || new Set(tools.map((tool) => tool?.id)).size !== tools.length) {
+    throw new ApiError('A API retornou opções de filtro inválidas.', 502, payload);
+  }
+  return { tools: tools as DashboardFilterOption[] };
+}
+
+async function parseDashboardFiltersResponse(response: Response) {
+  const payload: unknown = await response.json();
+  return response.ok ? parseDashboardFilterOptions(payload) : payload;
+}
+
+function dashboardFiltersRequest(path: string, signal?: AbortSignal, companyId?: string) {
+  const query = companyId ? `?companyId=${encodeURIComponent(companyId)}` : '';
+  return apiRequest<DashboardFilterOptions>(`${path}/filters${query}`, {
+    signal, parseResponse: parseDashboardFiltersResponse,
+  });
+}
+
 export function getAdminDashboard(filters?: DashboardFilters, signal?: AbortSignal) {
   return dashboardRequest('/api/bff/dashboards/company-admin', filters, signal);
+}
+
+export function getAdminDashboardFilterOptions(signal?: AbortSignal) {
+  return dashboardFiltersRequest('/api/bff/dashboards/company-admin', signal);
 }
 
 export function getPlatformAdminDashboard(filters: DashboardFilters & { companyId: string }, signal?: AbortSignal) {
   return dashboardRequest('/api/bff/dashboards/platform-admin', filters, signal, true);
 }
 
+export function getPlatformAdminDashboardFilterOptions(companyId: string, signal?: AbortSignal) {
+  return dashboardFiltersRequest('/api/bff/dashboards/platform-admin', signal, companyId);
+}
+
 export function getManagerDashboard(filters?: DashboardFilters, signal?: AbortSignal) {
   return dashboardRequest('/api/bff/dashboards/manager', filters, signal);
 }
 
+export function getManagerDashboardFilterOptions(signal?: AbortSignal) {
+  return dashboardFiltersRequest('/api/bff/dashboards/manager', signal);
+}
+
 export function getCollaboratorDashboard(filters?: DashboardFilters, signal?: AbortSignal) {
   return dashboardRequest('/api/bff/dashboards/collaborator', filters, signal);
+}
+
+export function getCollaboratorDashboardFilterOptions(signal?: AbortSignal) {
+  return dashboardFiltersRequest('/api/bff/dashboards/collaborator', signal);
 }

@@ -49,6 +49,12 @@ export function createGetDashboard(metricsApi, { now = () => new Date(), allowCo
     }
 
     const { period, filters, companyId } = readFilters(searchParams, allowCompanySelection);
+    if (filters.toolId) {
+      const options = await metricsApi.getDashboardFilterOptions({ authorization, companyId });
+      if (!options.tools.some((tool) => tool.id === filters.toolId)) {
+        throw new DashboardRequestError('A ferramenta informada não pertence ao escopo autorizado.', 403);
+      }
+    }
     const ranges = dashboardPeriodRanges(period, now());
     const [current, previous] = await Promise.all([
       metricsApi.getMetrics({ authorization, range: ranges.current, filters, companyId }),

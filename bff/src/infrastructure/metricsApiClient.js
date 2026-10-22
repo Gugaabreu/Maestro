@@ -49,6 +49,44 @@ function rankingTarget(baseUrl, authorization, requestedCompanyId, suffix) {
   return new URL(`/api/v1/empresas/${encodeURIComponent(companyId)}/ranking${suffix}`, base);
 }
 
+function catalogTarget(baseUrl, authorization, requestedCompanyId) {
+  if (!baseUrl) throw new MetricsApiConfigurationError('Configure METRICS_API_BASE_URL para conectar à API.');
+  let base;
+  try {
+    base = new URL(baseUrl);
+    if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) throw new Error('URL inválida');
+  } catch {
+    throw new MetricsApiConfigurationError('A configuração da API de métricas é inválida.');
+  }
+  const companyId = requestedCompanyId ?? companyIdFromBearer(authorization);
+  if (typeof companyId !== 'string' || !companyId.trim() || companyId.length > 64) {
+    throw new MetricsApiResponseError('A empresa selecionada é inválida.', 400);
+  }
+  return new URL(`/api/v1/empresas/${encodeURIComponent(companyId)}/catalogo-modelos`, base);
+}
+
+function validateDashboardFilterOptions(body) {
+  if (!Array.isArray(body) || body.length > 10000) {
+    throw new MetricsApiResponseError('A API retornou um catálogo de ferramentas incompatível.');
+  }
+  const tools = new Map();
+  for (const item of body) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)
+      || typeof item.ferramentaId !== 'string' || !item.ferramentaId.trim() || item.ferramentaId.length > 64
+      || typeof item.ferramenta !== 'string' || !item.ferramenta.trim()
+      || typeof item.provedor !== 'string') {
+      throw new MetricsApiResponseError('A API retornou um catálogo de ferramentas incompatível.');
+    }
+    const current = tools.get(item.ferramentaId);
+    const candidate = { id: item.ferramentaId, name: item.ferramenta, provider: item.provedor };
+    if (current && (current.name !== candidate.name || current.provider !== candidate.provider)) {
+      throw new MetricsApiResponseError('A API retornou identificadores de ferramenta duplicados e inconsistentes.');
+    }
+    tools.set(candidate.id, candidate);
+  }
+  return { tools: [...tools.values()].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR')) };
+}
+
 function validateMetric(metric) {
   if (!metric || typeof metric !== 'object' || Array.isArray(metric)
     || typeof metric.metricId !== 'string' || !ALLOWED_METRICS.has(metric.metricId)
@@ -168,6 +206,27 @@ function validateRanking(body, requestedRange) {
 
 export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, timeoutMs = 5000 }) {
   return {
+    async getDashboardFilterOptions({ authorization, companyId: requestedCompanyId }) {
+      const target = catalogTarget(baseUrl, authorization, requestedCompanyId);
+      let response;
+      try {
+        response = await fetchImplementation(target, {
+          method: 'GET',
+          headers: { Accept: 'application/json', Authorization: authorization },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch {
+        throw new MetricsApiResponseError('A API do catálogo de ferramentas está indisponível.', 503);
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new MetricsApiResponseError('A API recusou a consulta dos filtros autorizados.', response.status);
+      }
+      if (!response.ok) throw new MetricsApiResponseError('Não foi possível consultar os filtros autorizados.', 502);
+      let body;
+      try { body = await response.json(); }
+      catch { throw new MetricsApiResponseError('A API retornou um catálogo de ferramentas inválido.'); }
+      return validateDashboardFilterOptions(body);
+    },
     async getMetrics({ authorization, range, filters = {}, companyId: requestedCompanyId }) {
       if (!baseUrl) throw new MetricsApiConfigurationError('Configure METRICS_API_BASE_URL para conectar à API.');
 

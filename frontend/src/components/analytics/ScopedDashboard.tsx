@@ -1,9 +1,10 @@
-import { CalendarRange, Download, RefreshCw, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarRange, Download, RefreshCw, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { DashboardMetricGrid } from './DashboardMetricGrid';
 import { DashboardRiskSignals } from './DashboardRiskSignals';
 import { dashboardFailure, type DashboardLoader, useDashboardQuery } from '../../hooks/useDashboardQuery';
-import type { DashboardPeriod } from '../../services/dashboards';
+import { type DashboardFilterOptionsLoader, useDashboardFilterOptions } from '../../hooks/useDashboardFilterOptions';
+import type { DashboardFilterOption, DashboardPeriod } from '../../services/dashboards';
 import { downloadDashboardCsv, type DashboardCsvContext } from '../../services/dashboardCsv';
 
 const periods: Array<{ value: DashboardPeriod; label: string }> = [
@@ -18,22 +19,51 @@ interface ScopedDashboardProps {
   description: string;
   scopeLabel: string;
   load: DashboardLoader;
-  allowDepartmentFilter?: boolean;
+  loadFilterOptions: DashboardFilterOptionsLoader;
+  departmentOptions?: DashboardFilterOption[];
+  departmentOptionsError?: string;
+  selectedDepartmentId?: string;
+  onDepartmentChange?: (departmentId: string) => void;
   selectedPeriod?: DashboardPeriod;
   onPeriodChange?: (period: DashboardPeriod) => void;
-  exportContext: Omit<DashboardCsvContext, 'departmentId'>;
+  exportContext: Omit<DashboardCsvContext, 'departmentId' | 'departmentName' | 'toolId' | 'toolName'>;
 }
 
 export function ScopedDashboard({
-  eyebrow, title, description, scopeLabel, load, allowDepartmentFilter = false, selectedPeriod, onPeriodChange, exportContext,
+  eyebrow, title, description, scopeLabel, load, loadFilterOptions, departmentOptions,
+  departmentOptionsError, selectedDepartmentId, onDepartmentChange, selectedPeriod,
+  onPeriodChange, exportContext,
 }: ScopedDashboardProps) {
   const [localPeriod, setLocalPeriod] = useState<DashboardPeriod>('BIMONTHLY');
   const period = selectedPeriod ?? localPeriod;
-  const [departmentDraft, setDepartmentDraft] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
-  const filters = { period, ...(departmentId ? { departmentId } : {}) };
+  const [localDepartmentId, setLocalDepartmentId] = useState('');
+  const departmentId = selectedDepartmentId ?? localDepartmentId;
+  const [toolId, setToolId] = useState('');
+  const filterOptions = useDashboardFilterOptions(loadFilterOptions);
+  const filters = {
+    period,
+    ...(departmentId ? { departmentId } : {}),
+    ...(toolId ? { toolId } : {}),
+  };
   const { dashboard, error, loading, retry } = useDashboardQuery(load, filters);
   const failure = error ? dashboardFailure(error) : null;
+  const toolFailure = filterOptions.error ? dashboardFailure(filterOptions.error) : null;
+
+  useEffect(() => {
+    if (departmentId && departmentOptions && !departmentOptions.some((option) => option.id === departmentId)) {
+      setLocalDepartmentId('');
+      onDepartmentChange?.('');
+    }
+  }, [departmentId, departmentOptions, onDepartmentChange]);
+
+  useEffect(() => {
+    if (toolId && !filterOptions.loading && !filterOptions.options.tools.some((option) => option.id === toolId)) {
+      setToolId('');
+    }
+  }, [filterOptions.loading, filterOptions.options.tools, toolId]);
+
+  const selectedDepartment = departmentOptions?.find((option) => option.id === departmentId);
+  const selectedTool = filterOptions.options.tools.find((option) => option.id === toolId);
 
   return (
     <section className="mx-auto max-w-[1400px] pb-10">
@@ -48,38 +78,63 @@ export function ScopedDashboard({
         </div>
       </header>
 
-      <section aria-labelledby="dashboard-period-title" className="mt-7 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <CalendarRange size={20} className="text-maestro-teal" aria-hidden="true" />
+      <section aria-labelledby="dashboard-filters-title" className="mt-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-start gap-3">
+          <SlidersHorizontal size={20} className="mt-0.5 text-maestro-teal" aria-hidden="true" />
           <div>
-            <h2 id="dashboard-period-title" className="text-sm font-semibold text-maestro-navy">Período de análise</h2>
-            <p className="text-xs text-slate-500">O período anterior de mesma duração é consultado automaticamente.</p>
+            <h2 id="dashboard-filters-title" className="text-sm font-semibold text-maestro-navy">Filtros da análise</h2>
+            <p className="text-xs text-slate-500">Cada alteração atualiza todos os indicadores e sinais desta visão.</p>
           </div>
         </div>
-        <label className="sr-only" htmlFor="dashboard-period">Período</label>
-        <select id="dashboard-period" value={period} onChange={(event) => {
-          const nextPeriod = event.target.value as DashboardPeriod;
-          setLocalPeriod(nextPeriod);
-          onPeriodChange?.(nextPeriod);
-        }}
-          className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
-          {periods.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-      </section>
-
-      {allowDepartmentFilter && (
-        <form className="mt-4 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-end"
-          onSubmit={(event) => { event.preventDefault(); setDepartmentId(departmentDraft.trim()); }}>
-          <label className="flex-1 text-xs font-semibold text-slate-600" htmlFor="dashboard-department">
-            Departamento (opcional)
-            <input id="dashboard-department" value={departmentDraft} onChange={(event) => setDepartmentDraft(event.target.value)}
-              maxLength={64} placeholder="ID do departamento" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal" />
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <label className="text-xs font-semibold text-slate-600" htmlFor="dashboard-period">
+            Período
+            <span className="mt-1 flex items-center gap-2">
+              <CalendarRange size={16} className="text-slate-400" aria-hidden="true" />
+              <select id="dashboard-period" value={period} onChange={(event) => {
+                const nextPeriod = event.target.value as DashboardPeriod;
+                setLocalPeriod(nextPeriod);
+                onPeriodChange?.(nextPeriod);
+              }} className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700">
+                {periods.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </span>
           </label>
-          <button type="submit" className="min-h-10 rounded-lg bg-maestro-navy px-4 text-sm font-semibold text-white">Aplicar filtro</button>
-          {departmentId && <button type="button" onClick={() => { setDepartmentDraft(''); setDepartmentId(''); }} className="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600">Limpar</button>}
-          <p className="basis-full text-xs text-slate-500">O backend valida se seu perfil pode consultar esse departamento.</p>
-        </form>
-      )}
+
+          {departmentOptions !== undefined && (
+            <label className="text-xs font-semibold text-slate-600" htmlFor="dashboard-department">
+              Departamento
+              <select id="dashboard-department" value={departmentId} onChange={(event) => {
+                setLocalDepartmentId(event.target.value);
+                onDepartmentChange?.(event.target.value);
+              }} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700">
+                <option value="">Todos os departamentos autorizados</option>
+                {departmentOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
+            </label>
+          )}
+
+          <label className="text-xs font-semibold text-slate-600" htmlFor="dashboard-tool">
+            Ferramenta de IA
+            <select id="dashboard-tool" value={toolId} onChange={(event) => setToolId(event.target.value)}
+              disabled={filterOptions.loading || Boolean(toolFailure)}
+              className="mt-1 block min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 disabled:bg-slate-50">
+              <option value="">{filterOptions.loading ? 'Carregando ferramentas…' : 'Todas as ferramentas autorizadas'}</option>
+              {filterOptions.options.tools.map((option) => (
+                <option key={option.id} value={option.id}>{option.name}{option.provider ? ` · ${option.provider}` : ''}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">O período anterior de mesma duração é comparado automaticamente. Valores fora do seu escopo são recusados pela API.</p>
+        {departmentOptionsError && <p role="alert" className="mt-3 text-xs text-rose-700">Não foi possível carregar os departamentos autorizados: {departmentOptionsError}</p>}
+        {toolFailure && (
+          <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-rose-700">
+            <span>Não foi possível carregar as ferramentas autorizadas: {toolFailure.message}</span>
+            {toolFailure.retry && <button type="button" onClick={filterOptions.retry} className="font-semibold underline">Tentar novamente</button>}
+          </div>
+        )}
+      </section>
 
       {loading ? (
         <div role="status" className="mt-5 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
@@ -97,9 +152,9 @@ export function ScopedDashboard({
           <div className="mb-3 flex justify-end">
             <button type="button" onClick={() => downloadDashboardCsv(dashboard, {
               ...exportContext,
-              ...(departmentId ? { departmentId } : {}),
-            })}
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-maestro-navy hover:bg-slate-50">
+              ...(departmentId ? { departmentId, departmentName: selectedDepartment?.name } : {}),
+              ...(toolId ? { toolId, toolName: selectedTool?.name } : {}),
+            })} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-maestro-navy hover:bg-slate-50">
               <Download size={16} aria-hidden="true" /> Baixar indicadores em CSV
             </button>
           </div>

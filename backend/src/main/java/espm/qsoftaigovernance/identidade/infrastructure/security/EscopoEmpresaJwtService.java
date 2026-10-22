@@ -71,7 +71,8 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
                 ? java.util.Optional.<UsuarioAdministracaoRepository.Usuario>empty()
                 : usuarios.consultar(empresaAutenticada, jwt.getSubject());
         var perfilPermitido = usuarioAtual.filter(usuario -> usuario.ativo()
-                && (usuario.perfil() == PapelAcesso.MANAGER
+                && (usuario.perfil() == PapelAcesso.TENANT_ADMIN
+                || usuario.perfil() == PapelAcesso.MANAGER
                 || usuario.perfil() == PapelAcesso.COLLABORATOR));
         if (papeis == null || empresaAutenticada == null || !empresaAutenticada.equals(empresaId)
                 || perfilPermitido.isEmpty() || !papeis.contains(perfilPermitido.get().perfil().name())) {

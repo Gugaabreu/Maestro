@@ -41,31 +41,34 @@ async function listAllActiveDepartments(signal: AbortSignal) {
 interface DepartmentRankingPanelProps {
   mode: 'manager' | 'company-admin';
   period: DashboardPeriod;
+  departmentId?: string;
 }
 
-export function DepartmentRankingPanel({ mode, period }: DepartmentRankingPanelProps) {
+export function DepartmentRankingPanel({ mode, period, departmentId: controlledDepartmentId }: DepartmentRankingPanelProps) {
   const isAdmin = mode === 'company-admin';
+  const isDepartmentControlled = controlledDepartmentId !== undefined;
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
-  const [departmentId, setDepartmentId] = useState('');
+  const [localDepartmentId, setLocalDepartmentId] = useState('');
+  const departmentId = controlledDepartmentId ?? localDepartmentId;
   const [ranking, setRanking] = useState<DepartmentRanking | null>(null);
   const [loading, setLoading] = useState(true);
   const [departmentsError, setDepartmentsError] = useState('');
   const [rankingError, setRankingError] = useState('');
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin || isDepartmentControlled) return;
     const controller = new AbortController();
     listAllActiveDepartments(controller.signal)
       .then((active) => {
         if (controller.signal.aborted) return;
         setDepartments(active);
-        setDepartmentId((current) => current || active[0]?.id || '');
+        setLocalDepartmentId((current) => current || active[0]?.id || '');
       })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted) setDepartmentsError(message(caught));
       });
     return () => controller.abort();
-  }, [isAdmin]);
+  }, [isAdmin, isDepartmentControlled]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -102,10 +105,10 @@ export function DepartmentRankingPanel({ mode, period }: DepartmentRankingPanelP
         </div>
       </header>
 
-      {isAdmin && (
+      {isAdmin && !isDepartmentControlled && (
         <div className="mt-5">
           <label className="text-sm font-semibold text-slate-700">Departamento
-            <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 font-normal" disabled={!departments.length}>
+            <select value={departmentId} onChange={(event) => setLocalDepartmentId(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 font-normal" disabled={!departments.length}>
               {departments.length === 0 ? <option value="">Nenhum departamento ativo disponível</option> : departments.map((department) => <option key={department.id} value={department.id}>{department.nome}</option>)}
             </select>
           </label>
@@ -120,6 +123,7 @@ export function DepartmentRankingPanel({ mode, period }: DepartmentRankingPanelP
             <span>Período: {new Date(ranking.periodo.inicioInclusivo).toLocaleDateString('pt-BR')} – {new Date(new Date(ranking.periodo.fimExclusivo).getTime() - 86400000).toLocaleDateString('pt-BR')}</span>
             <span>Regra: Top {ranking.quantidadePosicoes}; maiores pontuações padronizadas ficam acima.</span>
             <span>Cobertura do ranking: {eligible.length} de {total} colaborador(es) elegível(is).</span>
+            <span>O ranking considera todas as ferramentas registradas no período.</span>
           </div>
 
           <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">

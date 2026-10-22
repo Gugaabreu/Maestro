@@ -11,6 +11,8 @@ As rotas são:
 - `GET /api/bff/dashboards/company-admin`;
 - `GET /api/bff/dashboards/platform-admin`.
 
+Cada rota também expõe suas opções autorizadas em `GET /api/bff/dashboards/{perfil}/filters`. A rota de plataforma exige `companyId`; as demais derivam a empresa do token. O BFF consulta o catálogo da empresa e devolve somente identificador, nome e provedor das ferramentas, sem preços ou outros campos do catálogo.
+
 Parâmetros aceitos:
 
 - `period`: `BIMONTHLY` (2 meses completos), `QUARTERLY` (3 meses completos) ou `SEMESTERLY` (6 meses completos). O padrão é `BIMONTHLY`.
@@ -46,6 +48,10 @@ O BFF deriva o período atual completo usando a mesma regra dos dashboards e enc
 ## Segurança
 
 O navegador não escolhe empresa nas rotas de colaborador, gestor ou administrador da empresa. Somente a rota `platform-admin` aceita `companyId`. Respostas `401` e `403` são preservadas sem detalhes internos e todas as respostas usam `Cache-Control: no-store`.
+
+Quando `toolId` é enviado, o BFF confirma que a ferramenta pertence ao catálogo autorizado da empresa antes de consultar os indicadores. Departamentos fora do escopo são recusados pelo backend. O MVP não oferece filtro arbitrário de colaborador, pois nenhum perfil possui autorização para consultar o painel individual de outra pessoa. Também não oferece filtro de modelo: MET-10 não possui essa dimensão no contrato atual, portanto um filtro global por modelo produziria recortes inconsistentes entre indicadores.
+
+A exportação CSV é montada no navegador somente a partir da resposta já autorizada do BFF. O arquivo identifica empresa, escopo, período, departamento e ferramenta aplicados, preserva estados inconclusivos e protege células que poderiam ser interpretadas como fórmulas pela planilha.
 
 ## Executar localmente
 

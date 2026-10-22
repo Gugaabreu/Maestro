@@ -19,6 +19,9 @@ export interface DashboardCsvContext {
   companyId?: string;
   companyName?: string;
   departmentId?: string;
+  departmentName?: string;
+  toolId?: string;
+  toolName?: string;
 }
 
 function textCell(value: string) {
@@ -66,7 +69,12 @@ export function buildDashboardCsv(data: DashboardData, context: DashboardCsvCont
     ['Fonte dos dados', 'BFF / API de métricas'],
     ['Empresa', context.companyName ?? 'Não informada'],
     ['ID da empresa', context.companyId ?? 'Não informado'],
-    ['Filtro de departamento', context.departmentId ?? 'Todos os departamentos autorizados'],
+    ['Filtro de departamento', context.departmentId
+      ? `${context.departmentName ?? 'Departamento selecionado'} (${context.departmentId})`
+      : 'Todos os departamentos autorizados'],
+    ['Filtro de ferramenta', context.toolId
+      ? `${context.toolName ?? 'Ferramenta selecionada'} (${context.toolId})`
+      : 'Todas as ferramentas autorizadas'],
     ['Periodicidade', data.period],
     ['Período atual', data.currentPeriod.label],
     ['Período anterior', data.previousPeriod.label],
