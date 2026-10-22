@@ -44,7 +44,7 @@ function MetricCard({ metric, data, showTrend }: { metric: DashboardMetric; data
       ? `Cobertura ${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(current.cobertura.percentual)}%`
       : `${current.cobertura.comDadosObrigatorios} de ${current.cobertura.total} registros com dados obrigatórios`
     : null;
-  const trend = deriveMetricTrend(metric);
+  const trend = deriveMetricTrend(metric, data.formulaVersion, data.previousFormulaVersion);
   const TrendIcon = trend.direction === 'increase' ? ArrowUpRight
     : trend.direction === 'decrease' ? ArrowDownRight
       : trend.direction === 'same' ? Minus : CircleHelp;

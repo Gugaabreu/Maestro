@@ -33,6 +33,22 @@ function companyIdFromBearer(authorization) {
   }
 }
 
+function rankingTarget(baseUrl, authorization, requestedCompanyId, suffix) {
+  if (!baseUrl) throw new MetricsApiConfigurationError('Configure METRICS_API_BASE_URL para conectar à API.');
+  let base;
+  try {
+    base = new URL(baseUrl);
+    if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) throw new Error('URL inválida');
+  } catch {
+    throw new MetricsApiConfigurationError('A configuração da API de métricas é inválida.');
+  }
+  const companyId = requestedCompanyId ?? companyIdFromBearer(authorization);
+  if (typeof companyId !== 'string' || !companyId.trim() || companyId.length > 64) {
+    throw new MetricsApiResponseError('A empresa selecionada é inválida.', 400);
+  }
+  return new URL(`/api/v1/empresas/${encodeURIComponent(companyId)}/ranking${suffix}`, base);
+}
+
 function validateMetric(metric) {
   if (!metric || typeof metric !== 'object' || Array.isArray(metric)
     || typeof metric.metricId !== 'string' || !ALLOWED_METRICS.has(metric.metricId)
@@ -96,6 +112,60 @@ function validateResponse(body, requestedRange) {
   };
 }
 
+function validateWeights(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || ![body.met03, body.met04, body.met09].every((value) => Number.isInteger(value) && value >= 1 && value <= 5)
+    || typeof body.configurado !== 'boolean') {
+    throw new MetricsApiResponseError('A API de ranking retornou pesos incompatíveis.');
+  }
+  return { met03: body.met03, met04: body.met04, met09: body.met09, configurado: body.configurado };
+}
+
+function validateRanking(body, requestedRange) {
+  const metricIds = ['MET-03', 'MET-04', 'MET-09'];
+  const directions = { 'MET-03': 'MENOR_MELHOR', 'MET-04': 'MAIOR_MELHOR', 'MET-09': 'MENOR_MELHOR' };
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || typeof body.formulaVersion !== 'string'
+    || !body.periodo || body.periodo.inicioInclusivo !== requestedRange.inicio
+    || body.periodo.fimExclusivo !== requestedRange.fim
+    || !Array.isArray(body.metricas) || !Array.isArray(body.colaboradores)
+    || !Number.isInteger(body.quantidadePosicoes) || body.quantidadePosicoes < 0) {
+    throw new MetricsApiResponseError('A API de ranking retornou uma resposta incompatível.');
+  }
+  const pesos = validateWeights(body.pesos);
+  if (body.metricas.length !== 3 || body.metricas.some((metric) => !metric || typeof metric !== 'object'
+    || !metricIds.includes(metric.metricId) || typeof metric.unidade !== 'string'
+    || metric.direcao !== directions[metric.metricId])
+    || new Set(body.metricas.map((metric) => metric.metricId)).size !== 3) {
+    throw new MetricsApiResponseError('A API de ranking retornou métricas incompatíveis.');
+  }
+  const colaboradores = body.colaboradores.map((person) => {
+    if (!person || typeof person !== 'object' || Array.isArray(person)
+      || typeof person.funcionarioId !== 'string' || typeof person.dentroDoTop !== 'boolean'
+      || !['ELEGIVEL', 'INELEGIVEL_DADOS_INSUFICIENTES'].includes(person.estadoDados)
+      || !Array.isArray(person.metricasInconclusivas)
+      || !(person.nome === null || typeof person.nome === 'string')
+      || !(person.posicao === null || (Number.isInteger(person.posicao) && person.posicao > 0))
+      || !(person.pontuacaoFinal === null || (typeof person.pontuacaoFinal === 'number' && Number.isFinite(person.pontuacaoFinal)))
+      || person.metricasInconclusivas.some((metricId) => !metricIds.includes(metricId))) {
+      throw new MetricsApiResponseError('A API de ranking retornou um colaborador incompatível.');
+    }
+    return {
+      funcionarioId: person.funcionarioId, nome: person.nome, posicao: person.posicao,
+      dentroDoTop: person.dentroDoTop, pontuacaoFinal: person.pontuacaoFinal,
+      estadoDados: person.estadoDados, metricasInconclusivas: person.metricasInconclusivas,
+    };
+  });
+  return {
+    formulaVersion: body.formulaVersion,
+    periodo: { inicioInclusivo: body.periodo.inicioInclusivo, fimExclusivo: body.periodo.fimExclusivo },
+    pesos, metricas: body.metricas.map((metric) => ({
+      metricId: metric.metricId, unidade: metric.unidade, direcao: metric.direcao,
+    })),
+    quantidadePosicoes: body.quantidadePosicoes, colaboradores,
+  };
+}
+
 export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, timeoutMs = 5000 }) {
   return {
     async getMetrics({ authorization, range, filters = {}, companyId: requestedCompanyId }) {
@@ -146,5 +216,51 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
       }
       return validateResponse(body, range);
     },
+    async getRanking({ authorization, range, departmentId, companyId: requestedCompanyId }) {
+      const target = rankingTarget(baseUrl, authorization, requestedCompanyId, '');
+      target.searchParams.set('inicio', range.inicio);
+      target.searchParams.set('fim', range.fim);
+      if (departmentId) target.searchParams.set('departamentoId', departmentId);
+      let response;
+      try {
+        response = await fetchImplementation(target, {
+          method: 'GET', headers: { Accept: 'application/json', Authorization: authorization },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch {
+        throw new MetricsApiResponseError('A API de ranking está indisponível.', 503);
+      }
+      if (response.status === 401 || response.status === 403) throw new MetricsApiResponseError('A API recusou a consulta de ranking.', response.status);
+      if (response.status === 400 || response.status === 422) throw new MetricsApiResponseError('A API recusou o período ou departamento enviado.', 400);
+      if (!response.ok) throw new MetricsApiResponseError('Não foi possível consultar o ranking.', 502);
+      let body;
+      try { body = await response.json(); } catch { throw new MetricsApiResponseError('A API de ranking retornou uma resposta inválida.'); }
+      return validateRanking(body, range);
+    },
+    async getRankingWeights({ authorization, companyId: requestedCompanyId }) {
+      return requestRankingWeights('GET', undefined, authorization, requestedCompanyId);
+    },
+    async saveRankingWeights({ authorization, companyId: requestedCompanyId, weights }) {
+      return requestRankingWeights('PUT', weights, authorization, requestedCompanyId);
+    },
   };
+
+  async function requestRankingWeights(method, weights, authorization, requestedCompanyId) {
+    const target = rankingTarget(baseUrl, authorization, requestedCompanyId, '/pesos');
+    let response;
+    try {
+      response = await fetchImplementation(target, {
+        method, headers: { Accept: 'application/json', Authorization: authorization, ...(weights ? { 'Content-Type': 'application/json' } : {}) },
+        ...(weights ? { body: JSON.stringify(weights) } : {}), signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      throw new MetricsApiResponseError('A API de ranking está indisponível.', 503);
+    }
+    if (response.status === 401 || response.status === 403) throw new MetricsApiResponseError('A API recusou a operação de pesos.', response.status);
+    if (response.status === 400 || response.status === 422) throw new MetricsApiResponseError('A API recusou os pesos informados.', 400);
+    if (!response.ok) throw new MetricsApiResponseError('Não foi possível consultar ou salvar os pesos.', 502);
+    let body;
+    try { body = await response.json(); } catch { throw new MetricsApiResponseError('A API de ranking retornou uma resposta inválida.'); }
+    return validateWeights(body);
+  }
 }

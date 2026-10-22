@@ -39,6 +39,7 @@ import {
   type SavePersonRequest,
 } from '../../services/people';
 import { useAuthStore } from '../../store/authStore';
+import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 
 type AccessProfile = 'Administrador' | 'Gerente' | 'Colaborador';
 type PersonStatus = 'Ativo' | 'Inativo';
@@ -138,6 +139,9 @@ function fieldClass() {
 
 export function PeopleAccessPage() {
   const user = useAuthStore((state) => state.user);
+  const selectedPlatformCompany = usePlatformCompanyStore((state) => state.selectedCompany);
+  const platformCompanyId = user?.accessRole === 'PLATFORM_ADMIN' ? selectedPlatformCompany?.id : undefined;
+  const platformNeedsCompany = user?.accessRole === 'PLATFORM_ADMIN' && !platformCompanyId;
   const [people, setPeople] = useState<Person[]>([]);
   const [catalogs, setCatalogs] = useState<PeopleCatalogs>(emptyCatalogs);
   const [totalPeople, setTotalPeople] = useState(0);
@@ -179,11 +183,33 @@ export function PeopleAccessPage() {
 
   useEffect(() => setPage(1), [searchTerm, filters, pageSize]);
   useEffect(() => {
-    getPeopleCatalogs().then(setCatalogs).catch((caught) => {
+    if (user?.accessRole !== 'PLATFORM_ADMIN') return;
+    setSearchTerm('');
+    setFilters(emptyFilters);
+    setPage(1);
+  }, [platformCompanyId, user?.accessRole]);
+  useEffect(() => {
+    if (platformNeedsCompany) {
+      setCatalogs(emptyCatalogs);
+      setError(null);
+      return;
+    }
+    const controller = new AbortController();
+    getPeopleCatalogs(controller.signal, platformCompanyId).then(setCatalogs).catch((caught) => {
+      if (controller.signal.aborted) return;
       setError(caught instanceof Error ? caught.message : 'Não foi possível carregar os filtros.');
     });
-  }, []);
+    return () => controller.abort();
+  }, [platformCompanyId, platformNeedsCompany]);
   useEffect(() => {
+    if (platformNeedsCompany) {
+      setPeople([]);
+      setTotalPeople(0);
+      setTotalPagesFromApi(0);
+      setIsLoading(false);
+      setError(null);
+      return;
+    }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setIsLoading(true);
@@ -201,6 +227,7 @@ export function PeopleAccessPage() {
       const sortMap = { name: 'nome', profile: 'perfil', department: 'departamento', jobTitle: 'cargo', status: 'status' } as const;
       void listPeople({
         nome: searchTerm.trim() || undefined,
+        empresas: platformCompanyId ? [platformCompanyId] : undefined,
         perfis: selectedProfiles,
         departamentos: selectedDepartments,
         cargos: selectedJobs,
@@ -220,7 +247,7 @@ export function PeopleAccessPage() {
       }).finally(() => setIsLoading(false));
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [searchTerm, filters, page, pageSize, sortField, sortAscending, catalogs, reloadKey]);
+  }, [searchTerm, filters, page, pageSize, sortField, sortAscending, catalogs, reloadKey, platformCompanyId, platformNeedsCompany]);
   useEffect(() => {
     function closeFilter(event: MouseEvent) {
       if (filterRef.current && !filterRef.current.contains(event.target as Node)) setIsFilterOpen(false);
@@ -418,10 +445,17 @@ export function PeopleAccessPage() {
             <h1 className="mt-1 font-poppins text-3xl font-semibold tracking-tight text-maestro-navy">Pessoas e acessos</h1>
             <p className="mt-2 text-sm text-slate-500">Gerencie quem faz parte da organização e como cada pessoa acessa a plataforma.</p>
           </div>
-          <button type="button" onClick={openCreate} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-maestro-orange px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#df3500] focus:outline-none focus:ring-2 focus:ring-maestro-orange/30">
+          <button type="button" onClick={openCreate} disabled={platformNeedsCompany} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-maestro-orange px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#df3500] focus:outline-none focus:ring-2 focus:ring-maestro-orange/30 disabled:cursor-not-allowed disabled:opacity-50">
             <Plus size={18} /> Cadastrar pessoa
           </button>
         </div>
+
+        {platformNeedsCompany && (
+          <div role="status" className="mt-6 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <CircleAlert size={19} className="shrink-0" aria-hidden="true" />
+            <p><strong>Selecione uma empresa em Análises.</strong> Depois disso, esta área mostrará somente as pessoas da empresa escolhida.</p>
+          </div>
+        )}
 
         <div className="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center">

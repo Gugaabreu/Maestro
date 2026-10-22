@@ -1,6 +1,7 @@
 package espm.qsoftaigovernance.organizacao.interfaces;
 
 import espm.qsoftaigovernance.organizacao.application.AdministrarDepartamentosUseCase;
+import espm.qsoftaigovernance.organizacao.application.EscopoAdministracaoOrganizacionalUseCase;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -29,9 +30,12 @@ import java.util.List;
 public class DepartamentosAdminController {
 
     private final AdministrarDepartamentosUseCase departamentos;
+    private final EscopoAdministracaoOrganizacionalUseCase escopo;
 
-    public DepartamentosAdminController(AdministrarDepartamentosUseCase departamentos) {
+    public DepartamentosAdminController(AdministrarDepartamentosUseCase departamentos,
+                                        EscopoAdministracaoOrganizacionalUseCase escopo) {
         this.departamentos = departamentos;
+        this.escopo = escopo;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -45,21 +49,33 @@ public class DepartamentosAdminController {
             @RequestParam(defaultValue = "nome") String ordenarPor,
             @RequestParam(defaultValue = "true") boolean crescente
     ) {
+        var empresas = escopo.empresaRestrita().map(List::of).orElseGet(() -> lista(empresa));
         var filtro = new AdministrarDepartamentosUseCase.Filtro(
-                nome, lista(empresa), lista(gerente), ativo, pagina, tamanho, ordenarPor, crescente
+                nome, empresas, lista(gerente), ativo, pagina, tamanho, ordenarPor, crescente
         );
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(departamentos.listar(filtro));
     }
 
     @GetMapping(value = "/catalogos", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<AdministrarDepartamentosUseCase.Catalogos> catalogos() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(departamentos.catalogos());
+    public ResponseEntity<AdministrarDepartamentosUseCase.Catalogos> catalogos(
+            @RequestParam(required = false) List<@Size(max = 64) String> empresa
+    ) {
+        var catalogos = departamentos.catalogos();
+        var empresas = escopo.empresaRestrita().map(List::of).orElseGet(() -> lista(empresa));
+        if (!empresas.isEmpty()) {
+            catalogos = new AdministrarDepartamentosUseCase.Catalogos(
+                    catalogos.empresas().stream().filter(item -> empresas.contains(item.empresaId())).toList(),
+                    catalogos.gerentes().stream().filter(item -> empresas.contains(item.empresaId())).toList()
+            );
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(catalogos);
     }
 
     @GetMapping(value = "/{empresaId}/{departamentoId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AdministrarDepartamentosUseCase.Detalhe> consultar(
             @PathVariable String empresaId, @PathVariable String departamentoId
     ) {
+        escopo.exigirEmpresa(empresaId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(departamentos.consultar(empresaId, departamentoId));
     }
@@ -68,6 +84,7 @@ public class DepartamentosAdminController {
     public ResponseEntity<AdministrarDepartamentosUseCase.DepartamentoResumo> cadastrar(
             @Valid @RequestBody SalvarDepartamentoRequest request
     ) {
+        escopo.exigirEmpresa(request.empresaId());
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
                 .body(departamentos.cadastrar(request.comando()));
     }
@@ -79,6 +96,7 @@ public class DepartamentosAdminController {
             @PathVariable String departamentoId,
             @Valid @RequestBody SalvarDepartamentoRequest request
     ) {
+        escopo.exigirEmpresa(empresaId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(departamentos.atualizar(empresaId, departamentoId, request.comando()));
     }
@@ -89,6 +107,7 @@ public class DepartamentosAdminController {
             @PathVariable String departamentoId,
             @RequestBody AlterarStatusRequest request
     ) {
+        escopo.exigirEmpresa(empresaId);
         departamentos.alterarStatus(empresaId, departamentoId, request.ativo());
         return ResponseEntity.noContent().build();
     }

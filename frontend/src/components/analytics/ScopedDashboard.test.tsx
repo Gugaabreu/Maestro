@@ -1,15 +1,19 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../services/api';
+import * as dashboardCsv from '../../services/dashboardCsv';
 import type { DashboardData, DashboardFilters } from '../../services/dashboards';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { ScopedDashboard } from './ScopedDashboard';
 
 const dashboard = dashboardFixture();
 
+afterEach(() => vi.restoreAllMocks());
+
 function renderDashboard(load: (filters: DashboardFilters, signal?: AbortSignal) => Promise<DashboardData>) {
   render(<ScopedDashboard eyebrow="Indicadores" title="Visão do departamento" description="Descrição"
-    scopeLabel="Escopo da sessão" load={load} allowDepartmentFilter />);
+    scopeLabel="Escopo da sessão" load={load} allowDepartmentFilter
+    exportContext={{ view: 'Dashboard de teste', scope: 'Escopo da sessão', companyId: 'COMP-1', companyName: 'Empresa' }} />);
 }
 
 describe('ScopedDashboard', () => {
@@ -17,6 +21,7 @@ describe('ScopedDashboard', () => {
     const load = vi.fn().mockResolvedValue(dashboard);
     renderDashboard(load);
     expect(await screen.findByText(/120 chamadas/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Baixar indicadores em CSV' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sinais objetivos de atenção' })).toBeInTheDocument();
     expect(screen.getByText('Regra: Aviso a partir de 70% e crítico a partir de 90%.')).toBeInTheDocument();
     expect(screen.getByText(/20% — dentro do limite esperado/)).toBeInTheDocument();
@@ -35,6 +40,24 @@ describe('ScopedDashboard', () => {
     fireEvent.change(screen.getByLabelText('Departamento (opcional)'), { target: { value: 'DEP-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtro' }));
     expect(load).toHaveBeenLastCalledWith({ period: 'BIMONTHLY', departmentId: 'DEP-1' }, expect.any(AbortSignal));
+  });
+
+  it('preserva o departamento aplicado e a origem ao exportar', async () => {
+    const download = vi.spyOn(dashboardCsv, 'downloadDashboardCsv').mockImplementation(() => undefined);
+    const load = vi.fn().mockResolvedValue(dashboard);
+    renderDashboard(load);
+    await screen.findByText(/120 chamadas/);
+    fireEvent.change(screen.getByLabelText('Departamento (opcional)'), { target: { value: 'DEP-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtro' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Baixar indicadores em CSV' }));
+
+    expect(download).toHaveBeenCalledWith(dashboard, {
+      view: 'Dashboard de teste',
+      scope: 'Escopo da sessão',
+      companyId: 'COMP-1',
+      companyName: 'Empresa',
+      departmentId: 'DEP-1',
+    });
   });
 
   it('diferencia ausência de fonte de zero válido', async () => {

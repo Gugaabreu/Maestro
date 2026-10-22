@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { getMyProfile, profileDisplayName } from '../../services/profile';
 import { endSession } from '../../services/session';
 import { useAuthStore } from '../../store/authStore';
+import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 import type { AuthenticatedUser } from '../../types/auth';
 import { Header } from './Header';
 import { adminNavigationSections, adminSectionForPath, navigationByRole } from './navigation';
@@ -23,11 +24,14 @@ export function AppShell({ children, user }: AppShellProps) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const token = useAuthStore((state) => state.token);
   const updateUser = useAuthStore((state) => state.updateUser);
+  const clearPlatformCompany = usePlatformCompanyStore((state) => state.clearCompany);
   const navigate = useNavigate();
   const location = useLocation();
   const adminSection = user.role === 'ADMIN' ? adminSectionForPath(location.pathname) : null;
   const items = (adminSection?.items ?? navigationByRole[user.role]).filter((item) =>
-    item.to !== '/admin/alertas-finops' || user.accessRole === 'TENANT_ADMIN',
+    (item.to !== '/admin/alertas-finops' || user.accessRole === 'TENANT_ADMIN')
+    && (item.to !== '/admin/empresas' || user.accessRole === 'PLATFORM_ADMIN')
+    && (item.to !== '/admin/importacoes' || user.accessRole !== 'PLATFORM_ADMIN'),
   );
 
   useEffect(() => {
@@ -49,6 +53,7 @@ export function AppShell({ children, user }: AppShellProps) {
 
   async function handleLogout() {
     await endSession();
+    clearPlatformCompany();
     navigate('/login', { replace: true });
   }
 

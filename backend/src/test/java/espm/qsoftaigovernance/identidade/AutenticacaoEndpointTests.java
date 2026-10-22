@@ -101,6 +101,7 @@ class AutenticacaoEndpointTests {
                 WHERE company_id = ? OR target_company_id = ? OR email_normalized IN (?, ?, ?)
                 """, empresaId(), empresaId(), email(), "inexistente@example.com", EMAIL_ADMIN_GLOBAL);
         jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", usuarioId());
+        jdbcTemplate.update("DELETE FROM ranking_metric_weights WHERE company_id = ?", empresaId());
         jdbcTemplate.update("DELETE FROM department_primary_managers WHERE manager_id = ?", usuarioId());
         jdbcTemplate.update("DELETE FROM department_managers WHERE manager_id = ?", usuarioId());
         jdbcTemplate.update("DELETE FROM auth_users WHERE user_id = ?", usuarioId());
@@ -233,6 +234,93 @@ class AutenticacaoEndpointTests {
                 .isEqualTo(200);
         assertThat(get(caminho.replace(empresaId(), prefixo + "-OUTRA"), tokenAdministrador).statusCode())
                 .isEqualTo(403);
+    }
+
+    @Test
+    void rankingImpedeColaboradorEIsolaGestorEAdministradorDaEmpresa() throws Exception {
+        var caminho = "/api/v1/empresas/" + empresaId() + "/ranking"
+                + "?inicio=2026-07-01T00:00:00&fim=2026-08-01T00:00:00";
+        var tokenColaborador = corpo(login(email(), SENHA)).get("accessToken").asString();
+        assertThat(get(caminho, tokenColaborador).statusCode()).isEqualTo(403);
+
+        jdbcTemplate.update("UPDATE auth_users SET access_role = 'MANAGER' WHERE user_id = ?", usuarioId());
+        jdbcTemplate.update("INSERT INTO department_managers (manager_id, company_id, department_id) VALUES (?, ?, ?)",
+                usuarioId(), empresaId(), departamentoId());
+        var tokenGestor = corpo(login(email(), SENHA)).get("accessToken").asString();
+        assertThat(get(caminho, tokenGestor).statusCode()).isEqualTo(200);
+        assertThat(get(caminho + "&departamentoId=DEP-FORJADO", tokenGestor).statusCode()).isEqualTo(403);
+
+        jdbcTemplate.update("DELETE FROM department_managers WHERE manager_id = ?", usuarioId());
+        jdbcTemplate.update("UPDATE auth_users SET access_role = 'TENANT_ADMIN' WHERE user_id = ?", usuarioId());
+        var tokenAdministrador = corpo(login(email(), SENHA)).get("accessToken").asString();
+        assertThat(get(caminho, tokenAdministrador).statusCode()).isEqualTo(400);
+        assertThat(get(caminho + "&departamentoId=" + departamentoId(), tokenAdministrador).statusCode())
+                .isEqualTo(200);
+        var pesosInvalidos = json.createObjectNode().put("met03", 0).put("met04", 4).put("met09", 1);
+        assertThat(put("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenAdministrador, pesosInvalidos).statusCode())
+                .isEqualTo(400);
+        var pesos = json.createObjectNode().put("met03", 5).put("met04", 4).put("met09", 1);
+        var respostaPesos = put("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenAdministrador, pesos);
+        assertThat(respostaPesos.statusCode()).isEqualTo(200);
+        assertThat(respostaPesos.body()).contains("\"met03\":5", "\"configurado\":true");
+        assertThat(get(caminho.replace(empresaId(), prefixo + "-OUTRA"), tokenAdministrador).statusCode()).isEqualTo(403);
+
+        var tokenPlataforma = corpo(login(EMAIL_ADMIN_GLOBAL, SENHA_ADMIN_GLOBAL))
+                .get("accessToken").asString();
+        assertThat(get(caminho + "&departamentoId=" + departamentoId(), tokenPlataforma).statusCode())
+                .isEqualTo(403);
+        assertThat(get("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenPlataforma).statusCode())
+                .isEqualTo(403);
+        assertThat(put("/api/v1/empresas/" + empresaId() + "/ranking/pesos", tokenPlataforma, pesos).statusCode())
+                .isEqualTo(403);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM authentication_login_events
+                WHERE user_id = (SELECT user_id FROM auth_users WHERE email_normalized = ?)
+                  AND target_company_id = ? AND event_type = 'AUTHORIZATION' AND result = 'SUCCESS'
+                  AND origin LIKE 'ranking%'
+                """, Integer.class, EMAIL_ADMIN_GLOBAL, empresaId())).isZero();
+    }
+
+    @Test
+    void administradorDaEmpresaGerenciaSomentePessoasEDepartamentosDoProprioTenant() throws Exception {
+        jdbcTemplate.update("UPDATE auth_users SET access_role = 'TENANT_ADMIN' WHERE user_id = ?", usuarioId());
+        var tokenAdministrador = corpo(login(email(), SENHA)).get("accessToken").asString();
+
+        var departamentos = get("/api/v1/admin/departamentos?empresa=EMP-FORJADA", tokenAdministrador);
+        assertThat(departamentos.statusCode()).isEqualTo(200);
+        assertThat(departamentos.body()).contains(departamentoId(), empresaId()).doesNotContain("EMP-FORJADA");
+
+        var pessoas = get("/api/v1/admin/pessoas", tokenAdministrador);
+        assertThat(pessoas.statusCode()).isEqualTo(200);
+        assertThat(pessoas.body()).contains(usuarioId(), empresaId());
+
+        assertThat(get("/api/v1/admin/departamentos/EMP-FORJADA/DEP-FORJADO", tokenAdministrador).statusCode())
+                .isEqualTo(403);
+        assertThat(get("/api/v1/admin/pessoas/catalogos", tokenAdministrador).body())
+                .contains(empresaId()).doesNotContain("EMP-FORJADA");
+    }
+
+    @Test
+    void administradorGlobalFiltraPessoasEDepartamentosPelaEmpresaEmContexto() throws Exception {
+        var tokenAdministradorGlobal = corpo(login(EMAIL_ADMIN_GLOBAL, SENHA_ADMIN_GLOBAL))
+                .get("accessToken").asString();
+
+        var pessoasDaEmpresa = get("/api/v1/admin/pessoas?empresa=" + empresaId(), tokenAdministradorGlobal);
+        assertThat(pessoasDaEmpresa.statusCode()).isEqualTo(200);
+        assertThat(pessoasDaEmpresa.body()).contains(usuarioId(), empresaId());
+
+        var pessoasForaDoContexto = get("/api/v1/admin/pessoas?empresa=EMP-FORJADA", tokenAdministradorGlobal);
+        assertThat(pessoasForaDoContexto.statusCode()).isEqualTo(200);
+        assertThat(pessoasForaDoContexto.body()).doesNotContain(usuarioId(), empresaId());
+
+        var departamentosDaEmpresa = get("/api/v1/admin/departamentos?empresa=" + empresaId(), tokenAdministradorGlobal);
+        assertThat(departamentosDaEmpresa.statusCode()).isEqualTo(200);
+        assertThat(departamentosDaEmpresa.body()).contains(departamentoId(), empresaId());
+
+        assertThat(get("/api/v1/admin/pessoas/catalogos?empresa=" + empresaId(), tokenAdministradorGlobal).body())
+                .contains(empresaId());
+        assertThat(get("/api/v1/admin/departamentos/catalogos?empresa=EMP-FORJADA", tokenAdministradorGlobal).body())
+                .doesNotContain(empresaId());
     }
 
     @Test
@@ -500,6 +588,17 @@ class AutenticacaoEndpointTests {
                 .header("Accept", "application/json")
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)))
+                .build();
+        return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> put(String caminho, String accessToken, ObjectNode payload) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + porta + caminho))
+                .timeout(Duration.ofSeconds(10))
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + accessToken)
+                .PUT(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)))
                 .build();
         return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
     }

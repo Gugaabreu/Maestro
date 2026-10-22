@@ -74,11 +74,18 @@ public class JwtSecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/metricas")
                         .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.TENANT_ADMIN.name(),
                                 PapelAcesso.MANAGER.name(), PapelAcesso.COLLABORATOR.name())
+                        .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/ranking", "/api/v1/empresas/*/ranking/pesos")
+                        .hasAnyRole(PapelAcesso.TENANT_ADMIN.name(), PapelAcesso.MANAGER.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/empresas/*/ranking/pesos")
+                        .hasRole(PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/empresas/*/departamentos/*/funcionarios",
                                 "/api/v1/empresas/*/departamentos/*/funcionarios/*",
                                 "/api/v1/empresas/*/departamentos/*/funcionarios/*/consumos-ia")
                         .hasRole(PapelAcesso.MANAGER.name())
+                        .requestMatchers("/api/v1/admin/pessoas/**", "/api/v1/admin/pessoas",
+                                "/api/v1/admin/departamentos/**", "/api/v1/admin/departamentos")
+                        .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers("/api/v1/empresas/**")
                         .hasRole(PapelAcesso.PLATFORM_ADMIN.name())
                         .requestMatchers("/api/v1/admin/**")

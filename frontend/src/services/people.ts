@@ -41,6 +41,7 @@ export interface PeopleCatalogs {
 
 export interface PeopleFilters {
   nome?: string;
+  empresas?: string[];
   perfis?: BackendAccessProfile[];
   departamentos?: string[];
   cargos?: string[];
@@ -80,51 +81,53 @@ export function listPeople(filters: PeopleFilters, signal?: AbortSignal) {
   if (filters.nome) params.set('nome', filters.nome);
   if (filters.ativo !== undefined) params.set('ativo', String(filters.ativo));
   appendMany(params, 'perfil', filters.perfis);
+  appendMany(params, 'empresa', filters.empresas);
   appendMany(params, 'departamento', filters.departamentos);
   appendMany(params, 'cargo', filters.cargos);
-  return apiRequest<PeoplePage>(`/api/v1/admin/pessoas?${params}`, { signal });
+  return apiRequest<PeoplePage>(`/api/bff/admin/people?${params}`, { signal });
 }
 
-export function getPeopleCatalogs(signal?: AbortSignal) {
-  return apiRequest<PeopleCatalogs>('/api/v1/admin/pessoas/catalogos', { signal });
+export function getPeopleCatalogs(signal?: AbortSignal, companyId?: string) {
+  const params = companyId ? `?empresa=${encodeURIComponent(companyId)}` : '';
+  return apiRequest<PeopleCatalogs>(`/api/bff/admin/people/catalogs${params}`, { signal });
 }
 
 export function createPerson(request: SavePersonRequest) {
-  return apiRequest('/api/v1/admin/pessoas', {
+  return apiRequest('/api/bff/admin/people', {
     method: 'POST',
     body: JSON.stringify(request),
   });
 }
 
 export function updatePerson(empresaId: string, personId: string, request: SavePersonRequest) {
-  return apiRequest(`/api/v1/admin/pessoas/${encodeURIComponent(empresaId)}/${encodeURIComponent(personId)}`, {
+  return apiRequest(`/api/bff/admin/people/${encodeURIComponent(empresaId)}/${encodeURIComponent(personId)}`, {
     method: 'PUT',
     body: JSON.stringify(request),
   });
 }
 
 export function promotePersonToManager(empresaId: string, personId: string, principal = false) {
-  return apiRequest(`/api/v1/empresas/${encodeURIComponent(empresaId)}/gerentes`, {
+  return apiRequest(`/api/bff/admin/companies/${encodeURIComponent(empresaId)}/managers`, {
     method: 'POST',
     body: JSON.stringify({ funcionarioId: personId, principal }),
   });
 }
 
 export function demoteManagerToCollaborator(empresaId: string, personId: string) {
-  return apiRequest(`/api/v1/empresas/${encodeURIComponent(empresaId)}/gerentes/${encodeURIComponent(personId)}`, {
+  return apiRequest(`/api/bff/admin/companies/${encodeURIComponent(empresaId)}/managers/${encodeURIComponent(personId)}`, {
     method: 'DELETE',
   });
 }
 
 export function updatePersonStatus(empresaId: string, personId: string, ativo: boolean) {
-  return apiRequest(`/api/v1/admin/pessoas/${encodeURIComponent(empresaId)}/${encodeURIComponent(personId)}/status`, {
+  return apiRequest(`/api/bff/admin/people/${encodeURIComponent(empresaId)}/${encodeURIComponent(personId)}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ ativo }),
   });
 }
 
 export function resetPersonPassword(empresaId: string, personId: string, senha: string) {
-  return apiRequest(`/api/v1/admin/pessoas/${encodeURIComponent(empresaId)}/${encodeURIComponent(personId)}/senha`, {
+  return apiRequest(`/api/bff/admin/people/${encodeURIComponent(empresaId)}/${encodeURIComponent(personId)}/password`, {
     method: 'PATCH',
     body: JSON.stringify({ senha }),
   });

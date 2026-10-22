@@ -21,6 +21,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.DeleteMapping;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/empresas")
@@ -38,6 +41,11 @@ public class OrganizacaoAdminController {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(empresa);
     }
 
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<Empresa>> listarEmpresas() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(estrutura.listarEmpresas());
+    }
+
     @GetMapping(value = "/{empresaId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Empresa> consultarEmpresa(@PathVariable String empresaId) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -52,6 +60,12 @@ public class OrganizacaoAdminController {
     ) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(estrutura.atualizarEmpresa(empresaId, request.paraAlteracao()));
+    }
+
+    @DeleteMapping(value = "/{empresaId}")
+    public ResponseEntity<Void> excluirEmpresa(@PathVariable String empresaId) {
+        estrutura.excluirEmpresa(empresaId);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping(value = "/{empresaId}/departamentos", consumes = MediaType.APPLICATION_JSON_VALUE,

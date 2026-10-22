@@ -60,4 +60,9 @@ describe('dashboard insights', () => {
     expect(deriveMetricTrend({ ...metric, atual: { ...metric.atual!, valor: null, status: 'INCONCLUSIVO' } }).available).toBe(false);
     expect(deriveMetricTrend({ ...metric, anterior: { ...metric.anterior!, unidade: 'CHAMADAS' } }).available).toBe(false);
   });
+
+  it('does not compare periods calculated with different formula versions', () => {
+    const metric = dashboardFixture().metrics.find(({ metricId }) => metricId === 'MET-01')!;
+    expect(deriveMetricTrend(metric, '1.0-rc6', '1.0-rc5').available).toBe(false);
+  });
 });
