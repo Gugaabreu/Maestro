@@ -7,6 +7,7 @@ import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUse
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 
 public interface EstruturaOrganizacionalRepository {
 
@@ -15,6 +16,10 @@ public interface EstruturaOrganizacionalRepository {
     Empresa atualizarEmpresa(String id, String nome, String setor, String porte, int quantidadeColaboradores);
 
     Optional<Empresa> consultarEmpresa(String id);
+
+    List<Empresa> listarEmpresas();
+
+    void excluirEmpresa(String id);
 
     Departamento criarDepartamento(String empresaId, String id, String nome);
 

@@ -2,8 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as people from '../../services/people';
+import * as departments from '../../services/departments';
+import * as ranking from '../../services/ranking';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { useAuthStore } from '../../store/authStore';
+import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 import { AdminDashboard } from './AdminDashboard';
 
 vi.mock('../../components/layout/AppShell', () => ({
@@ -11,10 +14,13 @@ vi.mock('../../components/layout/AppShell', () => ({
 }));
 vi.mock('../../services/dashboards');
 vi.mock('../../services/people');
+vi.mock('../../services/departments');
+vi.mock('../../services/ranking');
 
 describe('AdminDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    usePlatformCompanyStore.getState().clearCompany();
   });
 
   it('permite ao administrador da plataforma selecionar qualquer empresa autorizada e consultar pelo BFF privilegiado', async () => {
@@ -35,6 +41,7 @@ describe('AdminDashboard', () => {
     const selector = await screen.findByLabelText('Empresa');
     fireEvent.change(selector, { target: { value: 'COMP-2' } });
     expect(await screen.findByRole('heading', { name: 'Empresa Dois' })).toBeInTheDocument();
+    expect(usePlatformCompanyStore.getState().selectedCompany).toEqual({ id: 'COMP-2', name: 'Empresa Dois' });
     expect(dashboards.getPlatformAdminDashboard).toHaveBeenCalledWith(
       { period: 'BIMONTHLY', companyId: 'COMP-2' }, expect.any(AbortSignal),
     );
@@ -45,6 +52,16 @@ describe('AdminDashboard', () => {
     const dashboard = dashboardFixture({ metrics: dashboardFixture().metrics.map((metric) => metric.metricId === 'MET-01'
       ? { ...metric, atual: { ...metric.atual!, valor: 20 } } : metric) });
     vi.mocked(dashboards.getAdminDashboard).mockResolvedValue(dashboard);
+    vi.mocked(departments.listDepartments).mockResolvedValue({
+      itens: [{ id: 'DEP-1', empresaId: 'COMP-1', empresaNome: 'Empresa', nome: 'Produto', gerenteId: null, gerenteNome: null, gerenteEmail: null, colaboradoresAtivos: 12, ativo: true }],
+      total: 1, pagina: 0, tamanho: 100, totalPaginas: 1,
+    });
+    vi.mocked(ranking.getCompanyAdminRanking).mockResolvedValue({
+      formulaVersion: 'ranking-v2-zscore-1',
+      periodo: { inicioInclusivo: '2026-08-01T00:00:00', fimExclusivo: '2026-10-01T00:00:00' },
+      pesos: { met03: 3, met04: 3, met09: 3, configurado: false },
+      metricas: [], quantidadePosicoes: 1, colaboradores: [],
+    });
     useAuthStore.setState({
       token: 'token', initialized: true,
       user: { id: 'ADMIN-1', name: 'Admin Empresa', role: 'ADMIN', accessRole: 'TENANT_ADMIN', company: { id: 'COMP-1', name: 'Empresa' } },
@@ -54,5 +71,7 @@ describe('AdminDashboard', () => {
 
     expect(await screen.findByText(/20 chamadas/)).toBeInTheDocument();
     expect(dashboards.getAdminDashboard).toHaveBeenCalledWith({ period: 'BIMONTHLY' }, expect.any(AbortSignal));
+    expect(await screen.findByRole('heading', { name: 'Ranking do departamento' })).toBeInTheDocument();
+    expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith('BIMONTHLY', 'DEP-1', expect.any(AbortSignal));
   });
 });

@@ -99,6 +99,7 @@ public class PessoaAdminConsultaRepositoryJdbc implements PessoaAdminConsultaRep
             where.append(" AND LOWER(u.full_name) LIKE LOWER(:nome) ");
             parametros.put("nome", "%" + filtro.nome().strip() + "%");
         }
+        adicionarLista(where, parametros, "empresas", "u.company_id", filtro.empresas());
         var perfis = filtro.perfis().stream()
                 .flatMap(perfil -> perfil == PapelAcesso.COLLABORATOR
                         ? java.util.stream.Stream.of(PapelAcesso.COLLABORATOR.name(), PapelAcesso.TENANT_USER.name())

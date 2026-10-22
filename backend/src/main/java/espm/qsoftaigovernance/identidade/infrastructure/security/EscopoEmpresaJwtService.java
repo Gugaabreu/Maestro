@@ -167,6 +167,29 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         return contexto;
     }
 
+    @Override
+    public ContextoMetricas exigirConsultaRanking(String empresaId, String departamentoSolicitado) {
+        var jwt = token();
+        var papeis = jwt.getClaimAsStringList("roles");
+        if (possuiPapel(papeis, PapelAcesso.PLATFORM_ADMIN)) {
+            throw negarMetricas(jwt, empresaId, new AcessoEmpresaNegadoException(), "ranking-platform-scope");
+        }
+        var contexto = exigirConsultaMetricas(empresaId, departamentoSolicitado);
+        if (contexto.funcionarioId() != null) {
+            throw negarMetricas(token(), empresaId, new AcessoEmpresaNegadoException(), "ranking-collaborator-scope");
+        }
+        return contexto;
+    }
+
+    @Override
+    public void exigirAdministracaoRanking(String empresaId) {
+        var contexto = exigirConsultaMetricas(empresaId);
+        if (contexto.usuarioIdAuditoria() != null || contexto.departamentoPermitidoId() != null
+                || contexto.funcionarioId() != null) {
+            throw negarMetricas(token(), empresaId, new AcessoEmpresaNegadoException(), "ranking-weights-admin-scope");
+        }
+    }
+
     private ContextoMetricas contextoAdministradorEmpresa(
             org.springframework.security.oauth2.jwt.Jwt jwt, java.util.List<String> papeis, String empresaId
     ) {

@@ -23,31 +23,15 @@ public class MetricasSegurancaRepositoryJdbc implements MetricasSegurancaReposit
         var sql = """
                 WITH uso_classificado AS (
                     SELECT u.ai_tool_id, u.department_id, u.request_count,
-                           CASE
-                               WHEN a.approved_ai_tool_id IS NULL THEN 'APROVACAO_AUSENTE'
-                               WHEN LOWER(TRIM(a.approval_status)) <> 'aprovado' THEN 'STATUS_NAO_APROVADO'
-                               WHEN a.approval_date > CAST(u.occurred_at AS DATE) THEN 'APROVACAO_POSTERIOR_AO_USO'
-                               WHEN NOT EXISTS (
-                                   SELECT 1 FROM approved_ai_tool_departments ad
-                                   WHERE ad.approved_ai_tool_id = a.approved_ai_tool_id
-                                     AND ad.company_id = u.company_id
-                                     AND ad.department_id = u.department_id
-                               ) THEN 'DEPARTAMENTO_NAO_PERMITIDO'
-                               ELSE 'PERMITIDO'
-                           END AS regra_aplicada,
-                           CASE WHEN a.approved_ai_tool_id IS NOT NULL
-                                      AND EXISTS (
-                                          SELECT 1 FROM approved_ai_tool_departments cobertura
-                                          WHERE cobertura.approved_ai_tool_id = a.approved_ai_tool_id
-                                            AND cobertura.company_id = u.company_id
-                                      )
-                                THEN TRUE ELSE FALSE END AS dados_obrigatorios
+                           %s AS regra_aplicada,
+                           %s AS dados_obrigatorios
                     FROM ai_usage_logs u
                     LEFT JOIN approved_ai_tools a
                       ON a.company_id = u.company_id AND a.ai_tool_id = u.ai_tool_id
                     WHERE u.company_id = :empresaId
                       AND u.occurred_at >= :inicio AND u.occurred_at < :fim
-                """ + filtro.sql() + """
+                """.formatted(RegrasMetricasUsoSql.REGRA_POLITICA,
+                RegrasMetricasUsoSql.DADOS_POLITICA_PRESENTES) + filtro.sql() + """
                 )
                 SELECT ai_tool_id, department_id, regra_aplicada, dados_obrigatorios,
                        SUM(request_count) AS chamadas

@@ -2,6 +2,7 @@ package espm.qsoftaigovernance.organizacao.application;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 
 /** Casos de uso administrativos da estrutura multiempresa. */
 public interface EstruturaOrganizacionalUseCase {
@@ -11,6 +12,10 @@ public interface EstruturaOrganizacionalUseCase {
     Empresa atualizarEmpresa(String empresaId, EmpresaAlteracao alteracao);
 
     Optional<Empresa> consultarEmpresa(String empresaId);
+
+    List<Empresa> listarEmpresas();
+
+    void excluirEmpresa(String empresaId);
 
     Departamento cadastrarDepartamento(String empresaId, DepartamentoEntrada entrada);
 

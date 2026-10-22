@@ -115,3 +115,41 @@ test('preserva 403 do backend e oculta mensagens internas de falha', async () =>
   });
   await assert.rejects(invalid.getMetrics({ authorization: bearer(), range }), MetricsApiResponseError);
 });
+
+test('consulta ranking e configura pesos encaminhando autenticação e escopo ao backend', async () => {
+  const requests = [];
+  const ranking = {
+    formulaVersion: 'ranking-v2-zscore-1',
+    periodo: { inicioInclusivo: range.inicio, fimExclusivo: range.fim },
+    pesos: { met03: 1, met04: 5, met09: 3, configurado: true },
+    metricas: [
+      { metricId: 'MET-03', unidade: 'TOKENS_POR_CHAMADA', direcao: 'MENOR_MELHOR' },
+      { metricId: 'MET-04', unidade: 'PERCENTUAL', direcao: 'MAIOR_MELHOR' },
+      { metricId: 'MET-09', unidade: 'PERCENTUAL', direcao: 'MENOR_MELHOR' },
+    ],
+    quantidadePosicoes: 1,
+    colaboradores: [{ funcionarioId: 'F-1', nome: 'Pessoa', posicao: 1, dentroDoTop: true,
+      pontuacaoFinal: 0.75, estadoDados: 'ELEGIVEL', metricasInconclusivas: [], prompt: 'não repassar' }],
+  };
+  const client = createMetricsApiClient({
+    baseUrl: 'http://backend:8080',
+    fetchImplementation: async (url, options = {}) => {
+      requests.push({ url: new URL(url), options });
+      if (new URL(url).pathname.endsWith('/pesos')) return Response.json({ met03: 1, met04: 5, met09: 3, configurado: true });
+      return Response.json(ranking);
+    },
+  });
+
+  const result = await client.getRanking({ authorization: bearer(), range, departmentId: 'DEP-1' });
+  await client.getRankingWeights({ authorization: bearer() });
+  await client.saveRankingWeights({ authorization: bearer(), weights: { met03: 1, met04: 5, met09: 3 } });
+
+  assert.equal(requests[0].url.pathname, '/api/v1/empresas/TENANT-1/ranking');
+  assert.equal(requests[0].url.searchParams.get('departamentoId'), 'DEP-1');
+  assert.equal(requests[0].options.headers.Authorization, bearer());
+  assert.equal(result.colaboradores[0].pontuacaoFinal, 0.75);
+  assert.equal('prompt' in result.colaboradores[0], false);
+  assert.equal(requests[1].url.pathname, '/api/v1/empresas/TENANT-1/ranking/pesos');
+  assert.equal(requests[2].options.method, 'PUT');
+  assert.deepEqual(JSON.parse(requests[2].options.body), { met03: 1, met04: 5, met09: 3 });
+});

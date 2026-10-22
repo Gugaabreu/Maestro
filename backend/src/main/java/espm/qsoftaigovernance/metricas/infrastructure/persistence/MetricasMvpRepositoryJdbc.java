@@ -21,16 +21,18 @@ public class MetricasMvpRepositoryJdbc implements MetricasMvpRepository {
                 .addValue("mesInicio", consulta.inicioInclusivo().toLocalDate().withDayOfMonth(1))
                 .addValue("mesFim", consulta.fimExclusivo().toLocalDate().withDayOfMonth(1));
         var filtroUso = filtroUso(consulta, parametros);
-        var uso = jdbc.queryForMap("""
+        var usoSql = """
                 SELECT COALESCE(SUM(u.request_count), 0) chamadas,
-                       COALESCE(SUM(CASE WHEN LOWER(u.request_status) = 'success' THEN u.request_count ELSE 0 END), 0) sucesso,
-                       COALESCE(SUM(CASE WHEN u.request_status IS NOT NULL AND TRIM(u.request_status) <> '' THEN u.request_count ELSE 0 END), 0) com_status,
+                       COALESCE(SUM(CASE WHEN %s THEN u.request_count ELSE 0 END), 0) sucesso,
+                       COALESCE(SUM(CASE WHEN %s THEN u.request_count ELSE 0 END), 0) com_status,
                        COALESCE(SUM(u.input_tokens), 0) entrada, COALESCE(SUM(u.output_tokens), 0) saida,
-                       COALESCE(SUM(CASE WHEN u.input_tokens IS NOT NULL AND u.output_tokens IS NOT NULL THEN u.request_count ELSE 0 END), 0) com_tokens,
+                       COALESCE(SUM(CASE WHEN %s THEN u.request_count ELSE 0 END), 0) com_tokens,
                        COUNT(DISTINCT CASE WHEN e.active THEN u.employee_id END) ativos_com_uso
                 FROM ai_usage_logs u JOIN employees e ON e.company_id = u.company_id AND e.employee_id = u.employee_id
                 WHERE u.company_id = :empresaId AND u.occurred_at >= :inicio AND u.occurred_at < :fim
-                """ + filtroUso, parametros);
+                """.formatted(RegrasMetricasUsoSql.STATUS_SUCESSO, RegrasMetricasUsoSql.STATUS_PRESENTE,
+                RegrasMetricasUsoSql.TOKENS_PRESENTES) + filtroUso;
+        var uso = jdbc.queryForMap(usoSql, parametros);
         var ativos = jdbc.queryForObject("SELECT COUNT(*) FROM employees WHERE company_id = :empresaId AND active = TRUE"
                 + filtroColaborador(consulta, parametros) + filtroDepartamento(consulta, parametros), parametros, Long.class);
         if (consulta.departamentoId() != null || consulta.funcionarioId() != null) return resumoSemCustos(uso, ativos);

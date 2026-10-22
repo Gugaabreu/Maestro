@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
+import * as ranking from '../../services/ranking';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { useAuthStore } from '../../store/authStore';
 import { ManagerDashboard } from './ManagerDashboard';
@@ -9,6 +10,7 @@ vi.mock('../../components/layout/AppShell', () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('../../services/dashboards');
+vi.mock('../../services/ranking');
 
 describe('ManagerDashboard', () => {
   beforeEach(() => {
@@ -16,6 +18,12 @@ describe('ManagerDashboard', () => {
     const dashboard = dashboardFixture({ metrics: dashboardFixture().metrics.map((metric) => metric.metricId === 'MET-01'
       ? { ...metric, atual: { ...metric.atual!, valor: 45 } } : metric) });
     vi.mocked(dashboards.getManagerDashboard).mockResolvedValue(dashboard);
+    vi.mocked(ranking.getManagerRanking).mockResolvedValue({
+      formulaVersion: 'ranking-v2-zscore-1',
+      periodo: { inicioInclusivo: '2026-08-01T00:00:00', fimExclusivo: '2026-10-01T00:00:00' },
+      pesos: { met03: 3, met04: 3, met09: 3, configurado: false },
+      metricas: [], quantidadePosicoes: 1, colaboradores: [],
+    });
     useAuthStore.setState({
       token: 'token', initialized: true,
       user: {
@@ -30,11 +38,13 @@ describe('ManagerDashboard', () => {
 
     expect(await screen.findByText(/45 chamadas/)).toBeInTheDocument();
     expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'BIMONTHLY' }, expect.any(AbortSignal));
+    expect(screen.queryByLabelText('Departamento (opcional)')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'SEMESTERLY' } });
     expect(dashboards.getManagerDashboard).toHaveBeenLastCalledWith(
       { period: 'SEMESTERLY' }, expect.any(AbortSignal),
     );
+    expect(ranking.getManagerRanking).toHaveBeenLastCalledWith('SEMESTERLY', expect.any(AbortSignal));
     const pathArguments = vi.mocked(dashboards.getManagerDashboard).mock.calls;
     expect(JSON.stringify(pathArguments)).not.toMatch(/companyId|departmentId|employeeId|userId/i);
   });

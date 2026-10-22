@@ -6,6 +6,7 @@ import {
 import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { RankingWeightsSettings } from '../components/analytics/RankingWeightsSettings';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { ApiError } from '../services/api';
 import { changeMyPassword, getMyProfile, profileDisplayName, updateMyPresentation, type MyProfile } from '../services/profile';
@@ -134,6 +135,7 @@ export function Profile() {
           </article>
 
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            {profile.perfil === 'TENANT_ADMIN' && <div className="lg:col-span-2"><RankingWeightsSettings /></div>}
             <ProfileSection icon={UserRound} title="Informações pessoais"><ProfileField icon={UserRound} label="Nome completo" value={profile.nomeCompleto} /><ProfileField icon={Mail} label="E-mail corporativo" value={profile.email} /><ProfileField icon={IdCard} label="Identificador" value={profile.id} /></ProfileSection>
             <ProfileSection icon={Building2} title="Informações profissionais"><ProfileField icon={Building2} label="Empresa" value={profile.empresaNome} /><ProfileField icon={UsersRound} label="Departamento" value={profile.departamentoNome} /><ProfileField icon={IdCard} label="Cargo" value={profile.cargo} /><ProfileField icon={UserRound} label="Senioridade" value={profile.senioridade} /><ProfileField icon={UsersRound} label="Gerente responsável" value={profile.gerenteNome} /><ProfileField icon={CalendarDays} label="Data de contratação" value={formatDate(profile.dataContratacao)} /><ProfileField icon={Building2} label="Centro de custo" value={profile.centroCusto} /><p className="pt-1 text-[11px] leading-5 text-slate-400">Para corrigir estas informações, entre em contato com o administrador.</p></ProfileSection>
             <ProfileSection icon={LockKeyhole} title="Segurança da conta"><ProfileField icon={ShieldCheck} label="Perfil de acesso" value={roleLabel[user.role]} /><ProfileField icon={CalendarDays} label="Último acesso" value={formatDate(profile.ultimoAcesso, true)} /><button type="button" onClick={() => { setPasswordOpen(true); setSuccess(null); }} className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-600 hover:border-maestro-teal hover:text-maestro-teal"><KeyRound size={16} />Alterar senha</button></ProfileSection>

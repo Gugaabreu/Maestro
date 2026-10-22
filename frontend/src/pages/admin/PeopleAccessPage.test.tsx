@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as peopleService from '../../services/people';
 import { useAuthStore } from '../../store/authStore';
+import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 import { PeopleAccessPage } from './PeopleAccessPage';
 
 vi.mock('../../components/layout/AppShell', () => ({
@@ -23,6 +24,8 @@ vi.mock('../../services/people', () => ({
 
 describe('PeopleAccessPage', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
+    usePlatformCompanyStore.getState().clearCompany();
     useAuthStore.setState({
       token: 'token-valido',
       user: {
@@ -58,5 +61,27 @@ describe('PeopleAccessPage', () => {
     expect(detail).toHaveTextContent('Produto');
     expect(detail).toHaveTextContent('Analista');
     expect(screen.getByText('Mostrando 1–1 de 1')).toBeInTheDocument();
+  });
+
+  it('moderador consulta somente a empresa mantida no contexto global', async () => {
+    useAuthStore.setState({
+      token: 'token-moderador', initialized: true,
+      user: { id: 'PLATFORM-1', name: 'Moderador', role: 'ADMIN', accessRole: 'PLATFORM_ADMIN', company: null },
+    });
+    usePlatformCompanyStore.getState().selectCompany({ id: 'COMP-002', name: 'Empresa Dois' });
+    vi.mocked(peopleService.getPeopleCatalogs).mockResolvedValue({
+      empresas: [{ id: 'COMP-002', nome: 'Empresa Dois', empresaId: 'COMP-002' }],
+      departamentos: [], cargos: [],
+    });
+    vi.mocked(peopleService.listPeople).mockResolvedValue({
+      itens: [], total: 0, totalPaginas: 0, pagina: 0, tamanho: 20,
+    });
+
+    render(<MemoryRouter><PeopleAccessPage /></MemoryRouter>);
+
+    await waitFor(() => expect(peopleService.getPeopleCatalogs).toHaveBeenCalledWith(expect.any(AbortSignal), 'COMP-002'));
+    await waitFor(() => expect(peopleService.listPeople).toHaveBeenCalledWith(
+      expect.objectContaining({ empresas: ['COMP-002'] }), expect.any(AbortSignal),
+    ));
   });
 });

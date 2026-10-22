@@ -86,11 +86,17 @@ function formatDifference(value: number, unit: string) {
   return `${formatted} ${unit.toLowerCase().replaceAll('_', ' ')}`;
 }
 
-export function deriveMetricTrend(metric: DashboardMetric): MetricTrend {
+export function deriveMetricTrend(
+  metric: DashboardMetric,
+  currentFormulaVersion?: string,
+  previousFormulaVersion?: string,
+): MetricTrend {
   const current = metric.atual;
   const previous = metric.anterior;
   if (!current || !previous || current.status !== 'CONCLUSIVO' || previous.status !== 'CONCLUSIVO'
-    || current.valor === null || previous.valor === null || current.unidade !== previous.unidade) {
+    || current.valor === null || previous.valor === null || current.unidade !== previous.unidade
+    || (currentFormulaVersion !== undefined && previousFormulaVersion !== undefined
+      && currentFormulaVersion !== previousFormulaVersion)) {
     return { available: false, direction: 'unknown', text: 'Variação indisponível: um dos períodos não tem dados comparáveis.' };
   }
 

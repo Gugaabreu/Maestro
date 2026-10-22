@@ -19,6 +19,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -217,6 +218,21 @@ class CadastroOrganizacionalEndpointTests {
         )).isOne();
     }
 
+    @Test
+    void listaEExcluiEmpresaSemPermitirOperacaoSemAutenticacao() throws Exception {
+        var tokenAdmin = autenticarAdmin();
+        corpo(enviar("POST", "/api/v1/empresas", empresaPayload(), tokenAdmin), 201);
+
+        var empresas = corpo(enviar("GET", "/api/v1/empresas", null, tokenAdmin), 200);
+        assertThat(empresas.isArray()).isTrue();
+        assertThat(StreamSupport.stream(empresas.spliterator(), false)
+                .map(item -> item.get("id").asString()).toList()).contains(empresaId());
+
+        assertThat(enviar("DELETE", caminhoEmpresa(), null, null).statusCode()).isEqualTo(401);
+        assertThat(enviar("DELETE", caminhoEmpresa(), null, tokenAdmin).statusCode()).isEqualTo(204);
+        assertThat(enviar("GET", caminhoEmpresa(), null, tokenAdmin).statusCode()).isEqualTo(404);
+    }
+
     private void validarUsuario(
             JsonNode usuario,
             String email,
@@ -260,6 +276,7 @@ class CadastroOrganizacionalEndpointTests {
             case "GET" -> builder.GET();
             case "POST" -> builder.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)));
             case "PUT" -> builder.PUT(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)));
+            case "DELETE" -> builder.DELETE();
             default -> throw new IllegalArgumentException("Método HTTP não suportado: " + metodo);
         }
         return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());

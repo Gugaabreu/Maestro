@@ -78,31 +78,32 @@ export function listDepartments(filters: DepartmentFilters, signal?: AbortSignal
   if (filters.ativo !== undefined) params.set('ativo', String(filters.ativo));
   appendMany(params, 'empresa', filters.empresas);
   appendMany(params, 'gerente', filters.gerentes);
-  return apiRequest<DepartmentPage>(`/api/v1/admin/departamentos?${params}`, { signal });
+  return apiRequest<DepartmentPage>(`/api/bff/admin/departments?${params}`, { signal });
 }
 
-export function getDepartmentCatalogs() {
-  return apiRequest<DepartmentCatalogs>('/api/v1/admin/departamentos/catalogos');
+export function getDepartmentCatalogs(companyId?: string, signal?: AbortSignal) {
+  const params = companyId ? `?empresa=${encodeURIComponent(companyId)}` : '';
+  return apiRequest<DepartmentCatalogs>(`/api/bff/admin/departments/catalogs${params}`, { signal });
 }
 
 export function getDepartment(empresaId: string, departamentoId: string) {
-  return apiRequest<DepartmentDetails>(`/api/v1/admin/departamentos/${encodeURIComponent(empresaId)}/${encodeURIComponent(departamentoId)}`);
+  return apiRequest<DepartmentDetails>(`/api/bff/admin/departments/${encodeURIComponent(empresaId)}/${encodeURIComponent(departamentoId)}`);
 }
 
 export function createDepartment(request: SaveDepartmentRequest) {
-  return apiRequest<DepartmentRecord>('/api/v1/admin/departamentos', {
+  return apiRequest<DepartmentRecord>('/api/bff/admin/departments', {
     method: 'POST', body: JSON.stringify(request),
   });
 }
 
 export function updateDepartment(empresaId: string, departamentoId: string, request: SaveDepartmentRequest) {
-  return apiRequest<DepartmentRecord>(`/api/v1/admin/departamentos/${encodeURIComponent(empresaId)}/${encodeURIComponent(departamentoId)}`, {
+  return apiRequest<DepartmentRecord>(`/api/bff/admin/departments/${encodeURIComponent(empresaId)}/${encodeURIComponent(departamentoId)}`, {
     method: 'PUT', body: JSON.stringify(request),
   });
 }
 
 export function updateDepartmentStatus(empresaId: string, departamentoId: string, ativo: boolean) {
-  return apiRequest(`/api/v1/admin/departamentos/${encodeURIComponent(empresaId)}/${encodeURIComponent(departamentoId)}/status`, {
+  return apiRequest(`/api/bff/admin/departments/${encodeURIComponent(empresaId)}/${encodeURIComponent(departamentoId)}/status`, {
     method: 'PATCH', body: JSON.stringify({ ativo }),
   });
 }

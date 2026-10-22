@@ -13,6 +13,7 @@ import {
   type SaveDepartmentRequest,
 } from '../../services/departments';
 import { useAuthStore } from '../../store/authStore';
+import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 
 type StatusFilter = '' | 'true' | 'false';
 type SortField = 'nome' | 'empresa' | 'gerente' | 'colaboradores' | 'status';
@@ -28,6 +29,9 @@ function errorMessage(error: unknown, fallback: string) {
 
 export function DepartmentsPage() {
   const user = useAuthStore((state) => state.user);
+  const selectedPlatformCompany = usePlatformCompanyStore((state) => state.selectedCompany);
+  const platformCompanyId = user?.accessRole === 'PLATFORM_ADMIN' ? selectedPlatformCompany?.id : undefined;
+  const platformNeedsCompany = user?.accessRole === 'PLATFORM_ADMIN' && !platformCompanyId;
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [catalogs, setCatalogs] = useState<DepartmentCatalogs>(emptyCatalogs);
   const [search, setSearch] = useState('');
@@ -50,21 +54,41 @@ export function DepartmentsPage() {
   const [details, setDetails] = useState<DepartmentDetails | null>(null);
 
   useEffect(() => {
-    getDepartmentCatalogs().then(setCatalogs).catch((caught) => {
+    if (platformNeedsCompany) {
+      setCatalogs(emptyCatalogs);
+      setError(null);
+      return;
+    }
+    const controller = new AbortController();
+    getDepartmentCatalogs(platformCompanyId, controller.signal).then(setCatalogs).catch((caught) => {
+      if (controller.signal.aborted) return;
       setError(errorMessage(caught, 'Não foi possível carregar os filtros.'));
     });
-  }, [reload]);
+    return () => controller.abort();
+  }, [reload, platformCompanyId, platformNeedsCompany]);
+
+  useEffect(() => {
+    if (user?.accessRole === 'PLATFORM_ADMIN') setCompanyFilter(platformCompanyId ?? '');
+  }, [platformCompanyId, user?.accessRole]);
 
   useEffect(() => setPage(1), [search, companyFilter, managerFilter, statusFilter, pageSize]);
 
   useEffect(() => {
+    if (platformNeedsCompany) {
+      setDepartments([]);
+      setTotal(0);
+      setTotalPages(0);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError(null);
       void listDepartments({
         nome: search.trim() || undefined,
-        empresas: companyFilter ? [companyFilter] : undefined,
+        empresas: platformCompanyId ? [platformCompanyId] : companyFilter ? [companyFilter] : undefined,
         gerentes: managerFilter ? [managerFilter] : undefined,
         ativo: statusFilter === '' ? undefined : statusFilter === 'true',
         pagina: page - 1, tamanho: pageSize, ordenarPor: sortField, crescente: ascending,
@@ -79,7 +103,7 @@ export function DepartmentsPage() {
       }).finally(() => setLoading(false));
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [search, companyFilter, managerFilter, statusFilter, page, pageSize, sortField, ascending, reload]);
+  }, [search, companyFilter, managerFilter, statusFilter, page, pageSize, sortField, ascending, reload, platformCompanyId, platformNeedsCompany]);
 
   const eligibleManagers = useMemo(() => catalogs.gerentes.filter((manager) =>
     manager.empresaId === form.empresaId && manager.departamentoId === form.id,
@@ -160,10 +184,17 @@ export function DepartmentsPage() {
             <h1 className="mt-1 font-poppins text-3xl font-semibold tracking-tight text-maestro-navy">Departamentos</h1>
             <p className="mt-2 text-sm text-slate-500">Organize as áreas da empresa, seus responsáveis e colaboradores.</p>
           </div>
-          <button type="button" onClick={openCreate} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-maestro-orange px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#df3500]">
+          <button type="button" onClick={openCreate} disabled={platformNeedsCompany} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-maestro-orange px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#df3500] disabled:cursor-not-allowed disabled:opacity-50">
             <Plus size={18} /> Cadastrar departamento
           </button>
         </div>
+
+        {platformNeedsCompany && (
+          <div role="status" className="mt-6 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <CircleAlert size={19} className="shrink-0" aria-hidden="true" />
+            <p><strong>Selecione uma empresa em Análises.</strong> Depois disso, esta área mostrará somente os departamentos da empresa escolhida.</p>
+          </div>
+        )}
 
         <div className="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="grid gap-3 border-b border-slate-200 p-4 lg:grid-cols-[minmax(260px,1fr)_220px_220px_160px_auto]">
@@ -172,10 +203,10 @@ export function DepartmentsPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pesquisar por departamento" className="h-11 w-full rounded-lg border border-slate-300 pl-10 pr-3 text-sm outline-none focus:border-maestro-teal focus:ring-2 focus:ring-maestro-teal/15" />
             </label>
-            <select aria-label="Filtrar por empresa" value={companyFilter} onChange={(event) => setCompanyFilter(event.target.value)} className={selectClass()}><option value="">Todas as empresas</option>{catalogs.empresas.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select>
+            <select aria-label="Filtrar por empresa" value={companyFilter} onChange={(event) => setCompanyFilter(event.target.value)} className={selectClass()} disabled={user.accessRole === 'PLATFORM_ADMIN'}><option value="">Todas as empresas</option>{catalogs.empresas.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select>
             <select aria-label="Filtrar por gerente" value={managerFilter} onChange={(event) => setManagerFilter(event.target.value)} className={selectClass()}><option value="">Todos os gerentes</option>{catalogs.gerentes.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select>
             <select aria-label="Filtrar por status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)} className={selectClass()}><option value="">Todos os status</option><option value="true">Ativos</option><option value="false">Inativos</option></select>
-            {hasFilters && <button type="button" onClick={() => { setSearch(''); setCompanyFilter(''); setManagerFilter(''); setStatusFilter(''); }} className="px-2 text-sm font-semibold text-slate-500 hover:text-maestro-orange">Limpar filtros</button>}
+            {hasFilters && <button type="button" onClick={() => { setSearch(''); setCompanyFilter(user.accessRole === 'PLATFORM_ADMIN' ? platformCompanyId ?? '' : ''); setManagerFilter(''); setStatusFilter(''); }} className="px-2 text-sm font-semibold text-slate-500 hover:text-maestro-orange">Limpar filtros</button>}
           </div>
 
           {error && <div role="alert" className="m-4 flex gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><CircleAlert size={18} />{error}</div>}

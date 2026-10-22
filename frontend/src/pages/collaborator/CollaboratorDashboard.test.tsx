@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../store/authStore';
 import { ApiError } from '../../services/api';
@@ -25,7 +25,7 @@ describe('CollaboratorDashboard', () => {
       user: { id: 'USER-101', name: 'Ana Pessoa', role: 'COLLABORATOR', company: { id: 'COMP-1', name: 'Empresa' } } });
   });
 
-  it('mostra indicadores da API, inclui os MET e compara os dois períodos', async () => {
+  it('monta o perfil somente com MET-01, MET-03 e MET-04 e sem avaliação pessoal', async () => {
     render(<CollaboratorDashboard />);
     expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument();
     expect(await screen.findByText('Chamadas de IA')).toBeInTheDocument();
@@ -39,9 +39,12 @@ describe('CollaboratorDashboard', () => {
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
     expect(screen.queryByText('Uso fora da política')).not.toBeInTheDocument();
     expect(screen.queryByText('Eventos de segurança')).not.toBeInTheDocument();
-    expect(screen.getByText(/comparação: 01\/06\/2026 a 31\/07\/2026/)).toBeInTheDocument();
+    expect(screen.getByText('Mais chamadas que no período anterior')).toBeInTheDocument();
+    expect(screen.getByText('Maior média que no período anterior')).toBeInTheDocument();
+    expect(screen.getByText('Taxa menor que no período anterior')).toBeInTheDocument();
     expect(screen.getByText('Visão privada do seu perfil')).toBeInTheDocument();
-    expect(screen.queryByText('segredo')).not.toBeInTheDocument();
+    expect(screen.getByText(/Não há score, ranking, recomendação ou avaliação de produtividade/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI Credits|missões|competente|produtivo/i)).not.toBeInTheDocument();
   });
 
   it('troca o período enviado e não inclui id de funcionário', async () => {
@@ -52,15 +55,66 @@ describe('CollaboratorDashboard', () => {
     expect(JSON.stringify(vi.mocked(dashboardService.getCollaboratorDashboard).mock.calls)).not.toMatch(/USER-101|employeeId|companyId/i);
   });
 
-  it('mostra fonte sem registros como indisponível sem fabricar zero', async () => {
-    const noSource = dashboardFixture({ metrics: dashboard.metrics.map((metric) => metric.metricId === 'MET-04'
-      ? { ...metric, atual: { ...metric.atual!, valor: null, status: 'INCONCLUSIVO' as const, cobertura: { ...metric.atual!.cobertura, total: 0, comDadosObrigatorios: 0, percentual: null } } }
-      : metric) });
-    vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(noSource);
+  it('mantém um estado de carregamento enquanto o BFF não responde', () => {
+    vi.mocked(dashboardService.getCollaboratorDashboard).mockImplementation(() => new Promise(() => undefined));
     render(<CollaboratorDashboard />);
-    expect(await screen.findByText('Inconclusivo')).toBeInTheDocument();
-    expect(screen.getByText(/Sem registros válidos suficientes neste período/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando indicadores');
+    expect(screen.queryByText('Chamadas de IA')).not.toBeInTheDocument();
+  });
+
+  it('recalcula a narrativa quando o período e os dados da API mudam', async () => {
+    const quarterly = dashboardFixture({
+      period: 'QUARTERLY',
+      metrics: dashboard.metrics.map((metric) => metric.metricId === 'MET-01'
+        ? { ...metric, atual: { ...metric.atual!, valor: 50 }, anterior: { ...metric.anterior!, valor: 80 } }
+        : metric),
+    });
+    vi.mocked(dashboardService.getCollaboratorDashboard)
+      .mockResolvedValueOnce(dashboard)
+      .mockResolvedValueOnce(quarterly);
+
+    render(<CollaboratorDashboard />);
+    expect(await screen.findByText('Mais chamadas que no período anterior')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
+    expect(await screen.findByText('Menos chamadas que no período anterior')).toBeInTheDocument();
+    await waitFor(() => expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith(
+      { period: 'QUARTERLY' }, expect.any(AbortSignal),
+    ));
+  });
+
+  it('diferencia zero válido, ausência de dados e resultado inconclusivo', async () => {
+    const states = dashboardFixture({ metrics: dashboard.metrics.map((metric) => {
+      if (metric.metricId === 'MET-01') {
+        return { ...metric, atual: { ...metric.atual!, valor: 0 } };
+      }
+      if (metric.metricId === 'MET-03') {
+        return { ...metric, atual: { ...metric.atual!, valor: null, status: 'INCONCLUSIVO' as const,
+          cobertura: { ...metric.atual!.cobertura, total: 0, comDadosObrigatorios: 0, percentual: null } } };
+      }
+      if (metric.metricId === 'MET-04') {
+        return { ...metric, atual: { ...metric.atual!, valor: null, status: 'INCONCLUSIVO' as const,
+          cobertura: { ...metric.atual!.cobertura, total: 10, comDadosObrigatorios: 5, percentual: 50, observacao: 'Cobertura parcial.' } } };
+      }
+      return metric;
+    }) });
+    vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(states);
+    render(<CollaboratorDashboard />);
+    expect(await screen.findByText('Nenhuma chamada registrada')).toBeInTheDocument();
+    expect(screen.getByText('Sem dados no período')).toBeInTheDocument();
+    expect(screen.getByText('Resultado inconclusivo')).toBeInTheDocument();
+    expect(screen.getByText('Zero confirmado pela API como valor válido.')).toBeInTheDocument();
     expect(screen.queryByText('0%')).not.toBeInTheDocument();
+  });
+
+  it('identifica uma métrica atual ausente sem reutilizar o valor anterior', async () => {
+    const missingCurrent = dashboardFixture({ metrics: dashboard.metrics.map((metric) => metric.metricId === 'MET-03'
+      ? { ...metric, atual: null }
+      : metric) });
+    vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(missingCurrent);
+    render(<CollaboratorDashboard />);
+    expect(await screen.findByText('Dado ausente')).toBeInTheDocument();
+    expect(screen.getByText('A API não retornou este indicador para o período.')).toBeInTheDocument();
+    expect(screen.queryByText(/499 tokens\/chamada/)).not.toBeInTheDocument();
   });
 
   it('mostra falha de carregamento e permite tentar novamente', async () => {

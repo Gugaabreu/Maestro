@@ -46,6 +46,7 @@ export const adminNavigationSections: AdminNavigationSection[] = [
     defaultTo: '/admin/pessoas',
     items: [
       { label: 'Pessoas e acessos', icon: UsersRound, to: '/admin/pessoas' },
+      { label: 'Empresas', icon: Building2, to: '/admin/empresas' },
       { label: 'Departamentos', icon: Building2, to: '/admin/departamentos' },
       { label: 'Cargos e funções', icon: IdCard, disabled: true },
       { label: 'Políticas de acesso', icon: ShieldCheck, disabled: true },

@@ -1,30 +1,39 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Building2, LoaderCircle } from 'lucide-react';
 import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
+import { DepartmentRankingPanel } from '../../components/analytics/DepartmentRankingPanel';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure } from '../../hooks/useDashboardQuery';
-import { getAdminDashboard, getPlatformAdminDashboard, type DashboardFilters } from '../../services/dashboards';
+import { getAdminDashboard, getPlatformAdminDashboard, type DashboardFilters, type DashboardPeriod } from '../../services/dashboards';
 import { getPeopleCatalogs, type CatalogOption } from '../../services/people';
 import { useAuthStore } from '../../store/authStore';
+import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 
 function PlatformAdminDashboard() {
   const user = useAuthStore((state) => state.user);
   const [companies, setCompanies] = useState<CatalogOption[]>([]);
-  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const selectedCompany = usePlatformCompanyStore((state) => state.selectedCompany);
+  const selectCompany = usePlatformCompanyStore((state) => state.selectCompany);
+  const selectedCompanyId = selectedCompany?.id ?? '';
   const [loadingCompanies, setLoadingCompanies] = useState(true);
   const [companiesError, setCompaniesError] = useState<unknown>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     getPeopleCatalogs(controller.signal).then((catalogs) => {
-      if (!controller.signal.aborted) setCompanies(catalogs.empresas);
+      if (controller.signal.aborted) return;
+      setCompanies(catalogs.empresas);
+      const currentSelection = usePlatformCompanyStore.getState().selectedCompany;
+      if (currentSelection && !catalogs.empresas.some((company) => company.id === currentSelection.id)) {
+        selectCompany(null);
+      }
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setCompaniesError(error);
     }).finally(() => {
       if (!controller.signal.aborted) setLoadingCompanies(false);
     });
     return () => controller.abort();
-  }, []);
+  }, [selectCompany]);
 
   const load = useCallback(
     (filters: DashboardFilters, signal?: AbortSignal) => selectedCompanyId
@@ -62,7 +71,10 @@ function PlatformAdminDashboard() {
           ) : companies.length === 0 ? (
             <p role="status" className="mt-3 text-sm text-slate-500">Nenhuma empresa disponível para consulta.</p>
           ) : (
-            <select id="platform-company" value={selectedCompanyId} onChange={(event) => setSelectedCompanyId(event.target.value)}
+            <select id="platform-company" value={selectedCompanyId} onChange={(event) => {
+              const company = companies.find((item) => item.id === event.target.value);
+              selectCompany(company ? { id: company.id, name: company.nome } : null);
+            }}
               className="mt-2 min-h-11 w-full max-w-xl rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
               <option value="">Selecione uma empresa</option>
               {companies.map((company) => <option key={company.id} value={company.id}>{company.nome}</option>)}
@@ -80,6 +92,12 @@ function PlatformAdminDashboard() {
               scopeLabel="Acesso global autorizado pelo backend"
               load={load}
               allowDepartmentFilter
+              exportContext={{
+                view: 'Dashboard do administrador da plataforma',
+                scope: 'Empresa selecionada por administrador da plataforma',
+                companyId: selectedCompanyId,
+                companyName: companies.find((company) => company.id === selectedCompanyId)?.nome,
+              }}
             />
           </div>
         )}
@@ -90,6 +108,7 @@ function PlatformAdminDashboard() {
 
 export function AdminDashboard() {
   const user = useAuthStore((state) => state.user);
+  const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
   const load = useCallback(
     (filters: DashboardFilters, signal?: AbortSignal) => getAdminDashboard(filters, signal),
     [],
@@ -107,7 +126,16 @@ export function AdminDashboard() {
         scopeLabel="Somente sua empresa"
         load={load}
         allowDepartmentFilter
+        selectedPeriod={period}
+        onPeriodChange={setPeriod}
+        exportContext={{
+          view: 'Dashboard administrativo da empresa',
+          scope: 'Empresa do usuário autenticado',
+          companyId: user.company?.id,
+          companyName: user.company?.name,
+        }}
       />
+      <DepartmentRankingPanel mode="company-admin" period={period} />
     </AppShell>
   );
 }

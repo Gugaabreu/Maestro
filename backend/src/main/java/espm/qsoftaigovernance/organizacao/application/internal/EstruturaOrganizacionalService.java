@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 
 @Service
 public class EstruturaOrganizacionalService implements EstruturaOrganizacionalUseCase {
@@ -53,6 +54,18 @@ public class EstruturaOrganizacionalService implements EstruturaOrganizacionalUs
     @Transactional(readOnly = true)
     public Optional<Empresa> consultarEmpresa(String empresaId) {
         return repository.consultarEmpresa(identificador(empresaId, "empresa"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Empresa> listarEmpresas() {
+        return repository.listarEmpresas();
+    }
+
+    @Override
+    @Transactional
+    public void excluirEmpresa(String empresaId) {
+        repository.excluirEmpresa(identificador(empresaId, "empresa"));
     }
 
     @Override
