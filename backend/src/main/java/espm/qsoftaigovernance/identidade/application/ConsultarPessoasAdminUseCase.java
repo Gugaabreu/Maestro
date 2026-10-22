@@ -11,6 +11,7 @@ public interface ConsultarPessoasAdminUseCase {
 
     record Filtro(
             String nome,
+            List<String> empresas,
             List<PapelAcesso> perfis,
             List<String> departamentos,
             List<String> cargos,
@@ -20,6 +21,10 @@ public interface ConsultarPessoasAdminUseCase {
             String ordenarPor,
             boolean crescente
     ) {
+        public Filtro(String nome, List<PapelAcesso> perfis, List<String> departamentos, List<String> cargos,
+                      Boolean ativo, int pagina, int tamanho, String ordenarPor, boolean crescente) {
+            this(nome, List.of(), perfis, departamentos, cargos, ativo, pagina, tamanho, ordenarPor, crescente);
+        }
     }
 
     record PessoaResumo(

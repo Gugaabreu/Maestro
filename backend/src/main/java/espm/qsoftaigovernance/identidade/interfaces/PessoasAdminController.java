@@ -3,6 +3,7 @@ package espm.qsoftaigovernance.identidade.interfaces;
 import espm.qsoftaigovernance.identidade.application.AdministrarUsuarioUseCase;
 import espm.qsoftaigovernance.identidade.application.ConsultarPessoasAdminUseCase;
 import espm.qsoftaigovernance.identidade.application.PapelAcesso;
+import espm.qsoftaigovernance.identidade.infrastructure.security.EscopoAdministracaoOrganizacionalService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -35,13 +36,16 @@ public class PessoasAdminController {
 
     private final ConsultarPessoasAdminUseCase consultas;
     private final AdministrarUsuarioUseCase usuarios;
+    private final EscopoAdministracaoOrganizacionalService escopo;
 
     public PessoasAdminController(
             ConsultarPessoasAdminUseCase consultas,
-            AdministrarUsuarioUseCase usuarios
+            AdministrarUsuarioUseCase usuarios,
+            EscopoAdministracaoOrganizacionalService escopo
     ) {
         this.consultas = consultas;
         this.usuarios = usuarios;
+        this.escopo = escopo;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -56,8 +60,9 @@ public class PessoasAdminController {
             @RequestParam(defaultValue = "nome") String ordenarPor,
             @RequestParam(defaultValue = "true") boolean crescente
     ) {
+        var empresas = escopo.empresaRestrita().map(List::of).orElseGet(List::of);
         var filtro = new ConsultarPessoasAdminUseCase.Filtro(
-                nome, lista(perfil), lista(departamento), lista(cargo), ativo,
+                nome, empresas, lista(perfil), lista(departamento), lista(cargo), ativo,
                 pagina, tamanho, ordenarPor, crescente
         );
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(consultas.listar(filtro));
@@ -65,13 +70,24 @@ public class PessoasAdminController {
 
     @GetMapping(value = "/catalogos", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ConsultarPessoasAdminUseCase.Catalogos> catalogos() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(consultas.catalogos());
+        var catalogos = consultas.catalogos();
+        var empresa = escopo.empresaRestrita();
+        if (empresa.isPresent()) {
+            var id = empresa.orElseThrow();
+            catalogos = new ConsultarPessoasAdminUseCase.Catalogos(
+                    catalogos.empresas().stream().filter(item -> id.equals(item.empresaId())).toList(),
+                    catalogos.departamentos().stream().filter(item -> id.equals(item.empresaId())).toList(),
+                    catalogos.cargos().stream().filter(item -> id.equals(item.empresaId())).toList()
+            );
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(catalogos);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AdministrarUsuarioUseCase.UsuarioDetalhe> cadastrar(
             @Valid @RequestBody SalvarPessoaRequest request
     ) {
+        escopo.exigirEmpresa(request.empresaId());
         var comando = new AdministrarUsuarioUseCase.CadastrarUsuario(
                 request.id(), request.empresaId(), request.departamentoId(), request.cargoId(),
                 request.senioridade(), request.dataContratacao(), request.centroCusto(),
@@ -91,6 +107,7 @@ public class PessoasAdminController {
             @PathVariable String usuarioId,
             @Valid @RequestBody SalvarPessoaRequest request
     ) {
+        escopo.exigirEmpresa(empresaId);
         var comando = new AdministrarUsuarioUseCase.AtualizarUsuario(
                 request.departamentoId(), request.cargoId(), request.senioridade(),
                 request.dataContratacao(), request.centroCusto(), request.nomeCompleto(),
@@ -106,6 +123,7 @@ public class PessoasAdminController {
             @PathVariable String usuarioId,
             @Valid @RequestBody AlterarStatusRequest request
     ) {
+        escopo.exigirEmpresa(empresaId);
         usuarios.alterarStatus(empresaId, usuarioId, request.ativo());
         return ResponseEntity.noContent().build();
     }
@@ -116,6 +134,7 @@ public class PessoasAdminController {
             @PathVariable String usuarioId,
             @Valid @RequestBody RedefinirSenhaRequest request
     ) {
+        escopo.exigirEmpresa(empresaId);
         usuarios.redefinirSenha(empresaId, usuarioId, request.senha());
         return ResponseEntity.noContent().build();
     }
