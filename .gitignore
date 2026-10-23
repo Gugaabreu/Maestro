@@ -39,3 +39,4 @@ build/
 ### Backups locais e evidências operacionais não sanitizadas ###
 /artifacts/backups/
 /artifacts/backup-restore/
+backend/.m2/
