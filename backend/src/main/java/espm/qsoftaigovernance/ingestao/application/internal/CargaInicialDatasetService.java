@@ -54,12 +54,12 @@ public class CargaInicialDatasetService implements CargaInicialDatasetUseCase {
     public Resultado executar(Comando comando) {
         validar(comando);
         var arquivos = localizarArquivos(comando.diretorio());
-        port.validarAtorGlobal(comando.atorId());
+        var atorId = resolverAtorGlobal(comando.atorId());
         var hashes = arquivos.stream().map(item -> sha256(item.caminho())).toList();
         var manifesto = sha256Manifesto(arquivos, hashes);
         var execucaoId = UUID.randomUUID();
         var inicio = clock.instant();
-        port.iniciar(execucaoId, comando.empresaId(), comando.atorId(), comando.diretorio(), manifesto, inicio);
+        port.iniciar(execucaoId, comando.empresaId(), atorId, comando.diretorio(), manifesto, inicio);
         var resultados = new ArrayList<Arquivo>();
         String arquivoAtual = null;
         ArquivoLocal itemAtual = null;
@@ -79,9 +79,10 @@ public class CargaInicialDatasetService implements CargaInicialDatasetUseCase {
                 resultados.add(port.carregar(execucaoId, item.caminho(), item.definicao().tipo(), hash,
                         comando.empresaId(), escopo));
             }
+            port.provisionarPessoasSinteticas(comando.empresaId());
             var fim = clock.instant();
             port.concluir(execucaoId, fim);
-            return new Resultado(execucaoId, comando.empresaId(), comando.atorId(), manifesto,
+            return new Resultado(execucaoId, comando.empresaId(), atorId, manifesto,
                     "SUCCESS", inicio, fim, List.copyOf(resultados), null);
         } catch (RuntimeException exception) {
             var fim = clock.instant();
@@ -93,7 +94,7 @@ public class CargaInicialDatasetService implements CargaInicialDatasetUseCase {
                 port.registrarFalha(execucaoId, falha);
             }
             port.falhar(execucaoId, arquivoAtual, mensagemSegura(exception), fim);
-            return new Resultado(execucaoId, comando.empresaId(), comando.atorId(), manifesto,
+            return new Resultado(execucaoId, comando.empresaId(), atorId, manifesto,
                     "FAILED", inicio, fim, List.copyOf(resultados), mensagemSegura(exception));
         }
     }
@@ -102,12 +103,21 @@ public class CargaInicialDatasetService implements CargaInicialDatasetUseCase {
         if (comando == null || comando.diretorio() == null || !Files.isDirectory(comando.diretorio())) {
             throw new IllegalArgumentException("O diretório dos 17 CSVs é obrigatório.");
         }
-        if (!EMPRESA_DEMONSTRACAO.equals(comando.empresaId())) {
+        if (!FormatoIdentificador.valido(comando.empresaId(), 64)) {
             throw new IllegalArgumentException("A carga sintética inicial está restrita à empresa C01.");
         }
-        if (!FormatoIdentificador.valido(comando.atorId(), 64)) {
+        if (comando.atorId() == null || comando.atorId().isBlank() || comando.atorId().length() > 320) {
             throw new IllegalArgumentException("O identificador do PLATFORM_ADMIN é inválido.");
         }
+    }
+
+    private String resolverAtorGlobal(String referencia) {
+        if (referencia.contains("@")) return port.localizarAtorGlobalPorEmail(referencia);
+        if (!FormatoIdentificador.valido(referencia, 64)) {
+            throw new IllegalArgumentException("O identificador do PLATFORM_ADMIN é inválido.");
+        }
+        port.validarAtorGlobal(referencia);
+        return referencia;
     }
 
     private static List<ArquivoLocal> localizarArquivos(Path diretorio) {

@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import java.util.UUID;
 
 /** Provisiona uma única conta administrativa global quando as variáveis de bootstrap são fornecidas. */
 @Component
@@ -22,25 +21,29 @@ public class AdministradorGlobalBootstrap implements ApplicationRunner {
 
     private static final int MIN_SENHA_BYTES = 12;
     private static final int MAX_SENHA_BYTES = 72;
+    private static final String ID_PADRAO = "PLATFORM-BOOTSTRAP";
 
     private final UsuarioAutenticacaoSpringDataRepository usuarios;
     private final PasswordEncoder passwordEncoder;
     private final Validator validator;
     private final String emailConfigurado;
     private final String senhaConfigurada;
+    private final String idConfigurado;
 
     public AdministradorGlobalBootstrap(
             UsuarioAutenticacaoSpringDataRepository usuarios,
             PasswordEncoder passwordEncoder,
             Validator validator,
             @Value("${auth.bootstrap-admin.email:}") String emailConfigurado,
-            @Value("${auth.bootstrap-admin.password:}") String senhaConfigurada
+            @Value("${auth.bootstrap-admin.password:}") String senhaConfigurada,
+            @Value("${auth.bootstrap-admin.id:" + ID_PADRAO + "}") String idConfigurado
     ) {
         this.usuarios = usuarios;
         this.passwordEncoder = passwordEncoder;
         this.validator = validator;
         this.emailConfigurado = emailConfigurado;
         this.senhaConfigurada = senhaConfigurada;
+        this.idConfigurado = idConfigurado;
     }
 
     @Override
@@ -65,7 +68,7 @@ public class AdministradorGlobalBootstrap implements ApplicationRunner {
                 throw new IllegalStateException("O e-mail de bootstrap já pertence a uma conta não global");
             }
         }, () -> usuarios.save(new UsuarioAutenticacaoJpaEntity(
-                "PLATFORM-" + UUID.randomUUID(),
+                idConfigurado,
                 null,
                 "Administrador global",
                 email,

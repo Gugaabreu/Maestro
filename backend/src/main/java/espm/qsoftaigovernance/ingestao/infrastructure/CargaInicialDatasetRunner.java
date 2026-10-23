@@ -50,10 +50,22 @@ public class CargaInicialDatasetRunner implements ApplicationRunner {
         if (!CONFIRMACAO_ESPERADA.equals(confirmacao)) {
             throw new IllegalStateException("Confirmação operacional da carga sintética ausente.");
         }
+        if ("ALL".equalsIgnoreCase(empresaId)) {
+            for (var indice = 1; indice <= 18; indice++) executarEmpresa("C%02d".formatted(indice));
+            return;
+        }
         var resultado = carga.executar(new CargaInicialDatasetUseCase.Comando(diretorio, empresaId, atorId));
         gravarRelatorio(resultado);
         if (!"SUCCESS".equals(resultado.status())) {
             throw new IllegalStateException("Carga inicial falhou; consulte o relatório sanitizado: " + relatorio);
+        }
+    }
+
+    private void executarEmpresa(String empresa) {
+        var resultado = carga.executar(new CargaInicialDatasetUseCase.Comando(diretorio, empresa, atorId));
+        gravarRelatorio(resultado);
+        if (!"SUCCESS".equals(resultado.status())) {
+            throw new IllegalStateException("Carga inicial falhou para " + empresa + ".");
         }
     }
 

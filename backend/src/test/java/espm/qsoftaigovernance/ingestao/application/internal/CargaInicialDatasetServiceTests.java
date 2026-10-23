@@ -63,6 +63,7 @@ class CargaInicialDatasetServiceTests {
         assertThat(resultado.manifestoSha256()).hasSize(64);
         verify(port).validarAtorGlobal(ATOR);
         verify(port, times(17)).carregar(any(), any(), anyString(), anyString(), eq("C01"), any());
+        verify(port).provisionarPessoasSinteticas("C01");
         verify(port).concluir(resultado.execucaoId(), AGORA);
         verify(port, never()).falhar(any(), any(), any(), any());
     }
@@ -102,8 +103,8 @@ class CargaInicialDatasetServiceTests {
         assertThatThrownBy(() -> service.executar(null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.executar(new Comando(diretorio.resolve("ausente"), "C01", ATOR)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.executar(new Comando(diretorio, "C02", ATOR)))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("C01");
+        assertThatThrownBy(() -> service.executar(new Comando(diretorio, " ", ATOR)))
+                .isInstanceOf(IllegalArgumentException.class);
         Files.delete(diretorio.resolve("issues.csv"));
         assertThatThrownBy(() -> service.executar(new Comando(diretorio, "C01", ATOR)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("issues.csv");
