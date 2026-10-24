@@ -82,6 +82,36 @@ class PoliticaResilienciaOpenAiBranchTests {
     }
 
     @Test
+    void fechaCircuitoAposSondaDeRecuperacaoBemSucedida() {
+        var politica = new PoliticaResilienciaOpenAi(configuracao(1, 1, Duration.ofNanos(1)));
+
+        assertThatThrownBy(() -> politica.executar(() -> {
+            throw falha(Tipo.INDISPONIVEL, true);
+        })).isInstanceOf(FalhaProvedorIaException.class);
+
+        aguardarAberturaExpirar();
+        assertThat(politica.executar(() -> "recuperado")).isEqualTo("recuperado");
+        assertThat(politica.executar(() -> "fechado")).isEqualTo("fechado");
+    }
+
+    @Test
+    void reabreCircuitoQuandoSondaDeRecuperacaoFalha() {
+        var politica = new PoliticaResilienciaOpenAi(configuracao(1, 1, Duration.ofMillis(50)));
+
+        assertThatThrownBy(() -> politica.executar(() -> {
+            throw falha(Tipo.TEMPO_ESGOTADO, true);
+        })).isInstanceOf(FalhaProvedorIaException.class);
+
+        aguardarAberturaExpirar(Duration.ofMillis(60));
+        assertThatThrownBy(() -> politica.executar(() -> {
+            throw falha(Tipo.TEMPO_ESGOTADO, true);
+        })).isInstanceOf(FalhaProvedorIaException.class);
+        assertThatThrownBy(() -> politica.executar(() -> "não deve executar"))
+                .isInstanceOfSatisfying(FalhaProvedorIaException.class,
+                        erro -> assertThat(erro.tipo()).isEqualTo(Tipo.CIRCUITO_ABERTO));
+    }
+
+    @Test
     void normalizaRuntimeExceptionEConverteInterrupcaoDoBackoff() {
         var politica = new PoliticaResilienciaOpenAi(configuracao(2, 5, Duration.ofSeconds(1)));
 
@@ -121,5 +151,18 @@ class PoliticaResilienciaOpenAiBranchTests {
 
     private static FalhaProvedorIaException falha(Tipo tipo, boolean temporaria) {
         return new FalhaProvedorIaException(tipo, temporaria, null);
+    }
+
+    private static void aguardarAberturaExpirar() {
+        aguardarAberturaExpirar(Duration.ofMillis(2));
+    }
+
+    private static void aguardarAberturaExpirar(Duration espera) {
+        try {
+            Thread.sleep(espera);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("A interrupção não era esperada neste teste", exception);
+        }
     }
 }

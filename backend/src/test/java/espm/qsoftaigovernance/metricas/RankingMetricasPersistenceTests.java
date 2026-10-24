@@ -72,6 +72,41 @@ class RankingMetricasPersistenceTests {
     }
 
     @Test
+    void preservaAusenciaDeUsoEStatusOuPoliticaIncompletosSemTransformarEmIndicadorElegivel() {
+        inserirEstrutura("RANK-C-PARCIAL", "RANK-D-PARCIAL", "RANK-E-SEM-USO", "RANK-T-PARCIAL", "RANK-M-PARCIAL");
+        inserirFuncionario("RANK-C-PARCIAL", "RANK-D-PARCIAL", "RANK-E-PARCIAL");
+        jdbc.update("""
+                INSERT INTO ai_usage_logs (usage_id, occurred_at, employee_id, company_id, department_id,
+                    ai_tool_id, model_id, application, request_count, input_tokens, output_tokens,
+                    latency_ms, request_status, cost_center)
+                VALUES ('RANK-U-PARCIAL', TIMESTAMP '2026-07-10 12:00:00', 'RANK-E-PARCIAL',
+                    'RANK-C-PARCIAL', 'RANK-D-PARCIAL', 'RANK-T-PARCIAL', 'RANK-M-PARCIAL', 'App',
+                    1, 0, 0, 100, '', 'CC')
+                """);
+
+        var itens = repository.listar("RANK-C-PARCIAL", new ConsultaRanking(
+                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 8, 1, 0, 0), "RANK-D-PARCIAL"));
+
+        assertThat(itens).extracting(RankingMetricasRepository.MetricasColaborador::funcionarioId)
+                .containsExactly("RANK-E-PARCIAL", "RANK-E-SEM-USO");
+        assertThat(itens).filteredOn(item -> item.funcionarioId().equals("RANK-E-SEM-USO"))
+                .singleElement().satisfies(item -> {
+                    assertThat(item.met03()).isNull();
+                    assertThat(item.met04()).isNull();
+                    assertThat(item.met09()).isNull();
+                    assertThat(item.met03Completa()).isFalse();
+                    assertThat(item.met04Completa()).isFalse();
+                    assertThat(item.met09Completa()).isFalse();
+                });
+        assertThat(itens).filteredOn(item -> item.funcionarioId().equals("RANK-E-PARCIAL"))
+                .singleElement().satisfies(item -> {
+                    assertThat(item.met03Completa()).isTrue();
+                    assertThat(item.met04Completa()).isFalse();
+                    assertThat(item.met09Completa()).isFalse();
+                });
+    }
+
+    @Test
     void persisteAtualizaEIsolaPesosPorEmpresa() {
         inserirEmpresa("RANK-P1");
         inserirEmpresa("RANK-P2");
