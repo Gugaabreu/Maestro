@@ -39,6 +39,7 @@ services:
       AUTH_JWT_REFRESH_TOKEN_TTL: ${AUTH_JWT_REFRESH_TOKEN_TTL:-P7D}
       AUTH_BOOTSTRAP_ADMIN_EMAIL: ${AUTH_BOOTSTRAP_ADMIN_EMAIL:-}
       AUTH_BOOTSTRAP_ADMIN_PASSWORD: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-}
+      AUTH_BOOTSTRAP_ADMIN_ID: ${AUTH_BOOTSTRAP_ADMIN_ID:-PLATFORM-BOOTSTRAP}
       AUTH_LOGIN_MAX_FAILED_ATTEMPTS: ${AUTH_LOGIN_MAX_FAILED_ATTEMPTS:-5}
       AUTH_LOGIN_FAILURE_WINDOW: ${AUTH_LOGIN_FAILURE_WINDOW:-PT15M}
       AUTH_LOGIN_LOCK_DURATION: ${AUTH_LOGIN_LOCK_DURATION:-PT15M}
@@ -63,6 +64,33 @@ services:
       timeout: 5s
       retries: 20
       start_period: 20s
+
+  initial-data:
+    build:
+      context: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-qsoft_ai_governance}
+      DB_USERNAME: ${DB_USERNAME:?Defina DB_USERNAME no arquivo backend/.env}
+      DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo backend/.env}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Defina AUTH_JWT_SECRET no arquivo backend/.env}
+      MAESTRO_INITIAL_LOAD_ENABLED: "true"
+      MAESTRO_INITIAL_LOAD_DIRECTORY: /data/initial
+      MAESTRO_INITIAL_LOAD_REPORT: /tmp/initial-load-all.json
+      # Carrega cada tenant do conjunto sintético (C01 a C18) isoladamente.
+      MAESTRO_INITIAL_LOAD_COMPANY_ID: ALL
+      # Resolve o ID real do administrador, inclusive em volumes criados antes do ID fixo.
+      MAESTRO_INITIAL_LOAD_ACTOR_ID: ${AUTH_BOOTSTRAP_ADMIN_EMAIL:?Defina AUTH_BOOTSTRAP_ADMIN_EMAIL no arquivo backend/.env}
+      MAESTRO_INITIAL_LOAD_CONFIRMATION: CARREGAR_DADOS_SINTETICOS_C01
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+    volumes:
+      - ./backend/R_Exportado:/data/initial:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: "no"
 
   bff:
     build:

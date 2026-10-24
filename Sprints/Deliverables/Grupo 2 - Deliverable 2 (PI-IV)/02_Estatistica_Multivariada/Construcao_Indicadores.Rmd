@@ -1,0 +1,4722 @@
+---
+title: "Construção dos indicadores"
+author: "Ananditos"
+date: "2026-10-23"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 8,
+  fig.height = 5,
+  dpi = 120
+)
+
+options(
+  scipen = 9999,
+  encoding = "UTF-8"
+)
+```
+
+## Contexto do problema das bases
+
+Explicação:
+
+A base `base_features_final.csv`, utilizada no entregável de Machine Learning, não será empregada como fonte principal para o cálculo dos indicadores organizacionais. Essa base foi construída com granularidade por colaborador, isto é, cada linha representa um empregado. Para atender ao objetivo preditivo, os registros de utilização de IA, produtividade, segurança e faturamento foram previamente agregados e associados ao cadastro de empregados. Como consequência, parte do detalhamento existente nas fontes originais deixou de estar disponível na base final.
+
+Os indicadores possuem granularidades diferentes daquela adotada no Machine Learning. As métricas organizacionais precisam ser calculadas por empresa e por mês, enquanto a base final apresenta valores acumulados por colaborador e não mantém uma coluna temporal. Além disso, valores pertencentes a uma empresa ou a um centro de custo, como o custo financeiro, aparecem repetidos para todos os colaboradores vinculados ao mesmo grupo. Somar diretamente esses valores provocaria duplicação e superestimação dos custos.
+
+Algumas informações indispensáveis às fórmulas também não foram preservadas na `base_features_final.csv`. Entre elas estão `request_count`, `request_status`, o status `active` dos empregados, as ferramentas e modelos utilizados, os valores orçados por mês, as regras de aprovação das ferramentas, os departamentos permitidos, os identificadores dos eventos de segurança e a moeda original de cada lançamento financeiro. Sem essas informações não seria possível reproduzir integralmente as dez métricas conforme suas definições.
+
+Por esse motivo, os indicadores serão reconstruídos a partir dos 17 arquivos CSV originais, preservando a granularidade e as chaves de cada fonte durante o tratamento. Os dados serão filtrados para o período de julho de 2025 a junho de 2026, e os resultados serão consolidados por empresa e mês, além de um consolidado global. Os custos originalmente registrados em reais serão convertidos para dólares pela PTAX de venda média do respectivo mês, mantendo o valor e a moeda originais para auditoria.
+
+Ao final do processamento serão produzidas duas bases analíticas. A `base_indicadores_empresa_mes.csv` reunirá os dez indicadores por empresa, mês e escopo global. A `base_composicao_custo.csv` preservará o detalhamento da composição dos custos por ferramenta e modelo, necessário para a MET-08. Essa separação evita relações muitos-para-muitos, duplicação de valores e alterações na base já utilizada pelo modelo de Machine Learning.
+
+## Pacotes
+
+```{r pacotes, echo=FALSE}
+
+# O tidyverse reúne os pacotes utilizados para leitura, transformação,
+# combinação e organização das tabelas, como readr, dplyr, tidyr,
+# stringr, purrr e tibble.
+library(tidyverse)
+
+# O lubridate será utilizado para interpretar datas, construir a competência
+# mensal e aplicar o recorte temporal definido para os indicadores.
+library(lubridate)
+
+# O curl e o jsonlite serão utilizados para consultar a API oficial do
+# Banco Central do Brasil e interpretar a resposta fornecida em JSON.
+library(curl)
+library(jsonlite)
+
+# O knitr e o scales serão utilizados para montar a tabela final e formatar
+# adequadamente contagens, valores em dólar e percentuais.
+library(knitr)
+library(scales)
+
+```
+
+## Definição de caminhos e período
+
+Explicação:
+
+Nesta etapa é definido o diretório que contém os 17 arquivos CSV, o diretório no qual as bases analíticas serão posteriormente exportadas e a janela temporal utilizada nos indicadores. O período selecionado compreende os 12 meses completos entre julho de 2025 e junho de 2026. Essa janela termina na mesma data de corte utilizada na construção das variáveis do entregável de Machine Learning e, portanto, não incorpora julho de 2026, mês empregado na construção do target daquele modelo.
+
+Para os filtros de timestamps será utilizado um intervalo fechado no início e aberto no final: registros com data maior ou igual a 01/07/2025 e menor que 01/07/2026. O limite superior exclusivo evita a exclusão acidental de registros ocorridos durante o último dia de junho. Também é criada a sequência dos 12 meses esperados, que será utilizada nas validações de cobertura e na construção das combinações entre empresa e mês.
+
+```{r caminhos_periodo, echo=FALSE}
+
+# Localiza a pasta de saída a partir do próprio arquivo R Markdown, permitindo
+# que o projeto seja executado em outro computador ou diretório.
+caminho_saida <- dirname(
+  normalizePath(
+    knitr::current_input(dir = TRUE),
+    winslash = "/",
+    mustWork = TRUE
+  )
+)
+
+# A pasta Bases deve permanecer no mesmo diretório do arquivo R Markdown.
+caminho_bases <- normalizePath(
+  file.path(caminho_saida, "Bases"),
+  winslash = "/",
+  mustWork = TRUE
+)
+
+# Define a janela de 12 meses completos. O limite final exclusivo permite
+# filtrar corretamente colunas que possuem data e hora.
+data_inicio <- as.Date("2025-07-01")
+data_fim_inclusiva <- as.Date("2026-06-30")
+data_fim_exclusiva <- as.Date("2026-07-01")
+
+# Cria a relação dos meses que deverão estar representados nas bases finais.
+meses_periodo <- seq(
+  from = floor_date(data_inicio, unit = "month"),
+  to = floor_date(data_fim_inclusiva, unit = "month"),
+  by = "month"
+)
+
+periodos_esperados <- format(meses_periodo, "%Y-%m")
+
+# Confirma que a janela definida possui exatamente 12 competências mensais.
+stopifnot(
+  data_inicio < data_fim_exclusiva,
+  length(periodos_esperados) == 12,
+  !anyDuplicated(periodos_esperados)
+)
+
+cat(
+  "Período definido:",
+  format(data_inicio, "%d/%m/%Y"),
+  "a",
+  format(data_fim_inclusiva, "%d/%m/%Y"),
+  "\n"
+)
+
+```
+
+## Leitura dos 17 CSVs
+
+Explicação:
+
+Nesta etapa são verificados e carregados os 17 arquivos CSV que compõem a base sintética original. Antes da leitura, o código confirma que todos os arquivos esperados estão presentes no diretório informado. Se algum deles estiver ausente, a execução é interrompida e a mensagem de erro identifica exatamente quais fontes não foram encontradas.
+
+Cada arquivo é armazenado em um objeto diferente, mantendo a separação entre as fontes e suas respectivas granularidades. Nesta fase não são aplicados filtros, junções, correções ou agregações. Os valores vazios são apenas reconhecidos como ausentes (`NA`), e as transformações necessárias serão realizadas no codechunk de validação. Ao final, os objetos são reunidos em uma lista de referência e é exibido um resumo com a quantidade de linhas e colunas de cada tabela.
+
+```{r leitura, echo=FALSE}
+
+# Relação das 17 fontes originais que devem estar disponíveis.
+arquivos_esperados <- c(
+  "companies.csv",
+  "departments.csv",
+  "employees.csv",
+  "ai_tools.csv",
+  "ai_models.csv",
+  "ai_usage_logs.csv",
+  "ai_billing.csv",
+  "ai_budgets.csv",
+  "ai_licenses.csv",
+  "training_records.csv",
+  "approved_ai_tools.csv",
+  "security_events.csv",
+  "projects.csv",
+  "pull_requests.csv",
+  "issues.csv",
+  "builds.csv",
+  "deployments.csv"
+)
+
+# Verifica a existência de cada arquivo antes de iniciar a leitura.
+caminhos_arquivos <- file.path(caminho_bases, arquivos_esperados)
+arquivos_ausentes <- arquivos_esperados[!file.exists(caminhos_arquivos)]
+
+if (length(arquivos_ausentes) > 0) {
+  stop(
+    "Os seguintes arquivos obrigatórios não foram encontrados: ",
+    paste(arquivos_ausentes, collapse = ", ")
+  )
+}
+
+# Parâmetros comuns de leitura. Campos vazios e o texto NA são
+# interpretados como valores ausentes, sem alterar os arquivos originais.
+parametros_leitura <- list(
+  na = c("", "NA"),
+  trim_ws = TRUE,
+  locale = locale(encoding = "UTF-8"),
+  show_col_types = FALSE,
+  progress = FALSE
+)
+
+# Lê cada fonte em um objeto próprio para preservar sua granularidade.
+companies <- exec(read_csv, file = file.path(caminho_bases, "companies.csv"), !!!parametros_leitura)
+departments <- exec(read_csv, file = file.path(caminho_bases, "departments.csv"), !!!parametros_leitura)
+employees <- exec(read_csv, file = file.path(caminho_bases, "employees.csv"), !!!parametros_leitura)
+ai_tools <- exec(read_csv, file = file.path(caminho_bases, "ai_tools.csv"), !!!parametros_leitura)
+ai_models <- exec(read_csv, file = file.path(caminho_bases, "ai_models.csv"), !!!parametros_leitura)
+ai_usage_logs <- exec(read_csv, file = file.path(caminho_bases, "ai_usage_logs.csv"), !!!parametros_leitura)
+ai_billing <- exec(read_csv, file = file.path(caminho_bases, "ai_billing.csv"), !!!parametros_leitura)
+ai_budgets <- exec(read_csv, file = file.path(caminho_bases, "ai_budgets.csv"), !!!parametros_leitura)
+ai_licenses <- exec(read_csv, file = file.path(caminho_bases, "ai_licenses.csv"), !!!parametros_leitura)
+training_records <- exec(read_csv, file = file.path(caminho_bases, "training_records.csv"), !!!parametros_leitura)
+approved_ai_tools <- exec(read_csv, file = file.path(caminho_bases, "approved_ai_tools.csv"), !!!parametros_leitura)
+security_events <- exec(read_csv, file = file.path(caminho_bases, "security_events.csv"), !!!parametros_leitura)
+projects <- exec(read_csv, file = file.path(caminho_bases, "projects.csv"), !!!parametros_leitura)
+pull_requests <- exec(read_csv, file = file.path(caminho_bases, "pull_requests.csv"), !!!parametros_leitura)
+issues <- exec(read_csv, file = file.path(caminho_bases, "issues.csv"), !!!parametros_leitura)
+builds <- exec(read_csv, file = file.path(caminho_bases, "builds.csv"), !!!parametros_leitura)
+deployments <- exec(read_csv, file = file.path(caminho_bases, "deployments.csv"), !!!parametros_leitura)
+
+# Organiza os objetos em uma lista para simplificar validações posteriores.
+bases_brutas <- list(
+  companies = companies,
+  departments = departments,
+  employees = employees,
+  ai_tools = ai_tools,
+  ai_models = ai_models,
+  ai_usage_logs = ai_usage_logs,
+  ai_billing = ai_billing,
+  ai_budgets = ai_budgets,
+  ai_licenses = ai_licenses,
+  training_records = training_records,
+  approved_ai_tools = approved_ai_tools,
+  security_events = security_events,
+  projects = projects,
+  pull_requests = pull_requests,
+  issues = issues,
+  builds = builds,
+  deployments = deployments
+)
+
+# Produz um resumo da leitura sem modificar nenhuma das fontes.
+resumo_leitura <- imap_dfr(
+  bases_brutas,
+  ~ tibble(
+    tabela = .y,
+    linhas = nrow(.x),
+    colunas = ncol(.x)
+  )
+)
+
+print(resumo_leitura)
+
+```
+
+## Validação dos dados
+
+Explicação:
+
+Esta etapa valida a estrutura, as chaves, os domínios, os relacionamentos e os campos utilizados no cálculo dos indicadores. Inicialmente, o código confirma se cada tabela apresenta todas as colunas obrigatórias. Em seguida, os identificadores e campos textuais são padronizados por meio da remoção de espaços excedentes, sem alterar o conteúdo semântico dos valores. Datas e timestamps são convertidos para tipos temporais apropriados, utilizando UTC nos registros com data e hora, e são criadas competências mensais para as fontes de utilização, faturamento, orçamento e segurança.
+
+As chaves que deveriam ser únicas são verificadas antes de qualquer agregação. O processamento é interrompido caso sejam encontrados identificadores obrigatórios ausentes, chaves duplicadas, referências órfãs, datas obrigatórias inválidas, valores numéricos não finitos ou categorias fora dos domínios esperados. Essa abordagem evita remover duplicidades automaticamente ou transformar registros inconsistentes em resultados aparentemente válidos.
+
+Algumas ausências são previstas pelo dicionário de dados e, por isso, são preservadas. `model_id` pode estar ausente em cobranças por assinatura; `expiration_date` pode estar vazia em licenças sem expiração; `allowed_departments` fica ausente quando a ferramenta não está aprovada; e `project_id` não se aplica a todos os usos. Centros de custo ausentes também não são inferidos: eles não impedem os indicadores agregados por empresa, mas reduzem a cobertura de eventuais detalhamentos por centro de custo. Ao final, essas ocorrências são apresentadas em um resumo de qualidade.
+
+Por fim, são criados objetos contendo somente os registros entre julho de 2025 e junho de 2026. As tabelas originais carregadas na etapa anterior permanecem preservadas em `bases_brutas`, enquanto os objetos tratados e filtrados serão utilizados nos cálculos posteriores.
+
+```{r validacao, echo=FALSE}
+
+# -------------------------------------------------------------------------
+# Funções auxiliares de validação
+# -------------------------------------------------------------------------
+
+validar_colunas <- function(dados, colunas_obrigatorias, nome_tabela) {
+  colunas_ausentes <- setdiff(colunas_obrigatorias, names(dados))
+
+  if (length(colunas_ausentes) > 0) {
+    stop(
+      "A tabela ", nome_tabela, " não possui as colunas obrigatórias: ",
+      paste(colunas_ausentes, collapse = ", ")
+    )
+  }
+}
+
+validar_chave_unica <- function(dados, chaves, nome_tabela) {
+  if (anyNA(dados[chaves])) {
+    stop(
+      "A chave ", paste(chaves, collapse = " + "),
+      " possui valores ausentes em ", nome_tabela, "."
+    )
+  }
+
+  if (anyDuplicated(dados[chaves]) > 0) {
+    stop(
+      "Foram encontradas duplicidades na chave ",
+      paste(chaves, collapse = " + "),
+      " de ", nome_tabela, "."
+    )
+  }
+}
+
+validar_fk_simples <- function(
+    dados_filho,
+    coluna_filho,
+    dados_pai,
+    coluna_pai,
+    nome_relacao,
+    permitir_na = FALSE) {
+
+  valores_filho <- dados_filho[[coluna_filho]]
+
+  if (!permitir_na && anyNA(valores_filho)) {
+    stop("A relação ", nome_relacao, " possui chaves estrangeiras ausentes.")
+  }
+
+  valores_orfaos <- setdiff(
+    unique(stats::na.omit(valores_filho)),
+    unique(dados_pai[[coluna_pai]])
+  )
+
+  if (length(valores_orfaos) > 0) {
+    stop(
+      "A relação ", nome_relacao,
+      " possui valores sem correspondência: ",
+      paste(head(valores_orfaos, 10), collapse = ", ")
+    )
+  }
+}
+
+validar_fk_composta <- function(
+    dados_filho,
+    dados_pai,
+    chaves,
+    nome_relacao) {
+
+  registros_orfaos <- dados_filho |>
+    distinct(across(all_of(chaves))) |>
+    filter(if_all(all_of(chaves), ~ !is.na(.x))) |>
+    anti_join(
+      dados_pai |> distinct(across(all_of(chaves))),
+      by = chaves
+    )
+
+  if (nrow(registros_orfaos) > 0) {
+    stop(
+      "A relação ", nome_relacao,
+      " possui ", nrow(registros_orfaos),
+      " combinações sem correspondência."
+    )
+  }
+}
+
+validar_numerico <- function(
+    vetor,
+    nome_campo,
+    minimo = -Inf,
+    estritamente_maior = FALSE) {
+
+  if (!is.numeric(vetor)) {
+    stop("O campo ", nome_campo, " não está em formato numérico.")
+  }
+
+  if (anyNA(vetor) || any(!is.finite(vetor))) {
+    stop("O campo ", nome_campo, " possui valores ausentes ou não finitos.")
+  }
+
+  valor_invalido <- if (estritamente_maior) {
+    vetor <= minimo
+  } else {
+    vetor < minimo
+  }
+
+  if (any(valor_invalido)) {
+    stop("O campo ", nome_campo, " possui valores fora do limite permitido.")
+  }
+}
+
+normalizar_ids <- function(dados, colunas) {
+  dados |>
+    mutate(
+      across(
+        all_of(colunas),
+        ~ na_if(str_squish(as.character(.x)), "")
+      )
+    )
+}
+
+converter_data <- function(vetor) {
+  if (inherits(vetor, "Date")) {
+    return(vetor)
+  }
+
+  if (inherits(vetor, "POSIXt")) {
+    return(as.Date(vetor, tz = "UTC"))
+  }
+
+  ymd(vetor, quiet = TRUE)
+}
+
+converter_datetime_utc <- function(vetor) {
+  if (inherits(vetor, "POSIXt")) {
+    return(with_tz(vetor, tzone = "UTC"))
+  }
+
+  ymd_hms(vetor, tz = "UTC", quiet = TRUE)
+}
+
+converter_competencia_mensal <- function(vetor) {
+  if (inherits(vetor, "Date")) {
+    return(floor_date(vetor, unit = "month"))
+  }
+
+  if (inherits(vetor, "POSIXt")) {
+    return(floor_date(as.Date(vetor, tz = "UTC"), unit = "month"))
+  }
+
+  as.Date(ym(vetor, quiet = TRUE))
+}
+
+# -------------------------------------------------------------------------
+# Validação dos esquemas dos 17 arquivos
+# -------------------------------------------------------------------------
+
+esquemas_esperados <- list(
+  companies = c(
+    "company_id", "company_name", "industry", "company_size",
+    "employee_count"
+  ),
+  departments = c("department_id", "company_id", "department_name"),
+  employees = c(
+    "employee_id", "company_id", "department_id", "job_role",
+    "seniority", "hire_date", "cost_center", "active"
+  ),
+  ai_tools = c(
+    "ai_tool_id", "tool_name", "provider", "tool_category",
+    "licensing_type"
+  ),
+  ai_models = c(
+    "model_id", "ai_tool_id", "model_name", "model_family",
+    "input_price_usd_per_1k_tokens", "output_price_usd_per_1k_tokens"
+  ),
+  ai_usage_logs = c(
+    "usage_id", "timestamp", "employee_id", "company_id",
+    "department_id", "ai_tool_id", "model_id", "application",
+    "request_count", "input_tokens", "output_tokens", "latency_ms",
+    "request_status", "project_id", "cost_center"
+  ),
+  ai_billing = c(
+    "billing_id", "company_id", "billing_month", "provider",
+    "ai_tool_id", "model_id", "cost_center", "usage_quantity",
+    "total_cost", "currency"
+  ),
+  ai_budgets = c(
+    "company_id", "cost_center", "year", "month", "budget_amount"
+  ),
+  ai_licenses = c(
+    "company_id", "employee_id", "ai_tool_id", "license_type",
+    "assigned_date", "expiration_date", "license_status"
+  ),
+  training_records = c(
+    "training_id", "employee_id", "company_id", "course_name",
+    "course_category", "enrollment_date", "completion_date",
+    "completion_status", "score", "duration_hours"
+  ),
+  approved_ai_tools = c(
+    "company_id", "ai_tool_id", "approval_status", "approval_date",
+    "allowed_departments"
+  ),
+  security_events = c(
+    "event_id", "company_id", "employee_id", "timestamp", "ai_tool_id",
+    "event_type", "severity", "policy_id", "action_taken"
+  ),
+  projects = c(
+    "project_id", "company_id", "project_name", "project_type",
+    "start_date", "status"
+  ),
+  pull_requests = c(
+    "pull_request_id", "project_id", "employee_id", "created_at",
+    "merged_at", "status", "files_changed", "additions", "deletions",
+    "review_count"
+  ),
+  issues = c(
+    "issue_id", "project_id", "employee_id", "issue_type", "priority",
+    "created_at", "closed_at", "status"
+  ),
+  builds = c(
+    "build_id", "project_id", "timestamp", "status", "duration",
+    "tests_executed", "tests_failed"
+  ),
+  deployments = c(
+    "deployment_id", "project_id", "timestamp", "environment", "status"
+  )
+)
+
+iwalk(
+  esquemas_esperados,
+  ~ validar_colunas(bases_brutas[[.y]], .x, .y)
+)
+
+# -------------------------------------------------------------------------
+# Padronização dos identificadores e campos textuais utilizados
+# -------------------------------------------------------------------------
+
+companies <- normalizar_ids(companies, "company_id")
+departments <- normalizar_ids(departments, c("department_id", "company_id"))
+employees <- normalizar_ids(
+  employees,
+  c("employee_id", "company_id", "department_id", "cost_center")
+)
+ai_tools <- normalizar_ids(ai_tools, "ai_tool_id")
+ai_models <- normalizar_ids(ai_models, c("model_id", "ai_tool_id"))
+ai_usage_logs <- normalizar_ids(
+  ai_usage_logs,
+  c(
+    "usage_id", "employee_id", "company_id", "department_id",
+    "ai_tool_id", "model_id", "project_id", "cost_center"
+  )
+)
+ai_billing <- normalizar_ids(
+  ai_billing,
+  c("billing_id", "company_id", "ai_tool_id", "model_id", "cost_center")
+)
+ai_budgets <- normalizar_ids(ai_budgets, c("company_id", "cost_center"))
+ai_licenses <- normalizar_ids(
+  ai_licenses,
+  c("company_id", "employee_id", "ai_tool_id")
+)
+training_records <- normalizar_ids(
+  training_records,
+  c("training_id", "employee_id", "company_id")
+)
+approved_ai_tools <- normalizar_ids(
+  approved_ai_tools,
+  c("company_id", "ai_tool_id")
+)
+security_events <- normalizar_ids(
+  security_events,
+  c("event_id", "company_id", "employee_id", "ai_tool_id", "policy_id")
+)
+projects <- normalizar_ids(projects, c("project_id", "company_id"))
+pull_requests <- normalizar_ids(
+  pull_requests,
+  c("pull_request_id", "project_id", "employee_id")
+)
+issues <- normalizar_ids(issues, c("issue_id", "project_id", "employee_id"))
+builds <- normalizar_ids(builds, c("build_id", "project_id"))
+deployments <- normalizar_ids(deployments, c("deployment_id", "project_id"))
+
+ai_billing <- ai_billing |>
+  mutate(currency = str_to_upper(str_squish(currency)))
+
+approved_ai_tools <- approved_ai_tools |>
+  mutate(
+    approval_status = str_squish(approval_status),
+    allowed_departments = na_if(str_squish(allowed_departments), "")
+  )
+
+ai_usage_logs <- ai_usage_logs |>
+  mutate(request_status = str_to_lower(str_squish(request_status)))
+
+ai_licenses <- ai_licenses |>
+  mutate(license_status = str_squish(license_status))
+
+employees <- employees |>
+  mutate(
+    active = case_when(
+      str_to_lower(as.character(active)) %in% c("true", "1") ~ TRUE,
+      str_to_lower(as.character(active)) %in% c("false", "0") ~ FALSE,
+      TRUE ~ NA
+    )
+  )
+
+# -------------------------------------------------------------------------
+# Conversão das colunas temporais
+# -------------------------------------------------------------------------
+
+employees <- employees |>
+  mutate(hire_date = converter_data(hire_date))
+
+ai_usage_logs <- ai_usage_logs |>
+  mutate(
+    timestamp = converter_datetime_utc(timestamp),
+    ano_mes = floor_date(as.Date(timestamp), unit = "month")
+  )
+
+ai_billing <- ai_billing |>
+  mutate(
+    billing_month = converter_competencia_mensal(billing_month),
+    ano_mes = floor_date(billing_month, unit = "month")
+  )
+
+ai_budgets <- ai_budgets |>
+  mutate(ano_mes = make_date(year = year, month = month, day = 1))
+
+ai_licenses <- ai_licenses |>
+  mutate(
+    assigned_date = converter_data(assigned_date),
+    expiration_date = converter_data(expiration_date)
+  )
+
+training_records <- training_records |>
+  mutate(
+    enrollment_date = converter_data(enrollment_date),
+    completion_date = converter_data(completion_date)
+  )
+
+approved_ai_tools <- approved_ai_tools |>
+  mutate(approval_date = converter_data(approval_date))
+
+security_events <- security_events |>
+  mutate(
+    timestamp = converter_datetime_utc(timestamp),
+    ano_mes = floor_date(as.Date(timestamp), unit = "month")
+  )
+
+projects <- projects |>
+  mutate(start_date = converter_data(start_date))
+
+pull_requests <- pull_requests |>
+  mutate(
+    created_at = converter_datetime_utc(created_at),
+    merged_at = converter_datetime_utc(merged_at)
+  )
+
+issues <- issues |>
+  mutate(
+    created_at = converter_datetime_utc(created_at),
+    closed_at = converter_datetime_utc(closed_at)
+  )
+
+builds <- builds |>
+  mutate(timestamp = converter_datetime_utc(timestamp))
+
+deployments <- deployments |>
+  mutate(timestamp = converter_datetime_utc(timestamp))
+
+# Datas obrigatórias não podem se tornar ausentes durante o parsing.
+datas_obrigatorias <- list(
+  "employees.hire_date" = employees$hire_date,
+  "ai_usage_logs.timestamp" = ai_usage_logs$timestamp,
+  "ai_billing.billing_month" = ai_billing$billing_month,
+  "ai_budgets.ano_mes" = ai_budgets$ano_mes,
+  "ai_licenses.assigned_date" = ai_licenses$assigned_date,
+  "training_records.enrollment_date" = training_records$enrollment_date,
+  "approved_ai_tools.approval_date" = approved_ai_tools$approval_date,
+  "security_events.timestamp" = security_events$timestamp,
+  "projects.start_date" = projects$start_date,
+  "pull_requests.created_at" = pull_requests$created_at,
+  "issues.created_at" = issues$created_at,
+  "builds.timestamp" = builds$timestamp,
+  "deployments.timestamp" = deployments$timestamp
+)
+
+iwalk(
+  datas_obrigatorias,
+  ~ if (anyNA(.x)) stop("A data obrigatória ", .y, " possui valores inválidos.")
+)
+
+# Campos temporais opcionais podem permanecer ausentes, mas um valor
+# originalmente preenchido não pode se tornar NA por falha de conversão.
+datas_opcionais <- list(
+  "ai_licenses.expiration_date" = list(
+    original = bases_brutas$ai_licenses$expiration_date,
+    convertida = ai_licenses$expiration_date
+  ),
+  "training_records.completion_date" = list(
+    original = bases_brutas$training_records$completion_date,
+    convertida = training_records$completion_date
+  ),
+  "pull_requests.merged_at" = list(
+    original = bases_brutas$pull_requests$merged_at,
+    convertida = pull_requests$merged_at
+  ),
+  "issues.closed_at" = list(
+    original = bases_brutas$issues$closed_at,
+    convertida = issues$closed_at
+  )
+)
+
+iwalk(
+  datas_opcionais,
+  ~ {
+    preenchida_na_origem <- !is.na(.x$original)
+
+    if (any(preenchida_na_origem & is.na(.x$convertida))) {
+      stop("A data opcional ", .y, " possui valores preenchidos inválidos.")
+    }
+  }
+)
+
+# -------------------------------------------------------------------------
+# Chaves únicas, valores numéricos e domínios
+# -------------------------------------------------------------------------
+
+validar_chave_unica(companies, "company_id", "companies")
+validar_chave_unica(departments, "department_id", "departments")
+validar_chave_unica(employees, "employee_id", "employees")
+validar_chave_unica(ai_tools, "ai_tool_id", "ai_tools")
+validar_chave_unica(ai_models, "model_id", "ai_models")
+validar_chave_unica(ai_usage_logs, "usage_id", "ai_usage_logs")
+validar_chave_unica(ai_billing, "billing_id", "ai_billing")
+validar_chave_unica(
+  ai_budgets,
+  c("company_id", "cost_center", "year", "month"),
+  "ai_budgets"
+)
+validar_chave_unica(
+  approved_ai_tools,
+  c("company_id", "ai_tool_id"),
+  "approved_ai_tools"
+)
+validar_chave_unica(security_events, "event_id", "security_events")
+validar_chave_unica(training_records, "training_id", "training_records")
+validar_chave_unica(projects, "project_id", "projects")
+validar_chave_unica(pull_requests, "pull_request_id", "pull_requests")
+validar_chave_unica(issues, "issue_id", "issues")
+validar_chave_unica(builds, "build_id", "builds")
+validar_chave_unica(deployments, "deployment_id", "deployments")
+
+validar_numerico(
+  ai_usage_logs$request_count,
+  "ai_usage_logs.request_count",
+  minimo = 0,
+  estritamente_maior = TRUE
+)
+validar_numerico(ai_usage_logs$input_tokens, "ai_usage_logs.input_tokens", 0)
+validar_numerico(ai_usage_logs$output_tokens, "ai_usage_logs.output_tokens", 0)
+validar_numerico(ai_billing$total_cost, "ai_billing.total_cost", 0)
+validar_numerico(
+  ai_budgets$budget_amount,
+  "ai_budgets.budget_amount",
+  minimo = 0,
+  estritamente_maior = TRUE
+)
+
+if (anyNA(employees$active)) {
+  stop("A coluna employees.active possui valores ausentes ou inválidos.")
+}
+
+dominios_validos <- list(
+  request_status = c("success", "error", "timeout", "rate_limited"),
+  currency = c("BRL", "USD"),
+  approval_status = c("Aprovado", "Bloqueado", "Em Avaliacao"),
+  license_status = c("Ativa", "Expirada", "Revogada")
+)
+
+if (!all(ai_usage_logs$request_status %in% dominios_validos$request_status)) {
+  stop("Foram encontrados valores inesperados em request_status.")
+}
+
+if (!all(ai_billing$currency %in% dominios_validos$currency)) {
+  stop("Foram encontradas moedas diferentes de BRL e USD em ai_billing.")
+}
+
+if (!all(approved_ai_tools$approval_status %in% dominios_validos$approval_status)) {
+  stop("Foram encontrados valores inesperados em approval_status.")
+}
+
+if (!all(ai_licenses$license_status %in% dominios_validos$license_status)) {
+  stop("Foram encontrados valores inesperados em license_status.")
+}
+
+# Ferramentas aprovadas precisam informar os departamentos autorizados.
+if (anyNA(
+  approved_ai_tools$allowed_departments[
+    approved_ai_tools$approval_status == "Aprovado"
+  ]
+)) {
+  stop("Existe ferramenta aprovada sem definição dos departamentos permitidos.")
+}
+
+# -------------------------------------------------------------------------
+# Integridade referencial entre as tabelas
+# -------------------------------------------------------------------------
+
+fontes_com_empresa <- list(
+  departments = departments,
+  employees = employees,
+  ai_usage_logs = ai_usage_logs,
+  ai_billing = ai_billing,
+  ai_budgets = ai_budgets,
+  ai_licenses = ai_licenses,
+  training_records = training_records,
+  approved_ai_tools = approved_ai_tools,
+  security_events = security_events,
+  projects = projects
+)
+
+iwalk(
+  fontes_com_empresa,
+  ~ validar_fk_simples(
+    .x, "company_id", companies, "company_id",
+    paste0(.y, ".company_id -> companies.company_id")
+  )
+)
+
+validar_fk_simples(
+  employees, "department_id", departments, "department_id",
+  "employees.department_id -> departments.department_id"
+)
+validar_fk_simples(
+  ai_usage_logs, "employee_id", employees, "employee_id",
+  "ai_usage_logs.employee_id -> employees.employee_id"
+)
+validar_fk_simples(
+  ai_usage_logs, "department_id", departments, "department_id",
+  "ai_usage_logs.department_id -> departments.department_id"
+)
+validar_fk_simples(
+  ai_usage_logs, "ai_tool_id", ai_tools, "ai_tool_id",
+  "ai_usage_logs.ai_tool_id -> ai_tools.ai_tool_id"
+)
+validar_fk_simples(
+  ai_usage_logs, "model_id", ai_models, "model_id",
+  "ai_usage_logs.model_id -> ai_models.model_id"
+)
+validar_fk_simples(
+  ai_billing, "ai_tool_id", ai_tools, "ai_tool_id",
+  "ai_billing.ai_tool_id -> ai_tools.ai_tool_id"
+)
+validar_fk_simples(
+  ai_billing, "model_id", ai_models, "model_id",
+  "ai_billing.model_id -> ai_models.model_id",
+  permitir_na = TRUE
+)
+validar_fk_simples(
+  ai_licenses, "employee_id", employees, "employee_id",
+  "ai_licenses.employee_id -> employees.employee_id"
+)
+validar_fk_simples(
+  ai_licenses, "ai_tool_id", ai_tools, "ai_tool_id",
+  "ai_licenses.ai_tool_id -> ai_tools.ai_tool_id"
+)
+validar_fk_simples(
+  approved_ai_tools, "ai_tool_id", ai_tools, "ai_tool_id",
+  "approved_ai_tools.ai_tool_id -> ai_tools.ai_tool_id"
+)
+validar_fk_simples(
+  security_events, "employee_id", employees, "employee_id",
+  "security_events.employee_id -> employees.employee_id"
+)
+validar_fk_simples(
+  security_events, "ai_tool_id", ai_tools, "ai_tool_id",
+  "security_events.ai_tool_id -> ai_tools.ai_tool_id"
+)
+validar_fk_simples(
+  ai_models, "ai_tool_id", ai_tools, "ai_tool_id",
+  "ai_models.ai_tool_id -> ai_tools.ai_tool_id"
+)
+validar_fk_simples(
+  training_records, "employee_id", employees, "employee_id",
+  "training_records.employee_id -> employees.employee_id"
+)
+validar_fk_simples(
+  ai_usage_logs, "project_id", projects, "project_id",
+  "ai_usage_logs.project_id -> projects.project_id",
+  permitir_na = TRUE
+)
+validar_fk_simples(
+  pull_requests, "project_id", projects, "project_id",
+  "pull_requests.project_id -> projects.project_id"
+)
+validar_fk_simples(
+  pull_requests, "employee_id", employees, "employee_id",
+  "pull_requests.employee_id -> employees.employee_id"
+)
+validar_fk_simples(
+  issues, "project_id", projects, "project_id",
+  "issues.project_id -> projects.project_id"
+)
+validar_fk_simples(
+  issues, "employee_id", employees, "employee_id",
+  "issues.employee_id -> employees.employee_id"
+)
+validar_fk_simples(
+  builds, "project_id", projects, "project_id",
+  "builds.project_id -> projects.project_id"
+)
+validar_fk_simples(
+  deployments, "project_id", projects, "project_id",
+  "deployments.project_id -> projects.project_id"
+)
+
+# Valida relações em que a empresa também faz parte da identidade.
+validar_fk_composta(
+  employees,
+  departments,
+  c("company_id", "department_id"),
+  "employees -> departments"
+)
+validar_fk_composta(
+  ai_usage_logs,
+  employees,
+  c("company_id", "employee_id"),
+  "ai_usage_logs -> employees"
+)
+validar_fk_composta(
+  ai_usage_logs,
+  departments,
+  c("company_id", "department_id"),
+  "ai_usage_logs -> departments"
+)
+validar_fk_composta(
+  ai_licenses,
+  employees,
+  c("company_id", "employee_id"),
+  "ai_licenses -> employees"
+)
+validar_fk_composta(
+  security_events,
+  employees,
+  c("company_id", "employee_id"),
+  "security_events -> employees"
+)
+validar_fk_composta(
+  training_records,
+  employees,
+  c("company_id", "employee_id"),
+  "training_records -> employees"
+)
+validar_fk_composta(
+  ai_usage_logs |> filter(!is.na(project_id)),
+  projects,
+  c("company_id", "project_id"),
+  "ai_usage_logs -> projects"
+)
+
+# Confirma se cada modelo pertence à ferramenta informada.
+validar_fk_composta(
+  ai_usage_logs,
+  ai_models,
+  c("ai_tool_id", "model_id"),
+  "ai_usage_logs -> ai_models"
+)
+
+validar_fk_composta(
+  ai_billing |> filter(!is.na(model_id)),
+  ai_models,
+  c("ai_tool_id", "model_id"),
+  "ai_billing -> ai_models"
+)
+
+# -------------------------------------------------------------------------
+# Ausências documentadas que serão preservadas, e não imputadas
+# -------------------------------------------------------------------------
+
+resumo_qualidade <- tibble(
+  tabela = c(
+    "employees", "ai_usage_logs", "ai_billing", "ai_billing",
+    "ai_licenses", "approved_ai_tools"
+  ),
+  campo = c(
+    "cost_center", "cost_center", "cost_center", "model_id",
+    "expiration_date", "allowed_departments"
+  ),
+  valores_ausentes = c(
+    sum(is.na(employees$cost_center)),
+    sum(is.na(ai_usage_logs$cost_center)),
+    sum(is.na(ai_billing$cost_center)),
+    sum(is.na(ai_billing$model_id)),
+    sum(is.na(ai_licenses$expiration_date)),
+    sum(is.na(approved_ai_tools$allowed_departments))
+  ),
+  tratamento = c(
+    "Preservado; não afeta a população ativa da MET-02",
+    "Preservado; detalhamento por centro fica incompleto",
+    "Preservado; detalhamento por centro fica incompleto",
+    "Preservado como custo sem modelo nas assinaturas",
+    "Preservado como licença sem data de expiração",
+    "Preservado; ausência esperada para ferramenta não aprovada"
+  )
+)
+
+print(resumo_qualidade)
+
+# -------------------------------------------------------------------------
+# Recorte temporal que será utilizado nos indicadores
+# -------------------------------------------------------------------------
+
+instante_inicio <- as.POSIXct(data_inicio, tz = "UTC")
+instante_fim_exclusivo <- as.POSIXct(data_fim_exclusiva, tz = "UTC")
+
+ai_usage_logs_periodo <- ai_usage_logs |>
+  filter(timestamp >= instante_inicio, timestamp < instante_fim_exclusivo)
+
+ai_billing_periodo <- ai_billing |>
+  filter(ano_mes >= data_inicio, ano_mes < data_fim_exclusiva)
+
+ai_budgets_periodo <- ai_budgets |>
+  filter(ano_mes >= data_inicio, ano_mes < data_fim_exclusiva)
+
+security_events_periodo <- security_events |>
+  filter(timestamp >= instante_inicio, timestamp < instante_fim_exclusivo)
+
+# Confirma que as quatro fontes temporais cobrem somente as 12 competências.
+fontes_periodo <- list(
+  ai_usage_logs = ai_usage_logs_periodo,
+  ai_billing = ai_billing_periodo,
+  ai_budgets = ai_budgets_periodo,
+  security_events = security_events_periodo
+)
+
+iwalk(
+  fontes_periodo,
+  ~ {
+    periodos_encontrados <- sort(unique(format(.x$ano_mes, "%Y-%m")))
+
+    if (!all(periodos_encontrados %in% periodos_esperados)) {
+      stop("A fonte ", .y, " possui competências fora do período definido.")
+    }
+  }
+)
+
+cat("Validação estrutural e de integridade concluída com sucesso.\n")
+
+```
+
+## Consulta da PTAX pelo Banco Central
+
+Explicação: Nesta etapa é consultada a API Olinda do Sistema PTAX do Banco Central do Brasil. O recurso `CotacaoDolarPeriodo` fornece a cotação oficial de venda do dólar, expressa em reais por dólar (BRL/USD), e a data e hora de cada cotação. A consulta abrange o período completo definido anteriormente, de 01/07/2025 a 30/06/2026. Como os indicadores serão construídos na granularidade empresa-mês, a taxa diária é consolidada pela média aritmética das cotações disponíveis em cada mês. Dessa forma, cada mês possui uma PTAX representativa, calculada apenas com os dias para os quais o Banco Central publicou cotação; finais de semana e feriados não são artificialmente preenchidos.
+
+Para converter um valor originalmente em reais para dólares, será utilizado posteriormente o fator `1 / ptax_brl_per_usd`, pois a cotação informa quantos reais equivalem a um dólar. Valores que já estiverem em dólares receberão fator de conversão igual a 1, sem atribuir a eles uma PTAX fictícia. O código registra também a quantidade de cotações diárias, a primeira e a última data observadas em cada mês, a fonte e o método de agregação. A execução é interrompida caso a API não responda adequadamente, retorne valores inválidos, apresente datas duplicadas ou deixe algum dos 12 meses sem cotação. Assim, nenhuma taxa ausente é substituída, interpolada ou repetida silenciosamente.
+
+```{r ptax, echo=FALSE}
+# Recurso oficial da API Olinda para a PTAX de venda do dólar por período.
+url_olinda_ptax <- paste0(
+  "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/",
+  "CotacaoDolarPeriodo(dataInicial=@dataInicial,",
+  "dataFinalCotacao=@dataFinalCotacao)"
+)
+
+# Monta a consulta para o período definido no início do documento.
+url_consulta_ptax <- curl::curl_modify_url(
+  url_olinda_ptax,
+  params = c(
+    "@dataInicial" = paste0("'", format(data_inicio, "%m-%d-%Y"), "'"),
+    "@dataFinalCotacao" = paste0(
+      "'", format(data_fim_inclusiva, "%m-%d-%Y"), "'"
+    ),
+    "$top" = "10000",
+    "$format" = "json",
+    "$select" = "cotacaoVenda,dataHoraCotacao"
+  )
+)
+
+# Faz até três tentativas de consulta, tratando falhas de conexão e respostas HTTP.
+consultar_ptax_bcb <- function(url, tentativas = 3L) {
+  mensagens_erro <- character()
+
+  for (tentativa in seq_len(tentativas)) {
+    resposta <- tryCatch(
+      {
+        identificacao <- "Projeto-Integrado-IV/1.0 (PTAX BCB Olinda)"
+
+        requisicao <- curl::new_handle(
+          connecttimeout = 15,
+          timeout = 60,
+          useragent = identificacao,
+          httpheader = c(Accept = "application/json")
+        )
+
+        curl::curl_fetch_memory(url, handle = requisicao)
+      },
+      error = function(e) e
+    )
+
+    if (!inherits(resposta, "error")) {
+      if (resposta$status_code == 200L) {
+        conteudo <- rawToChar(resposta$content)
+
+        if (!nzchar(conteudo)) {
+          stop("A API do Banco Central retornou uma resposta vazia.", call. = FALSE)
+        }
+
+        # A API Olinda deve retornar um objeto JSON. Uma resposta XML ou HTML
+        # não é aceita mesmo que o servidor tenha informado HTTP 200.
+        conteudo_sem_espacos <- trimws(conteudo)
+
+        if (!startsWith(conteudo_sem_espacos, "{")) {
+          stop(
+            paste0(
+              "A API Olinda do Banco Central não retornou JSON. ",
+              "Início da resposta: ",
+              substr(conteudo_sem_espacos, 1, 80)
+            ),
+            call. = FALSE
+          )
+        }
+
+        return(conteudo)
+      }
+
+      mensagens_erro <- c(
+        mensagens_erro,
+        paste0("tentativa ", tentativa, ": HTTP ", resposta$status_code)
+      )
+    } else {
+      mensagens_erro <- c(
+        mensagens_erro,
+        paste0("tentativa ", tentativa, ": ", conditionMessage(resposta))
+      )
+    }
+
+    # Pequena espera progressiva antes de uma nova tentativa.
+    if (tentativa < tentativas) {
+      Sys.sleep(2^(tentativa - 1L))
+    }
+  }
+
+  stop(
+    paste0(
+      "Não foi possível consultar a PTAX no Banco Central. ",
+      paste(mensagens_erro, collapse = " | ")
+    ),
+    call. = FALSE
+  )
+}
+
+# Consulta a API e converte o JSON retornado em uma tabela.
+conteudo_ptax <- consultar_ptax_bcb(url_consulta_ptax)
+
+ptax_json <- tryCatch(
+  jsonlite::fromJSON(conteudo_ptax, simplifyDataFrame = TRUE),
+  error = function(e) {
+    stop(
+      paste(
+        "A resposta da API do Banco Central não contém um JSON válido:",
+        conditionMessage(e)
+      ),
+      call. = FALSE
+    )
+  }
+)
+
+# OData encapsula as observações no elemento chamado value.
+if (!is.list(ptax_json) || !"value" %in% names(ptax_json)) {
+  stop(
+    "A resposta da API Olinda não contém o elemento 'value'.",
+    call. = FALSE
+  )
+}
+
+ptax_resposta <- ptax_json$value
+
+# Confere a estrutura mínima documentada para a API Olinda da PTAX.
+if (!is.data.frame(ptax_resposta) ||
+    !all(c("cotacaoVenda", "dataHoraCotacao") %in% names(ptax_resposta))) {
+  stop(
+    paste0(
+      "A resposta da API Olinda não contém as colunas ",
+      "'cotacaoVenda' e 'dataHoraCotacao'."
+    ),
+    call. = FALSE
+  )
+}
+
+# Trata datas e valores, mantendo somente o intervalo solicitado.
+ptax_diaria <- ptax_resposta |>
+  as_tibble() |>
+  transmute(
+    data_cotacao = lubridate::ymd(
+      substr(as.character(dataHoraCotacao), 1, 10),
+      quiet = TRUE
+    ),
+    ptax_brl_per_usd = as.numeric(cotacaoVenda)
+  ) |>
+  filter(data_cotacao >= data_inicio, data_cotacao <= data_fim_inclusiva) |>
+  arrange(data_cotacao)
+
+# Impede que datas ou cotações inválidas sejam usadas nos cálculos.
+if (nrow(ptax_diaria) == 0L) {
+  stop(
+    "A consulta da PTAX não retornou observações para o período definido.",
+    call. = FALSE
+  )
+}
+
+if (anyNA(ptax_diaria$data_cotacao) ||
+    anyNA(ptax_diaria$ptax_brl_per_usd) ||
+    any(!is.finite(ptax_diaria$ptax_brl_per_usd)) ||
+    any(ptax_diaria$ptax_brl_per_usd <= 0)) {
+  stop("A consulta da PTAX contém datas ou cotações inválidas.", call. = FALSE)
+}
+
+if (anyDuplicated(ptax_diaria$data_cotacao) > 0L) {
+  stop(
+    "A consulta da PTAX contém mais de uma observação para a mesma data.",
+    call. = FALSE
+  )
+}
+
+# Calcula a média mensal das cotações diárias disponíveis.
+ptax_mensal <- ptax_diaria |>
+  mutate(ano_mes = floor_date(data_cotacao, unit = "month")) |>
+  group_by(ano_mes) |>
+  summarise(
+    ptax_brl_per_usd = mean(ptax_brl_per_usd),
+    quantidade_cotacoes = n(),
+    primeira_data_cotacao = min(data_cotacao),
+    ultima_data_cotacao = max(data_cotacao),
+    .groups = "drop"
+  ) |>
+  arrange(ano_mes)
+
+# Garante que todos os 12 meses esperados possuem uma taxa calculada.
+meses_ptax <- format(ptax_mensal$ano_mes, "%Y-%m")
+meses_sem_ptax <- setdiff(periodos_esperados, meses_ptax)
+meses_fora_periodo <- setdiff(meses_ptax, periodos_esperados)
+
+if (length(meses_sem_ptax) > 0L || length(meses_fora_periodo) > 0L) {
+  stop(
+    paste0(
+      "A cobertura mensal da PTAX não corresponde ao período definido. ",
+      "Meses ausentes: ",
+      ifelse(
+        length(meses_sem_ptax) == 0L,
+        "nenhum",
+        paste(meses_sem_ptax, collapse = ", ")
+      ),
+      "; meses inesperados: ",
+      ifelse(
+        length(meses_fora_periodo) == 0L,
+        "nenhum",
+        paste(meses_fora_periodo, collapse = ", ")
+      ),
+      "."
+    ),
+    call. = FALSE
+  )
+}
+
+# Prepara as taxas que serão associadas às tabelas monetárias na próxima etapa.
+taxas_brl <- ptax_mensal |>
+  mutate(
+    moeda_original = "BRL",
+    fator_conversao_usd = 1 / ptax_brl_per_usd,
+    fonte_cambio = "Banco Central do Brasil - Sistema PTAX/API Olinda",
+    metodo_cambio = "Média aritmética das cotações diárias de venda do mês"
+  )
+
+# Para valores já expressos em USD, não há conversão nem PTAX atribuída.
+taxas_usd <- tibble(
+  ano_mes = meses_periodo,
+  ptax_brl_per_usd = NA_real_,
+  quantidade_cotacoes = NA_integer_,
+  primeira_data_cotacao = as.Date(NA),
+  ultima_data_cotacao = as.Date(NA),
+  moeda_original = "USD",
+  fator_conversao_usd = 1,
+  fonte_cambio = "Valor originalmente registrado em USD",
+  metodo_cambio = "Sem conversão"
+)
+
+taxas_cambio <- bind_rows(taxas_brl, taxas_usd) |>
+  arrange(ano_mes, moeda_original)
+
+# Exibe a tabela de taxas que será utilizada nas conversões monetárias.
+taxas_cambio |>
+  mutate(
+    ano_mes = format(ano_mes, "%Y-%m"),
+    ptax_brl_per_usd = if_else(
+      is.na(ptax_brl_per_usd),
+      "Não se aplica",
+      formatC(ptax_brl_per_usd, format = "f", digits = 6)
+    ),
+    fator_conversao_usd = formatC(
+      fator_conversao_usd,
+      format = "f",
+      digits = 7
+    ),
+    quantidade_cotacoes = if_else(
+      is.na(quantidade_cotacoes),
+      "Não se aplica",
+      as.character(quantidade_cotacoes)
+    ),
+    primeira_data_cotacao = if_else(
+      is.na(primeira_data_cotacao),
+      "Não se aplica",
+      format(primeira_data_cotacao, "%Y-%m-%d")
+    ),
+    ultima_data_cotacao = if_else(
+      is.na(ultima_data_cotacao),
+      "Não se aplica",
+      format(ultima_data_cotacao, "%Y-%m-%d")
+    )
+  ) |>
+  select(
+    ano_mes,
+    moeda_original,
+    ptax_brl_per_usd,
+    fator_conversao_usd,
+    quantidade_cotacoes,
+    primeira_data_cotacao,
+    ultima_data_cotacao
+  ) |>
+  knitr::kable(
+    caption = "Taxas mensais de câmbio preparadas para a conversão em USD",
+    col.names = c(
+      "Mês",
+      "Moeda",
+      "PTAX",
+      "Fator USD",
+      "Nº cotações",
+      "Data inicial",
+      "Data final"
+    )
+  )
+```
+
+## Tratamento e conversão dos valores monetários
+
+Explicação: Esta etapa padroniza em dólares os campos monetários que serão utilizados nos indicadores, sem substituir ou apagar os valores registrados nas fontes. Em `ai_billing.csv`, as colunas `total_cost`, `currency` e `billing_month` informam, respectivamente, o custo do lançamento, sua moeda original e o mês de competência. Como essa tabela contém valores em BRL e USD, cada lançamento é associado à taxa correspondente ao seu mês e à sua moeda. Valores em BRL são convertidos por `total_cost_usd = total_cost_original × (1 / PTAX média mensal)`. Valores originalmente em USD recebem fator igual a 1 e permanecem inalterados.
+
+As colunas `total_cost_original` e `currency_original` são mantidas juntamente com a PTAX, o fator, as datas das cotações e a fonte cambial, permitindo reproduzir e auditar a conversão. Os cálculos utilizam a precisão integral disponível; não há arredondamento nesta etapa. Antes de prosseguir, o código verifica se a junção com as taxas preservou a quantidade e a unicidade dos lançamentos, se todos os registros receberam um fator positivo e finito e se os valores originalmente em USD permaneceram exatamente iguais.
+
+Em `ai_budgets.csv`, a coluna `budget_amount` não possui uma coluna de moeda associada. Conforme a decisão funcional registrada no contrato das métricas, esses valores já são interpretados como USD e não devem ser convertidos novamente. Por isso, o orçamento recebe fator 1, mantendo-se o valor original para auditoria. Por fim, `input_price_usd_per_1k_tokens` e `output_price_usd_per_1k_tokens`, de `ai_models.csv`, já são explicitamente preços em USD; o código apenas valida os valores preenchidos e conserva os `NA` esperados nos modelos sem cobrança por token.
+
+```{r tratamento_conversao, echo=FALSE}
+# -------------------------------------------------------------------------
+# Conversão dos lançamentos de faturamento para a moeda canônica (USD)
+# -------------------------------------------------------------------------
+
+# Cada combinação de mês e moeda deve possuir uma única regra de conversão.
+if (anyDuplicated(taxas_cambio[c("ano_mes", "moeda_original")]) > 0L) {
+  stop(
+    "A tabela de câmbio possui mais de uma taxa para o mesmo mês e moeda.",
+    call. = FALSE
+  )
+}
+
+# Preserva o custo e a moeda da fonte antes de associar a taxa mensal.
+ai_billing_usd <- ai_billing_periodo |>
+  mutate(
+    total_cost_original = total_cost,
+    currency_original = currency
+  ) |>
+  left_join(
+    taxas_cambio,
+    by = c(
+      "ano_mes" = "ano_mes",
+      "currency_original" = "moeda_original"
+    )
+  ) |>
+  mutate(
+    total_cost_usd = total_cost_original * fator_conversao_usd,
+    currency = "USD"
+  )
+
+# A junção cambial não pode criar nem eliminar lançamentos de faturamento.
+if (nrow(ai_billing_usd) != nrow(ai_billing_periodo)) {
+  stop(
+    "A associação das taxas cambiais alterou a quantidade de lançamentos.",
+    call. = FALSE
+  )
+}
+
+if (anyDuplicated(ai_billing_usd$billing_id) > 0L) {
+  stop(
+    "A associação das taxas cambiais duplicou identificadores de faturamento.",
+    call. = FALSE
+  )
+}
+
+# Todo lançamento deve possuir taxa válida e resultar em custo USD válido.
+if (anyNA(ai_billing_usd$fator_conversao_usd) ||
+    any(!is.finite(ai_billing_usd$fator_conversao_usd)) ||
+    any(ai_billing_usd$fator_conversao_usd <= 0)) {
+  stop(
+    "Há lançamentos sem cobertura de uma taxa cambial válida.",
+    call. = FALSE
+  )
+}
+
+if (anyNA(ai_billing_usd$total_cost_usd) ||
+    any(!is.finite(ai_billing_usd$total_cost_usd)) ||
+    any(ai_billing_usd$total_cost_usd < 0)) {
+  stop(
+    "A conversão produziu custos em USD ausentes, não finitos ou negativos.",
+    call. = FALSE
+  )
+}
+
+# Lançamentos originalmente em USD precisam permanecer com o mesmo valor.
+linhas_originalmente_usd <- ai_billing_usd$currency_original == "USD"
+
+if (any(
+  ai_billing_usd$total_cost_usd[linhas_originalmente_usd] !=
+    ai_billing_usd$total_cost_original[linhas_originalmente_usd]
+)) {
+  stop(
+    "Um ou mais valores originalmente em USD foram alterados.",
+    call. = FALSE
+  )
+}
+
+# Lançamentos em BRL precisam usar o inverso da PTAX mensal BRL/USD.
+linhas_originalmente_brl <- ai_billing_usd$currency_original == "BRL"
+
+if (anyNA(ai_billing_usd$ptax_brl_per_usd[linhas_originalmente_brl]) ||
+    any(abs(
+      ai_billing_usd$fator_conversao_usd[linhas_originalmente_brl] -
+        1 / ai_billing_usd$ptax_brl_per_usd[linhas_originalmente_brl]
+    ) > 1e-12)) {
+  stop(
+    "Um ou mais valores em BRL não utilizaram o inverso da PTAX mensal.",
+    call. = FALSE
+  )
+}
+
+# -------------------------------------------------------------------------
+# Orçamentos: moeda USD definida pelo contrato, sem conversão adicional
+# -------------------------------------------------------------------------
+
+ai_budgets_usd <- ai_budgets_periodo |>
+  mutate(
+    budget_amount_original = budget_amount,
+    currency_original = "USD",
+    fator_conversao_usd = 1,
+    budget_amount_usd = budget_amount_original,
+    currency = "USD",
+    regra_moeda = paste0(
+      "USD por decisão funcional; ai_budgets.csv não possui coluna de moeda"
+    )
+  )
+
+if (anyNA(ai_budgets_usd$budget_amount_usd) ||
+    any(!is.finite(ai_budgets_usd$budget_amount_usd)) ||
+    any(ai_budgets_usd$budget_amount_usd <= 0)) {
+  stop(
+    "O orçamento em USD possui valores ausentes, não finitos ou não positivos.",
+    call. = FALSE
+  )
+}
+
+if (any(ai_budgets_usd$budget_amount_usd !=
+        ai_budgets_usd$budget_amount_original)) {
+  stop(
+    "Um ou mais valores de orçamento foram convertidos indevidamente.",
+    call. = FALSE
+  )
+}
+
+# -------------------------------------------------------------------------
+# Preços dos modelos: já denominados em USD no arquivo de origem
+# -------------------------------------------------------------------------
+
+colunas_precos_modelos <- c(
+  "input_price_usd_per_1k_tokens",
+  "output_price_usd_per_1k_tokens"
+)
+
+precos_modelos_preenchidos <- unlist(
+  ai_models[colunas_precos_modelos],
+  use.names = FALSE
+)
+precos_modelos_preenchidos <- precos_modelos_preenchidos[
+  !is.na(precos_modelos_preenchidos)
+]
+
+if (any(!is.finite(precos_modelos_preenchidos)) ||
+    any(precos_modelos_preenchidos < 0)) {
+  stop(
+    "Os preços em USD dos modelos possuem valores não finitos ou negativos.",
+    call. = FALSE
+  )
+}
+
+ai_models_usd <- ai_models |>
+  mutate(
+    currency_prices = "USD",
+    fator_conversao_usd = 1
+  )
+
+# -------------------------------------------------------------------------
+# Resumo auditável do tratamento monetário
+# -------------------------------------------------------------------------
+
+resumo_conversao <- bind_rows(
+  ai_billing_usd |>
+    group_by(currency_original) |>
+    summarise(
+      fonte = "ai_billing.csv",
+      registros = n(),
+      valor_original = sum(total_cost_original),
+      valor_usd = sum(total_cost_usd),
+      regra = if_else(
+        first(currency_original) == "BRL",
+        "Conversão pela PTAX média mensal",
+        "Sem conversão"
+      ),
+      .groups = "drop"
+    ),
+  ai_budgets_usd |>
+    summarise(
+      fonte = "ai_budgets.csv",
+      currency_original = "USD",
+      registros = n(),
+      valor_original = sum(budget_amount_original),
+      valor_usd = sum(budget_amount_usd),
+      regra = "USD por decisão funcional do contrato"
+    )
+) |>
+  select(
+    fonte,
+    currency_original,
+    registros,
+    valor_original,
+    valor_usd,
+    regra
+  )
+
+resumo_conversao |>
+  mutate(
+    valor_original = scales::number(
+      valor_original,
+      accuracy = 0.01,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    valor_usd = scales::dollar(
+      valor_usd,
+      accuracy = 0.01,
+      prefix = "US$ ",
+      big.mark = ".",
+      decimal.mark = ","
+    )
+  ) |>
+  knitr::kable(
+    caption = "Resumo da padronização dos valores monetários",
+    col.names = c(
+      "Fonte",
+      "Moeda original",
+      "Registros",
+      "Total original",
+      "Total em USD",
+      "Tratamento"
+    )
+  )
+```
+
+## Construção da base de composição de custos
+
+Explicação: A base de composição de custos detalha a MET-08 na granularidade empresa, mês, ferramenta e modelo. Sua principal fonte é `ai_billing.csv`, utilizando `company_id`, `billing_month`, `ai_tool_id`, `model_id` e o `total_cost_usd` calculado na etapa anterior. Os nomes e os tipos de licenciamento são obtidos de `ai_tools.csv` pelas colunas `ai_tool_id`, `tool_name` e `licensing_type`; os nomes dos modelos são obtidos de `ai_models.csv` por `ai_tool_id`, `model_id` e `model_name`. As relações entre essas tabelas já foram verificadas na validação de integridade.
+
+Os custos são somados primeiro dentro de cada combinação, sem repetir lançamentos. Para cada empresa e mês, calcula-se o custo total e a participação percentual de cada ferramenta/modelo nesse total. Uma segunda consolidação produz o mesmo detalhamento no escopo global. O `model_id` original permanece ausente quando não se aplica, principalmente nas cobranças por assinatura, enquanto uma coluna descritiva apresenta o rótulo “Não alocado por modelo”. Isso torna a tabela compreensível sem inventar um identificador ou alterar o dado original.
+
+Para ferramentas por assinatura, `ai_licenses.csv` fornece `company_id`, `employee_id`, `ai_tool_id`, `license_status`, `assigned_date` e `expiration_date`. Uma licença é considerada elegível no mês quando está ativa, foi atribuída antes do primeiro dia do mês seguinte e não expirou antes do início do mês. A contagem distinta de colaboradores elegíveis permite calcular um custo informativo por licença, sem modificar nem redistribuir o custo faturado. Ferramentas cobradas por consumo recebem “Não se aplica” nesse detalhamento.
+
+A construção termina com reconciliações internas: os custos agrupados devem coincidir com o faturamento convertido, as participações devem totalizar 100% em cada empresa-mês e mês global, e uma cobrança por assinatura não pode ser rateada sem licenças elegíveis. A base permanece em memória nesta etapa e somente deverá ser gravada em CSV depois das validações finais.
+
+```{r composicao_custos, echo=FALSE}
+# -------------------------------------------------------------------------
+# Licenças elegíveis por empresa, mês e ferramenta
+# -------------------------------------------------------------------------
+
+# Gera as combinações entre licenças ativas e os 12 meses analisados.
+licencas_elegiveis_empresa_mes <- ai_licenses |>
+  filter(license_status == "Ativa") |>
+  cross_join(tibble(ano_mes = meses_periodo)) |>
+  filter(
+    assigned_date < (ano_mes %m+% months(1)),
+    is.na(expiration_date) | expiration_date >= ano_mes
+  ) |>
+  group_by(company_id, ano_mes, ai_tool_id) |>
+  summarise(
+    licencas_elegiveis = n_distinct(employee_id),
+    .groups = "drop"
+  )
+
+# -------------------------------------------------------------------------
+# Composição do custo no escopo de cada empresa
+# -------------------------------------------------------------------------
+
+# Consolida os lançamentos sem misturar empresas, meses ou componentes.
+composicao_custo_empresa <- ai_billing_usd |>
+  group_by(company_id, ano_mes, ai_tool_id, model_id) |>
+  summarise(
+    quantidade_lancamentos = n(),
+    custo_usd = sum(total_cost_usd),
+    .groups = "drop"
+  ) |>
+  left_join(
+    ai_tools |>
+      transmute(
+        ai_tool_id,
+        tool_name,
+        licensing_type,
+        ferramenta_assinatura = str_detect(
+          str_to_lower(licensing_type),
+          "assinatura"
+        )
+      ),
+    by = "ai_tool_id"
+  ) |>
+  left_join(
+    ai_models_usd |>
+      select(ai_tool_id, model_id, model_name),
+    by = c("ai_tool_id", "model_id")
+  ) |>
+  left_join(
+    licencas_elegiveis_empresa_mes,
+    by = c("company_id", "ano_mes", "ai_tool_id")
+  ) |>
+  group_by(company_id, ano_mes) |>
+  mutate(
+    custo_total_escopo_mes_usd = sum(custo_usd),
+    participacao_custo_percentual = if_else(
+      custo_total_escopo_mes_usd > 0,
+      custo_usd / custo_total_escopo_mes_usd * 100,
+      NA_real_
+    )
+  ) |>
+  ungroup() |>
+  mutate(
+    escopo = "EMPRESA",
+    model_id_original = model_id,
+    model_name = if_else(
+      is.na(model_id_original),
+      "Não alocado por modelo",
+      model_name
+    ),
+    alocacao_modelo = if_else(
+      is.na(model_id_original),
+      "NÃO ALOCADO POR MODELO",
+      "MODELO IDENTIFICADO"
+    ),
+    tipo_cobranca = if_else(
+      ferramenta_assinatura,
+      "ASSINATURA",
+      "CONSUMO"
+    ),
+    licencas_elegiveis = if_else(
+      ferramenta_assinatura,
+      licencas_elegiveis,
+      NA_integer_
+    ),
+    custo_por_licenca_usd = case_when(
+      ferramenta_assinatura & licencas_elegiveis > 0 ~
+        custo_usd / licencas_elegiveis,
+      TRUE ~ NA_real_
+    ),
+    currency = "USD"
+  )
+
+# Cobranças por assinatura precisam de ao menos uma licença elegível.
+assinaturas_sem_licenca <- composicao_custo_empresa |>
+  filter(
+    ferramenta_assinatura,
+    is.na(licencas_elegiveis) | licencas_elegiveis <= 0
+  )
+
+if (nrow(assinaturas_sem_licenca) > 0L) {
+  stop(
+    paste0(
+      "Existem ", nrow(assinaturas_sem_licenca),
+      " componentes de assinatura sem licenças elegíveis para o rateio."
+    ),
+    call. = FALSE
+  )
+}
+
+# -------------------------------------------------------------------------
+# Composição consolidada no escopo global
+# -------------------------------------------------------------------------
+
+# O global é calculado a partir dos componentes empresariais já reconciliados.
+composicao_custo_global <- composicao_custo_empresa |>
+  group_by(
+    ano_mes,
+    ai_tool_id,
+    tool_name,
+    licensing_type,
+    ferramenta_assinatura,
+    model_id_original,
+    model_name,
+    alocacao_modelo,
+    tipo_cobranca
+  ) |>
+  summarise(
+    quantidade_lancamentos = sum(quantidade_lancamentos),
+    licencas_elegiveis = if_else(
+      first(ferramenta_assinatura),
+      sum(licencas_elegiveis),
+      NA_integer_
+    ),
+    custo_usd = sum(custo_usd),
+    .groups = "drop"
+  ) |>
+  group_by(ano_mes) |>
+  mutate(
+    custo_total_escopo_mes_usd = sum(custo_usd),
+    participacao_custo_percentual = if_else(
+      custo_total_escopo_mes_usd > 0,
+      custo_usd / custo_total_escopo_mes_usd * 100,
+      NA_real_
+    )
+  ) |>
+  ungroup() |>
+  mutate(
+    escopo = "GLOBAL",
+    company_id = NA_character_,
+    model_id = model_id_original,
+    custo_por_licenca_usd = case_when(
+      ferramenta_assinatura & licencas_elegiveis > 0 ~
+        custo_usd / licencas_elegiveis,
+      TRUE ~ NA_real_
+    ),
+    currency = "USD"
+  )
+
+# -------------------------------------------------------------------------
+# União dos dois escopos e organização das colunas finais
+# -------------------------------------------------------------------------
+
+base_composicao_custo <- bind_rows(
+  composicao_custo_empresa,
+  composicao_custo_global
+) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    ai_tool_id,
+    tool_name,
+    licensing_type,
+    tipo_cobranca,
+    model_id,
+    model_id_original,
+    model_name,
+    alocacao_modelo,
+    quantidade_lancamentos,
+    licencas_elegiveis,
+    custo_usd,
+    custo_total_escopo_mes_usd,
+    participacao_custo_percentual,
+    custo_por_licenca_usd,
+    currency
+  ) |>
+  arrange(ano_mes, escopo, company_id, desc(custo_usd))
+
+# -------------------------------------------------------------------------
+# Reconciliações da base de composição
+# -------------------------------------------------------------------------
+
+# A chave da composição precisa ser única dentro de cada escopo.
+chave_composicao <- base_composicao_custo |>
+  transmute(
+    escopo,
+    company_id = coalesce(company_id, "GLOBAL"),
+    ano_mes,
+    ai_tool_id,
+    model_id = coalesce(model_id_original, "SEM_MODELO")
+  )
+
+if (anyDuplicated(chave_composicao) > 0L) {
+  stop("A base de composição de custos possui componentes duplicados.",
+       call. = FALSE)
+}
+
+# Compara o custo empresarial agrupado com o faturamento convertido.
+reconciliacao_empresa <- ai_billing_usd |>
+  group_by(company_id, ano_mes) |>
+  summarise(custo_faturamento_usd = sum(total_cost_usd), .groups = "drop") |>
+  left_join(
+    composicao_custo_empresa |>
+      group_by(company_id, ano_mes) |>
+      summarise(custo_composicao_usd = sum(custo_usd), .groups = "drop"),
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    diferenca = custo_composicao_usd - custo_faturamento_usd
+  )
+
+if (anyNA(reconciliacao_empresa$custo_composicao_usd) ||
+    any(abs(reconciliacao_empresa$diferenca) > 1e-8)) {
+  stop(
+    "O custo da composição por empresa não reconcilia com o faturamento.",
+    call. = FALSE
+  )
+}
+
+# As participações devem somar 100% em todo escopo com custo positivo.
+reconciliacao_participacoes <- base_composicao_custo |>
+  group_by(escopo, company_id, ano_mes) |>
+  summarise(
+    custo_total = sum(custo_usd),
+    soma_participacoes = sum(participacao_custo_percentual),
+    .groups = "drop"
+  ) |>
+  filter(custo_total > 0)
+
+if (anyNA(reconciliacao_participacoes$soma_participacoes) ||
+    any(abs(reconciliacao_participacoes$soma_participacoes - 100) > 1e-8)) {
+  stop(
+    "As participações da composição de custos não totalizam 100%.",
+    call. = FALSE
+  )
+}
+
+cat(
+  "Base de composição construída em memória:",
+  nrow(base_composicao_custo),
+  "componentes nos escopos empresa e global.\n"
+)
+```
+
+# Cálculo das métricas
+
+## MET-01: Chamadas de IA
+
+Explicação: A MET-01 representa o volume total de chamadas de inteligência artificial realizadas em cada mês. Ela permite acompanhar a intensidade de utilização das soluções de IA por empresa e no conjunto de todas as empresas. Uma linha do arquivo de uso pode representar várias chamadas agregadas; por isso, contar as linhas produziria um resultado incorreto. O cálculo correto é a soma de `request_count` dentro do mesmo período e escopo, independentemente do `request_status`, pois tentativas concluídas, erros, timeouts e limitações de taxa também representam chamadas efetuadas.
+
+A fonte principal é `ai_usage_logs.csv`. São utilizadas as colunas `timestamp`, para associar o evento ao mês de referência; `company_id`, para separar os resultados por empresa; e `request_count`, que contém a quantidade de chamadas representada por cada registro. A coluna `company_id` de `companies.csv` é utilizada para formar a população completa de empresas, garantindo que uma empresa sem uso em determinado mês apareça com zero, em vez de desaparecer do resultado. O valor global de cada mês é obtido pela soma dos resultados empresariais, evitando uma segunda agregação com critérios diferentes.
+
+Fórmula: `MET-01 = SUM(ai_usage_logs.request_count)`, considerando o mesmo mês e a mesma empresa. A unidade da métrica é “chamadas”. Ao final, o código reconcilia o resultado global com uma soma independente da fonte original filtrada para o período.
+
+```{r met_01, echo=FALSE}
+# -------------------------------------------------------------------------
+# Universo completo de empresa e mês
+# -------------------------------------------------------------------------
+
+# A grade completa preserva empresas sem uso no mês, para as quais zero é
+# um valor válido da métrica, e não um dado ausente.
+universo_empresa_mes <- tidyr::crossing(
+  company_id = sort(unique(companies$company_id)),
+  ano_mes = meses_periodo
+)
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-01 por empresa e mês
+# -------------------------------------------------------------------------
+
+chamadas_empresa_mes <- ai_usage_logs_periodo |>
+  group_by(company_id, ano_mes) |>
+  summarise(
+    met_01_chamadas_ia = sum(request_count),
+    met_01_registros_fonte = n(),
+    .groups = "drop"
+  )
+
+met_01_empresa <- universo_empresa_mes |>
+  left_join(
+    chamadas_empresa_mes,
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    met_01_chamadas_ia = replace_na(met_01_chamadas_ia, 0),
+    met_01_registros_fonte = replace_na(met_01_registros_fonte, 0L),
+    escopo = "EMPRESA"
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_01_chamadas_ia,
+    met_01_registros_fonte
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-01 no escopo global
+# -------------------------------------------------------------------------
+
+# O global é a soma das empresas da mesma competência.
+met_01_global <- met_01_empresa |>
+  group_by(ano_mes) |>
+  summarise(
+    met_01_chamadas_ia = sum(met_01_chamadas_ia),
+    met_01_registros_fonte = sum(met_01_registros_fonte),
+    .groups = "drop"
+  ) |>
+  mutate(
+    escopo = "GLOBAL",
+    company_id = NA_character_
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_01_chamadas_ia,
+    met_01_registros_fonte
+  )
+
+met_01 <- bind_rows(met_01_empresa, met_01_global) |>
+  arrange(ano_mes, escopo, company_id)
+
+# -------------------------------------------------------------------------
+# Validação e reconciliação da métrica
+# -------------------------------------------------------------------------
+
+if (anyNA(met_01$met_01_chamadas_ia) ||
+    any(!is.finite(met_01$met_01_chamadas_ia)) ||
+    any(met_01$met_01_chamadas_ia < 0)) {
+  stop("A MET-01 produziu valores ausentes, não finitos ou negativos.",
+       call. = FALSE)
+}
+
+# Soma independente diretamente na fonte para conferir o global mensal.
+reconciliacao_met_01 <- ai_usage_logs_periodo |>
+  group_by(ano_mes) |>
+  summarise(
+    chamadas_fonte = sum(request_count),
+    .groups = "drop"
+  ) |>
+  right_join(
+    tibble(ano_mes = meses_periodo),
+    by = "ano_mes"
+  ) |>
+  mutate(chamadas_fonte = replace_na(chamadas_fonte, 0)) |>
+  left_join(
+    met_01_global |>
+      select(ano_mes, chamadas_global = met_01_chamadas_ia),
+    by = "ano_mes"
+  ) |>
+  mutate(diferenca = chamadas_global - chamadas_fonte)
+
+if (anyNA(reconciliacao_met_01$chamadas_global) ||
+    any(reconciliacao_met_01$diferenca != 0)) {
+  stop("A MET-01 global não reconcilia com ai_usage_logs.csv.",
+       call. = FALSE)
+}
+
+# Apresenta os resultados globais mensais para conferência.
+met_01_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    chamadas = scales::number(
+      met_01_chamadas_ia,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    registros_fonte = scales::number(
+      met_01_registros_fonte,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    )
+  ) |>
+  knitr::kable(
+    caption = "MET-01 — Chamadas de IA no escopo global",
+    col.names = c("Mês", "Chamadas", "Registros da fonte")
+  )
+```
+
+## MET-02: Taxa de usuários ativos
+
+Explicação: A MET-02 mede qual percentual dos colaboradores marcados como ativos no cadastro utilizou alguma solução de IA durante o mês. O numerador é a quantidade de pessoas distintas que possuem pelo menos um registro de uso no período e que também estão marcadas como `active = TRUE`. O denominador é a quantidade total de colaboradores marcados como ativos no mesmo escopo. Assim, a métrica diferencia a disponibilidade de colaboradores ativos da adoção efetiva das ferramentas de IA.
+
+São utilizadas as colunas `timestamp`, `company_id` e `employee_id` de `ai_usage_logs.csv`: `timestamp` define o mês analisado, enquanto a chave composta `company_id + employee_id` identifica cada pessoa que apresentou uso. De `employees.csv`, são utilizadas `company_id`, `employee_id` e `active`, sendo essa última a fonte de verdade para definir a população elegível. A coluna `company_id` de `companies.csv`, já incorporada ao objeto `universo_empresa_mes`, garante a presença de todas as empresas e meses no resultado.
+
+O cálculo considera pessoas distintas, e não a quantidade de linhas ou de chamadas. Colaboradores atualmente inativos são excluídos tanto do numerador quanto do denominador, mesmo que possuam logs no mês. A fórmula é: `MET-02 = colaboradores ativos distintos com pelo menos um log / total de colaboradores ativos distintos × 100`. Se uma empresa não possuir colaboradores ativos, o resultado será `NA` com status explicativo, pois uma divisão por zero não representa uma taxa válida.
+
+Existe uma limitação temporal importante: `employees.active` é o estado atual disponível no arquivo e não possui histórico de vigência. Portanto, a métrica histórica significa “percentual de colaboradores atualmente marcados como ativos que apresentou uso naquele mês”, e não comprova que o vínculo estava ativo exatamente na data de cada evento. O escopo global preserva a identificação pela chave composta empresa-colaborador, evitando combinar pessoas de empresas diferentes caso os identificadores locais se repitam.
+
+```{r met_02, echo=FALSE}
+# -------------------------------------------------------------------------
+# População elegível: colaboradores marcados como ativos no cadastro
+# -------------------------------------------------------------------------
+
+colaboradores_ativos <- employees |>
+  filter(active) |>
+  distinct(company_id, employee_id)
+
+populacao_ativa_empresa <- colaboradores_ativos |>
+  count(company_id, name = "met_02_total_colaboradores_ativos")
+
+# -------------------------------------------------------------------------
+# Numerador: colaboradores ativos distintos com uso no mês
+# -------------------------------------------------------------------------
+
+usuarios_ativos_com_uso <- ai_usage_logs_periodo |>
+  distinct(company_id, employee_id, ano_mes) |>
+  inner_join(
+    colaboradores_ativos,
+    by = c("company_id", "employee_id")
+  ) |>
+  count(
+    company_id,
+    ano_mes,
+    name = "met_02_usuarios_ativos_com_uso"
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-02 por empresa e mês
+# -------------------------------------------------------------------------
+
+met_02_empresa <- universo_empresa_mes |>
+  left_join(populacao_ativa_empresa, by = "company_id") |>
+  left_join(
+    usuarios_ativos_com_uso,
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    met_02_total_colaboradores_ativos = replace_na(
+      met_02_total_colaboradores_ativos,
+      0L
+    ),
+    met_02_usuarios_ativos_com_uso = replace_na(
+      met_02_usuarios_ativos_com_uso,
+      0L
+    ),
+    met_02_taxa_usuarios_ativos_percentual = if_else(
+      met_02_total_colaboradores_ativos > 0,
+      met_02_usuarios_ativos_com_uso /
+        met_02_total_colaboradores_ativos * 100,
+      NA_real_
+    ),
+    met_02_status = if_else(
+      met_02_total_colaboradores_ativos > 0,
+      "CALCULADO",
+      "N/A — SEM COLABORADORES ATIVOS"
+    ),
+    escopo = "EMPRESA"
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_02_usuarios_ativos_com_uso,
+    met_02_total_colaboradores_ativos,
+    met_02_taxa_usuarios_ativos_percentual,
+    met_02_status
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-02 no escopo global
+# -------------------------------------------------------------------------
+
+# Somar os numeradores e denominadores empresariais preserva a chave
+# composta company_id + employee_id no consolidado global.
+met_02_global <- met_02_empresa |>
+  group_by(ano_mes) |>
+  summarise(
+    met_02_usuarios_ativos_com_uso = sum(
+      met_02_usuarios_ativos_com_uso
+    ),
+    met_02_total_colaboradores_ativos = sum(
+      met_02_total_colaboradores_ativos
+    ),
+    .groups = "drop"
+  ) |>
+  mutate(
+    met_02_taxa_usuarios_ativos_percentual = if_else(
+      met_02_total_colaboradores_ativos > 0,
+      met_02_usuarios_ativos_com_uso /
+        met_02_total_colaboradores_ativos * 100,
+      NA_real_
+    ),
+    met_02_status = if_else(
+      met_02_total_colaboradores_ativos > 0,
+      "CALCULADO",
+      "N/A — SEM COLABORADORES ATIVOS"
+    ),
+    escopo = "GLOBAL",
+    company_id = NA_character_
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_02_usuarios_ativos_com_uso,
+    met_02_total_colaboradores_ativos,
+    met_02_taxa_usuarios_ativos_percentual,
+    met_02_status
+  )
+
+met_02 <- bind_rows(met_02_empresa, met_02_global) |>
+  arrange(ano_mes, escopo, company_id)
+
+# -------------------------------------------------------------------------
+# Validação e reconciliação da métrica
+# -------------------------------------------------------------------------
+
+if (any(met_02$met_02_usuarios_ativos_com_uso < 0) ||
+    any(met_02$met_02_total_colaboradores_ativos < 0) ||
+    any(
+      met_02$met_02_usuarios_ativos_com_uso >
+        met_02$met_02_total_colaboradores_ativos
+    )) {
+  stop("A MET-02 possui numeradores ou denominadores inconsistentes.",
+       call. = FALSE)
+}
+
+taxas_met_02_calculadas <- met_02 |>
+  filter(met_02_status == "CALCULADO") |>
+  pull(met_02_taxa_usuarios_ativos_percentual)
+
+if (anyNA(taxas_met_02_calculadas) ||
+    any(!is.finite(taxas_met_02_calculadas)) ||
+    any(taxas_met_02_calculadas < 0 | taxas_met_02_calculadas > 100)) {
+  stop("A MET-02 produziu percentuais inválidos.", call. = FALSE)
+}
+
+# Reconcilia o global diretamente com as pessoas distintas da fonte.
+reconciliacao_met_02 <- usuarios_ativos_com_uso |>
+  group_by(ano_mes) |>
+  summarise(
+    usuarios_fonte = sum(met_02_usuarios_ativos_com_uso),
+    .groups = "drop"
+  ) |>
+  right_join(tibble(ano_mes = meses_periodo), by = "ano_mes") |>
+  mutate(
+    usuarios_fonte = replace_na(usuarios_fonte, 0L),
+    populacao_ativa_fonte = nrow(colaboradores_ativos)
+  ) |>
+  left_join(
+    met_02_global |>
+      select(
+        ano_mes,
+        usuarios_global = met_02_usuarios_ativos_com_uso,
+        populacao_global = met_02_total_colaboradores_ativos
+      ),
+    by = "ano_mes"
+  )
+
+if (any(
+  reconciliacao_met_02$usuarios_fonte !=
+    reconciliacao_met_02$usuarios_global
+) || any(
+  reconciliacao_met_02$populacao_ativa_fonte !=
+    reconciliacao_met_02$populacao_global
+)) {
+  stop("A MET-02 global não reconcilia com os arquivos de origem.",
+       call. = FALSE)
+}
+
+# Apresenta numerador, denominador e taxa global de cada mês.
+met_02_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    usuarios_com_uso = scales::number(
+      met_02_usuarios_ativos_com_uso,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    populacao_ativa = scales::number(
+      met_02_total_colaboradores_ativos,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    taxa_percentual = if_else(
+      is.na(met_02_taxa_usuarios_ativos_percentual),
+      "Não se aplica",
+      paste0(
+        scales::number(
+          met_02_taxa_usuarios_ativos_percentual,
+          accuracy = 0.01,
+          decimal.mark = ","
+        ),
+        "%"
+      )
+    )
+  ) |>
+  knitr::kable(
+    caption = "MET-02 — Taxa de usuários ativos no escopo global",
+    col.names = c(
+      "Mês",
+      "Usuários com uso",
+      "População ativa",
+      "Taxa"
+    )
+  )
+```
+
+## MET-03: Tokens por chamada
+
+Explicação: A MET-03 representa a quantidade média de tokens processados por chamada de IA. Ela ajuda a distinguir um volume elevado de chamadas curtas de uma utilização composta por interações mais extensas. Cada chamada consome tokens de entrada, correspondentes ao conteúdo enviado ao modelo, e tokens de saída, correspondentes ao conteúdo gerado. Portanto, ambos os componentes devem ser considerados no numerador.
+
+O cálculo utiliza `ai_usage_logs.csv`, especificamente as colunas `timestamp`, para identificar o mês; `company_id`, para separar os resultados empresariais; `input_tokens` e `output_tokens`, para formar o total de tokens; e `request_count`, que informa quantas chamadas estão representadas em cada linha. A coluna `company_id` de `companies.csv`, por meio do universo empresa-mês já construído, mantém no resultado as empresas que não apresentaram chamadas no período.
+
+A fórmula é `MET-03 = (SUM(input_tokens) + SUM(output_tokens)) / SUM(request_count)`, com unidade “tokens por chamada”. Trata-se de uma razão entre totais: não se calcula a média simples dos tokens por linha, nem a média dos resultados das empresas, pois isso atribuiria o mesmo peso a grupos com quantidades de chamadas diferentes. O valor global é calculado pela soma dos numeradores empresariais dividida pela soma dos respectivos denominadores.
+
+Se não houver chamadas no escopo, o resultado será `NA` com status explicativo, pois o denominador será zero. Valores de tokens ausentes, negativos ou não finitos não podem ser substituídos por zero ou ignorados; embora essas condições já tenham sido bloqueadas na validação dos dados, elas são verificadas novamente antes do cálculo para impedir uma média baseada em cobertura parcial.
+
+```{r met_03, echo=FALSE}
+# -------------------------------------------------------------------------
+# Verificação específica da cobertura dos campos usados na MET-03
+# -------------------------------------------------------------------------
+
+campos_met_03 <- ai_usage_logs_periodo |>
+  select(request_count, input_tokens, output_tokens)
+
+if (anyNA(campos_met_03) ||
+    any(!is.finite(as.matrix(campos_met_03))) ||
+    any(campos_met_03$request_count <= 0) ||
+    any(campos_met_03$input_tokens < 0) ||
+    any(campos_met_03$output_tokens < 0)) {
+  stop(
+    paste0(
+      "A MET-03 não pode ser calculada: existem chamadas ou tokens ",
+      "ausentes, não finitos ou fora dos limites permitidos."
+    ),
+    call. = FALSE
+  )
+}
+
+# -------------------------------------------------------------------------
+# Componentes da MET-03 por empresa e mês
+# -------------------------------------------------------------------------
+
+componentes_met_03_empresa <- ai_usage_logs_periodo |>
+  group_by(company_id, ano_mes) |>
+  summarise(
+    met_03_tokens_entrada = sum(input_tokens),
+    met_03_tokens_saida = sum(output_tokens),
+    met_03_total_tokens = met_03_tokens_entrada + met_03_tokens_saida,
+    met_03_total_chamadas = sum(request_count),
+    .groups = "drop"
+  )
+
+met_03_empresa <- universo_empresa_mes |>
+  left_join(
+    componentes_met_03_empresa,
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    across(
+      c(
+        met_03_tokens_entrada,
+        met_03_tokens_saida,
+        met_03_total_tokens,
+        met_03_total_chamadas
+      ),
+      ~ replace_na(.x, 0)
+    ),
+    met_03_tokens_por_chamada = if_else(
+      met_03_total_chamadas > 0,
+      met_03_total_tokens / met_03_total_chamadas,
+      NA_real_
+    ),
+    met_03_status = if_else(
+      met_03_total_chamadas > 0,
+      "CALCULADO",
+      "N/A — SEM CHAMADAS"
+    ),
+    escopo = "EMPRESA"
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_03_tokens_entrada,
+    met_03_tokens_saida,
+    met_03_total_tokens,
+    met_03_total_chamadas,
+    met_03_tokens_por_chamada,
+    met_03_status
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-03 no escopo global
+# -------------------------------------------------------------------------
+
+# O global usa a razão entre as somas, e não a média das taxas empresariais.
+met_03_global <- met_03_empresa |>
+  group_by(ano_mes) |>
+  summarise(
+    met_03_tokens_entrada = sum(met_03_tokens_entrada),
+    met_03_tokens_saida = sum(met_03_tokens_saida),
+    met_03_total_tokens = sum(met_03_total_tokens),
+    met_03_total_chamadas = sum(met_03_total_chamadas),
+    .groups = "drop"
+  ) |>
+  mutate(
+    met_03_tokens_por_chamada = if_else(
+      met_03_total_chamadas > 0,
+      met_03_total_tokens / met_03_total_chamadas,
+      NA_real_
+    ),
+    met_03_status = if_else(
+      met_03_total_chamadas > 0,
+      "CALCULADO",
+      "N/A — SEM CHAMADAS"
+    ),
+    escopo = "GLOBAL",
+    company_id = NA_character_
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_03_tokens_entrada,
+    met_03_tokens_saida,
+    met_03_total_tokens,
+    met_03_total_chamadas,
+    met_03_tokens_por_chamada,
+    met_03_status
+  )
+
+met_03 <- bind_rows(met_03_empresa, met_03_global) |>
+  arrange(ano_mes, escopo, company_id)
+
+# -------------------------------------------------------------------------
+# Validação e reconciliação da métrica
+# -------------------------------------------------------------------------
+
+if (any(
+  met_03$met_03_total_tokens !=
+    met_03$met_03_tokens_entrada + met_03$met_03_tokens_saida
+)) {
+  stop("Os componentes de tokens da MET-03 não reconciliam.",
+       call. = FALSE)
+}
+
+resultados_met_03_calculados <- met_03 |>
+  filter(met_03_status == "CALCULADO") |>
+  pull(met_03_tokens_por_chamada)
+
+if (anyNA(resultados_met_03_calculados) ||
+    any(!is.finite(resultados_met_03_calculados)) ||
+    any(resultados_met_03_calculados < 0)) {
+  stop("A MET-03 produziu resultados inválidos.", call. = FALSE)
+}
+
+# Compara os componentes globais com uma agregação direta da fonte.
+reconciliacao_met_03 <- ai_usage_logs_periodo |>
+  group_by(ano_mes) |>
+  summarise(
+    tokens_entrada_fonte = sum(input_tokens),
+    tokens_saida_fonte = sum(output_tokens),
+    chamadas_fonte = sum(request_count),
+    .groups = "drop"
+  ) |>
+  right_join(tibble(ano_mes = meses_periodo), by = "ano_mes") |>
+  mutate(
+    across(
+      c(tokens_entrada_fonte, tokens_saida_fonte, chamadas_fonte),
+      ~ replace_na(.x, 0)
+    )
+  ) |>
+  left_join(
+    met_03_global |>
+      select(
+        ano_mes,
+        tokens_entrada_global = met_03_tokens_entrada,
+        tokens_saida_global = met_03_tokens_saida,
+        chamadas_global = met_03_total_chamadas
+      ),
+    by = "ano_mes"
+  )
+
+if (any(
+  reconciliacao_met_03$tokens_entrada_fonte !=
+    reconciliacao_met_03$tokens_entrada_global
+) || any(
+  reconciliacao_met_03$tokens_saida_fonte !=
+    reconciliacao_met_03$tokens_saida_global
+) || any(
+  reconciliacao_met_03$chamadas_fonte !=
+    reconciliacao_met_03$chamadas_global
+)) {
+  stop("A MET-03 global não reconcilia com ai_usage_logs.csv.",
+       call. = FALSE)
+}
+
+# Apresenta os componentes e o resultado global de cada mês.
+met_03_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    total_tokens = scales::number(
+      met_03_total_tokens,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    total_chamadas = scales::number(
+      met_03_total_chamadas,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    tokens_por_chamada = if_else(
+      is.na(met_03_tokens_por_chamada),
+      "Não se aplica",
+      scales::number(
+        met_03_tokens_por_chamada,
+        accuracy = 0.01,
+        big.mark = ".",
+        decimal.mark = ","
+      )
+    )
+  ) |>
+  knitr::kable(
+    caption = "MET-03 — Tokens por chamada no escopo global",
+    col.names = c(
+      "Mês",
+      "Total de tokens",
+      "Chamadas",
+      "Tokens por chamada"
+    )
+  )
+```
+
+## MET-04: Taxa de sucesso
+
+Explicação: A MET-04 mede o percentual de chamadas de IA concluídas com sucesso em relação ao total de chamadas realizadas no mês. Ela funciona como um indicador de confiabilidade operacional: quanto maior a taxa, maior a parcela do volume que não terminou em erro, timeout ou limitação de taxa.
+
+O cálculo utiliza `ai_usage_logs.csv`, especificamente `timestamp`, para definir o mês; `company_id`, para separar as empresas; `request_status`, para identificar se o resultado foi `success`; e `request_count`, para representar a quantidade de chamadas associada a cada registro. A coluna `company_id` de `companies.csv`, incorporada ao universo empresa-mês, mantém empresas sem chamadas no resultado, mas a taxa dessas combinações permanece `NA`, pois não existe denominador válido.
+
+A fórmula é `MET-04 = SUM(request_count quando request_status = "success") / SUM(request_count) × 100`. As chamadas são ponderadas por `request_count`: não se divide a quantidade de linhas com sucesso pela quantidade total de linhas, pois uma linha pode representar várias requisições. O resultado global também é calculado pela razão entre as somas globais, e não pela média simples das taxas empresariais.
+
+Os status aceitos são `success`, `error`, `timeout` e `rate_limited`, conforme validado anteriormente. Um status ausente ou desconhecido não pode ser tratado como sucesso nem descartado silenciosamente; essa situação interrompe o processamento. Quando não existem chamadas no escopo, a taxa recebe `NA` e o status “N/A — SEM CHAMADAS”.
+
+```{r met_04, echo=FALSE}
+# -------------------------------------------------------------------------
+# Validação específica dos campos utilizados pela MET-04
+# -------------------------------------------------------------------------
+
+if (anyNA(ai_usage_logs_periodo$request_status) ||
+    any(!ai_usage_logs_periodo$request_status %in%
+        dominios_validos$request_status)) {
+  stop(
+    "A MET-04 encontrou request_status ausente ou fora do catálogo aceito.",
+    call. = FALSE
+  )
+}
+
+if (anyNA(ai_usage_logs_periodo$request_count) ||
+    any(!is.finite(ai_usage_logs_periodo$request_count)) ||
+    any(ai_usage_logs_periodo$request_count <= 0)) {
+  stop("A MET-04 encontrou quantidades de chamadas inválidas.",
+       call. = FALSE)
+}
+
+# Mantém uma distribuição por status para auditoria do cálculo.
+met_04_distribuicao_status <- ai_usage_logs_periodo |>
+  group_by(company_id, ano_mes, request_status) |>
+  summarise(
+    chamadas = sum(request_count),
+    .groups = "drop"
+  )
+
+# -------------------------------------------------------------------------
+# Componentes e taxa de sucesso por empresa e mês
+# -------------------------------------------------------------------------
+
+componentes_met_04_empresa <- ai_usage_logs_periodo |>
+  group_by(company_id, ano_mes) |>
+  summarise(
+    met_04_chamadas_sucesso = sum(
+      request_count[request_status == "success"]
+    ),
+    met_04_total_chamadas = sum(request_count),
+    .groups = "drop"
+  )
+
+met_04_empresa <- universo_empresa_mes |>
+  left_join(
+    componentes_met_04_empresa,
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    met_04_chamadas_sucesso = replace_na(
+      met_04_chamadas_sucesso,
+      0
+    ),
+    met_04_total_chamadas = replace_na(met_04_total_chamadas, 0),
+    met_04_chamadas_sem_sucesso =
+      met_04_total_chamadas - met_04_chamadas_sucesso,
+    met_04_taxa_sucesso_percentual = if_else(
+      met_04_total_chamadas > 0,
+      met_04_chamadas_sucesso / met_04_total_chamadas * 100,
+      NA_real_
+    ),
+    met_04_status = if_else(
+      met_04_total_chamadas > 0,
+      "CALCULADO",
+      "N/A — SEM CHAMADAS"
+    ),
+    escopo = "EMPRESA"
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_04_chamadas_sucesso,
+    met_04_chamadas_sem_sucesso,
+    met_04_total_chamadas,
+    met_04_taxa_sucesso_percentual,
+    met_04_status
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-04 no escopo global
+# -------------------------------------------------------------------------
+
+met_04_global <- met_04_empresa |>
+  group_by(ano_mes) |>
+  summarise(
+    met_04_chamadas_sucesso = sum(met_04_chamadas_sucesso),
+    met_04_chamadas_sem_sucesso = sum(
+      met_04_chamadas_sem_sucesso
+    ),
+    met_04_total_chamadas = sum(met_04_total_chamadas),
+    .groups = "drop"
+  ) |>
+  mutate(
+    met_04_taxa_sucesso_percentual = if_else(
+      met_04_total_chamadas > 0,
+      met_04_chamadas_sucesso / met_04_total_chamadas * 100,
+      NA_real_
+    ),
+    met_04_status = if_else(
+      met_04_total_chamadas > 0,
+      "CALCULADO",
+      "N/A — SEM CHAMADAS"
+    ),
+    escopo = "GLOBAL",
+    company_id = NA_character_
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_04_chamadas_sucesso,
+    met_04_chamadas_sem_sucesso,
+    met_04_total_chamadas,
+    met_04_taxa_sucesso_percentual,
+    met_04_status
+  )
+
+met_04 <- bind_rows(met_04_empresa, met_04_global) |>
+  arrange(ano_mes, escopo, company_id)
+
+# -------------------------------------------------------------------------
+# Validação e reconciliação da métrica
+# -------------------------------------------------------------------------
+
+if (any(met_04$met_04_chamadas_sucesso < 0) ||
+    any(met_04$met_04_chamadas_sem_sucesso < 0) ||
+    any(
+      met_04$met_04_chamadas_sucesso +
+        met_04$met_04_chamadas_sem_sucesso !=
+        met_04$met_04_total_chamadas
+    )) {
+  stop("Os componentes da MET-04 são inconsistentes.", call. = FALSE)
+}
+
+taxas_met_04_calculadas <- met_04 |>
+  filter(met_04_status == "CALCULADO") |>
+  pull(met_04_taxa_sucesso_percentual)
+
+if (anyNA(taxas_met_04_calculadas) ||
+    any(!is.finite(taxas_met_04_calculadas)) ||
+    any(taxas_met_04_calculadas < 0 | taxas_met_04_calculadas > 100)) {
+  stop("A MET-04 produziu percentuais inválidos.", call. = FALSE)
+}
+
+# O denominador da taxa de sucesso deve coincidir com a MET-01.
+reconciliacao_met_04_met_01 <- met_04 |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    chamadas_met_04 = met_04_total_chamadas
+  ) |>
+  left_join(
+    met_01 |>
+      select(
+        escopo,
+        company_id,
+        ano_mes,
+        chamadas_met_01 = met_01_chamadas_ia
+      ),
+    by = c("escopo", "company_id", "ano_mes")
+  )
+
+if (anyNA(reconciliacao_met_04_met_01$chamadas_met_01) ||
+    any(
+      reconciliacao_met_04_met_01$chamadas_met_04 !=
+        reconciliacao_met_04_met_01$chamadas_met_01
+    )) {
+  stop("O denominador da MET-04 não reconcilia com a MET-01.",
+       call. = FALSE)
+}
+
+# Apresenta os componentes e a taxa global de cada mês.
+met_04_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    chamadas_sucesso = scales::number(
+      met_04_chamadas_sucesso,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    total_chamadas = scales::number(
+      met_04_total_chamadas,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    taxa_sucesso = if_else(
+      is.na(met_04_taxa_sucesso_percentual),
+      "Não se aplica",
+      paste0(
+        scales::number(
+          met_04_taxa_sucesso_percentual,
+          accuracy = 0.01,
+          decimal.mark = ","
+        ),
+        "%"
+      )
+    )
+  ) |>
+  knitr::kable(
+    caption = "MET-04 — Taxa de sucesso no escopo global",
+    col.names = c(
+      "Mês",
+      "Chamadas com sucesso",
+      "Total de chamadas",
+      "Taxa de sucesso"
+    )
+  )
+```
+
+## MET-05: Custo total de IA
+
+Explicação: A MET-05 representa o custo total mensal das soluções de inteligência artificial, expresso na moeda canônica do projeto, o dólar americano. Ela reúne tanto cobranças por consumo quanto cobranças por assinatura e permite acompanhar a evolução do gasto de cada empresa e do conjunto global.
+
+A fonte é `ai_billing.csv`. São utilizadas `billing_month`, convertida anteriormente para `ano_mes`; `company_id`, que define a empresa; `total_cost`, preservada como `total_cost_original`; e `currency`, preservada como `currency_original`. O valor efetivamente agregado é `total_cost_usd`, calculado na etapa de conversão com auxílio de `fator_conversao_usd` e da PTAX mensal quando a moeda original é BRL. A coluna `company_id` de `companies.csv`, por meio do universo empresa-mês, garante que a cobertura mensal seja verificada para todas as empresas.
+
+A fórmula é `MET-05 = SUM(total_cost_usd)` para o mesmo mês e escopo. Custos sem `model_id` também entram no total, pois correspondem principalmente a cobranças por licença ou assinatura; sua ausência não significa custo inválido. O custo não é recalculado a partir dos tokens e nenhuma segunda fonte é somada ao faturamento, evitando dupla contagem. O resultado global é a soma dos custos empresariais do mesmo mês.
+
+Todos os lançamentos existentes precisam possuir `total_cost_usd` numérico, finito e não negativo. Quando uma empresa não possui qualquer lançamento no mês, a soma do custo observado é zero, mas o resultado recebe o status específico “CALCULADO — SEM LANÇAMENTOS (CUSTO ZERO)” para não confundir ausência de registros com um lançamento explicitamente igual a zero. O global permanece calculável pela soma dos lançamentos existentes e registra separadamente quantas empresas não apresentaram faturamento naquele mês. Essa convenção segue a fórmula do contrato, mas não transforma lacunas de combinações específicas de ferramenta em registros artificiais. Os valores permanecem com a precisão integral durante os cálculos e são arredondados apenas na tabela de apresentação.
+
+```{r met_05, echo=FALSE}
+# -------------------------------------------------------------------------
+# Validação específica da fonte monetária utilizada pela MET-05
+# -------------------------------------------------------------------------
+
+if (anyNA(ai_billing_usd$total_cost_usd) ||
+    any(!is.finite(ai_billing_usd$total_cost_usd)) ||
+    any(ai_billing_usd$total_cost_usd < 0)) {
+  stop(
+    "A MET-05 encontrou custos em USD ausentes, não finitos ou negativos.",
+    call. = FALSE
+  )
+}
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-05 por empresa e mês
+# -------------------------------------------------------------------------
+
+custos_empresa_mes <- ai_billing_usd |>
+  group_by(company_id, ano_mes) |>
+  summarise(
+    met_05_custo_total_usd = sum(total_cost_usd),
+    met_05_lancamentos_faturamento = n(),
+    met_05_lancamentos_brl = sum(currency_original == "BRL"),
+    met_05_lancamentos_usd = sum(currency_original == "USD"),
+    .groups = "drop"
+  )
+
+met_05_empresa <- universo_empresa_mes |>
+  left_join(
+    custos_empresa_mes,
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    met_05_custo_total_usd = replace_na(met_05_custo_total_usd, 0),
+    met_05_lancamentos_faturamento = replace_na(
+      met_05_lancamentos_faturamento,
+      0L
+    ),
+    met_05_lancamentos_brl = replace_na(met_05_lancamentos_brl, 0L),
+    met_05_lancamentos_usd = replace_na(met_05_lancamentos_usd, 0L),
+    met_05_status = if_else(
+      met_05_lancamentos_faturamento > 0,
+      "CALCULADO",
+      "CALCULADO — SEM LANÇAMENTOS (CUSTO ZERO)"
+    ),
+    escopo = "EMPRESA"
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_05_custo_total_usd,
+    met_05_lancamentos_faturamento,
+    met_05_lancamentos_brl,
+    met_05_lancamentos_usd,
+    met_05_status
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-05 no escopo global
+# -------------------------------------------------------------------------
+
+met_05_global <- met_05_empresa |>
+  group_by(ano_mes) |>
+  summarise(
+    empresas_sem_lancamentos = sum(met_05_lancamentos_faturamento == 0),
+    met_05_custo_total_usd = sum(met_05_custo_total_usd),
+    met_05_lancamentos_faturamento = sum(
+      met_05_lancamentos_faturamento
+    ),
+    met_05_lancamentos_brl = sum(met_05_lancamentos_brl),
+    met_05_lancamentos_usd = sum(met_05_lancamentos_usd),
+    .groups = "drop"
+  ) |>
+  mutate(
+    met_05_status = "CALCULADO",
+    escopo = "GLOBAL",
+    company_id = NA_character_
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_05_custo_total_usd,
+    met_05_lancamentos_faturamento,
+    met_05_lancamentos_brl,
+    met_05_lancamentos_usd,
+    met_05_status,
+    empresas_sem_lancamentos
+  )
+
+met_05 <- bind_rows(
+  met_05_empresa |>
+    mutate(empresas_sem_lancamentos = NA_integer_),
+  met_05_global
+) |>
+  arrange(ano_mes, escopo, company_id)
+
+# -------------------------------------------------------------------------
+# Validação e reconciliação da métrica
+# -------------------------------------------------------------------------
+
+custos_met_05_calculados <- met_05 |>
+  filter(met_05_status == "CALCULADO") |>
+  pull(met_05_custo_total_usd)
+
+if (anyNA(custos_met_05_calculados) ||
+    any(!is.finite(custos_met_05_calculados)) ||
+    any(custos_met_05_calculados < 0)) {
+  stop("A MET-05 produziu custos totais inválidos.", call. = FALSE)
+}
+
+# Quantidades por moeda precisam totalizar todos os lançamentos.
+if (any(
+  met_05$met_05_lancamentos_brl + met_05$met_05_lancamentos_usd !=
+    met_05$met_05_lancamentos_faturamento
+)) {
+  stop("A contagem de lançamentos por moeda da MET-05 não reconcilia.",
+       call. = FALSE)
+}
+
+# Confere os custos empresariais contra a composição construída para a MET-08.
+reconciliacao_met_05_composicao <- met_05_empresa |>
+  filter(met_05_status == "CALCULADO") |>
+  select(
+    company_id,
+    ano_mes,
+    custo_met_05 = met_05_custo_total_usd
+  ) |>
+  left_join(
+    composicao_custo_empresa |>
+      group_by(company_id, ano_mes) |>
+      summarise(custo_composicao = sum(custo_usd), .groups = "drop"),
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(diferenca = custo_met_05 - custo_composicao)
+
+if (anyNA(reconciliacao_met_05_composicao$custo_composicao) ||
+    any(abs(reconciliacao_met_05_composicao$diferenca) > 1e-8)) {
+  stop("A MET-05 não reconcilia com a base de composição de custos.",
+       call. = FALSE)
+}
+
+# Compara o global com a soma dos lançamentos da fonte original.
+reconciliacao_met_05_global <- ai_billing_usd |>
+  group_by(ano_mes) |>
+  summarise(custo_fonte = sum(total_cost_usd), .groups = "drop") |>
+  right_join(tibble(ano_mes = meses_periodo), by = "ano_mes") |>
+  left_join(
+    met_05_global |>
+      select(
+        ano_mes,
+        custo_global = met_05_custo_total_usd,
+        met_05_status
+      ),
+    by = "ano_mes"
+  ) |>
+  mutate(diferenca = custo_global - custo_fonte)
+
+if (anyNA(reconciliacao_met_05_global$custo_fonte) ||
+    any(abs(reconciliacao_met_05_global$diferenca) > 1e-8)) {
+  stop("A MET-05 global não reconcilia com ai_billing.csv.",
+       call. = FALSE)
+}
+
+# Apresenta o custo global mensal e sua cobertura.
+met_05_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    custo_total_usd = if_else(
+      is.na(met_05_custo_total_usd),
+      "Não se aplica",
+      scales::dollar(
+        met_05_custo_total_usd,
+        accuracy = 0.01,
+        prefix = "US$ ",
+        big.mark = ".",
+        decimal.mark = ","
+      )
+    ),
+    lancamentos = scales::number(
+      met_05_lancamentos_faturamento,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    status = met_05_status
+  ) |>
+  knitr::kable(
+    caption = "MET-05 — Custo total de IA no escopo global",
+    col.names = c("Mês", "Custo total", "Lançamentos", "Status")
+  )
+```
+
+## MET-06: Custo por chamada
+
+Explicação: A MET-06 representa quanto foi gasto, em média, para cada chamada de inteligência artificial realizada no mês. Ela relaciona o esforço financeiro medido pela MET-05 com o volume de utilização medido pela MET-01, permitindo comparar períodos e empresas de tamanhos diferentes em uma unidade comum: dólares por chamada.
+
+O numerador é obtido de `ai_billing.csv`, utilizando `billing_month`, `company_id`, `total_cost`, `currency` e o campo derivado `total_cost_usd`, já convertido e reconciliado na MET-05. O denominador é obtido de `ai_usage_logs.csv`, por meio de `timestamp`, `company_id` e `request_count`, já consolidado na MET-01. A coluna `company_id` de `companies.csv` sustenta o universo completo de empresas e meses compartilhado pelas duas métricas.
+
+A fórmula é `MET-06 = SUM(total_cost_usd) / SUM(request_count)`, sempre com o mesmo mês e escopo no numerador e no denominador. O resultado global utiliza o custo global dividido pelas chamadas globais; não é a média simples dos custos por chamada das empresas, pois isso daria o mesmo peso a empresas com volumes muito diferentes. Da mesma forma, não se calcula uma média por linha do faturamento ou dos logs.
+
+Quando o total de chamadas é zero, o resultado recebe `NA` com status “N/A — SEM CHAMADAS”, evitando divisão por zero. Se houver chamadas, mas a empresa não possuir lançamentos de faturamento no mês, o resultado também recebe `NA`, agora por cobertura financeira insuficiente; o custo ausente não é tratado como custo zero por chamada. Custos e chamadas permanecem com a precisão original, sendo o arredondamento aplicado somente na tabela de apresentação.
+
+```{r met_06, echo=FALSE}
+# -------------------------------------------------------------------------
+# Associação dos componentes calculados nas MET-05 e MET-01
+# -------------------------------------------------------------------------
+
+componentes_met_06 <- met_05 |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_06_custo_total_usd = met_05_custo_total_usd,
+    met_05_status,
+    met_05_lancamentos_faturamento
+  ) |>
+  inner_join(
+    met_01 |>
+      select(
+        escopo,
+        company_id,
+        ano_mes,
+        met_06_total_chamadas = met_01_chamadas_ia
+      ),
+    by = c("escopo", "company_id", "ano_mes")
+  )
+
+# As duas métricas de origem precisam cobrir exatamente os mesmos escopos.
+if (nrow(componentes_met_06) != nrow(met_01) ||
+    nrow(componentes_met_06) != nrow(met_05)) {
+  stop(
+    "A MET-01 e a MET-05 não possuem a mesma cobertura de escopo e período.",
+    call. = FALSE
+  )
+}
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-06 por empresa e no escopo global
+# -------------------------------------------------------------------------
+
+met_06 <- componentes_met_06 |>
+  mutate(
+    met_06_custo_por_chamada_usd = case_when(
+      met_06_total_chamadas <= 0 ~ NA_real_,
+      escopo == "EMPRESA" & met_05_lancamentos_faturamento == 0 ~ NA_real_,
+      TRUE ~ met_06_custo_total_usd / met_06_total_chamadas
+    ),
+    met_06_status = case_when(
+      met_06_total_chamadas <= 0 ~ "N/A — SEM CHAMADAS",
+      escopo == "EMPRESA" & met_05_lancamentos_faturamento == 0 ~
+        "N/A — SEM LANÇAMENTOS DE FATURAMENTO",
+      met_05_status == "CALCULADO" ~ "CALCULADO",
+      TRUE ~ "N/A — COBERTURA FINANCEIRA INSUFICIENTE"
+    )
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_06_custo_total_usd,
+    met_06_total_chamadas,
+    met_06_custo_por_chamada_usd,
+    met_06_status
+  ) |>
+  arrange(ano_mes, escopo, company_id)
+
+met_06_empresa <- met_06 |>
+  filter(escopo == "EMPRESA")
+
+met_06_global <- met_06 |>
+  filter(escopo == "GLOBAL")
+
+# -------------------------------------------------------------------------
+# Validação e reconciliação da métrica
+# -------------------------------------------------------------------------
+
+resultados_met_06_calculados <- met_06 |>
+  filter(met_06_status == "CALCULADO") |>
+  pull(met_06_custo_por_chamada_usd)
+
+if (anyNA(resultados_met_06_calculados) ||
+    any(!is.finite(resultados_met_06_calculados)) ||
+    any(resultados_met_06_calculados < 0)) {
+  stop("A MET-06 produziu custos por chamada inválidos.", call. = FALSE)
+}
+
+# Resultados não calculáveis devem permanecer como NA, e não como zero.
+if (any(
+  met_06$met_06_status != "CALCULADO" &
+    !is.na(met_06$met_06_custo_por_chamada_usd)
+)) {
+  stop("A MET-06 atribuiu valor a um escopo sem cobertura suficiente.",
+       call. = FALSE)
+}
+
+# Recalcula a razão para confirmar os resultados marcados como calculados.
+reconciliacao_met_06 <- met_06 |>
+  filter(met_06_status == "CALCULADO") |>
+  mutate(
+    valor_recalculado =
+      met_06_custo_total_usd / met_06_total_chamadas,
+    diferenca = met_06_custo_por_chamada_usd - valor_recalculado
+  )
+
+if (any(abs(reconciliacao_met_06$diferenca) > 1e-12)) {
+  stop("A MET-06 não reconcilia com seus componentes de custo e chamadas.",
+       call. = FALSE)
+}
+
+# Apresenta os componentes e o custo global por chamada de cada mês.
+met_06_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    custo_total = scales::dollar(
+      met_06_custo_total_usd,
+      accuracy = 0.01,
+      prefix = "US$ ",
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    chamadas = scales::number(
+      met_06_total_chamadas,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    custo_por_chamada = if_else(
+      is.na(met_06_custo_por_chamada_usd),
+      "Não se aplica",
+      scales::dollar(
+        met_06_custo_por_chamada_usd,
+        accuracy = 0.000001,
+        prefix = "US$ ",
+        big.mark = ".",
+        decimal.mark = ","
+      )
+    )
+  ) |>
+  knitr::kable(
+    caption = "MET-06 — Custo por chamada no escopo global",
+    col.names = c(
+      "Mês",
+      "Custo total",
+      "Chamadas",
+      "Custo por chamada"
+    )
+  )
+```
+
+## MET-07: Utilização do orçamento
+
+Explicação: A MET-07 mede qual percentual do orçamento mensal destinado à inteligência artificial foi consumido pelo custo realizado. Ela permite identificar folga orçamentária, aproximação do limite e situações de estouro: resultados abaixo de 100% indicam consumo parcial do orçamento, 100% indica consumo integral e valores acima de 100% indicam que o gasto superou o valor planejado.
+
+O numerador utiliza `ai_billing.csv`, por meio de `billing_month`, `company_id`, `cost_center`, `total_cost`, `currency` e do campo derivado `total_cost_usd`, já consolidado na MET-05. O denominador utiliza `ai_budgets.csv`: `company_id` e `cost_center` identificam o escopo orçamentário; `year` e `month` formam `ano_mes`; e `budget_amount`, preservado como `budget_amount_original`, fornece `budget_amount_usd`. A coluna `company_id` de `companies.csv` mantém o universo completo de empresas.
+
+A fórmula é `MET-07 = SUM(total_cost_usd) / SUM(budget_amount_usd) × 100`, considerando exatamente o mesmo mês e empresa. O global é calculado pela soma de todos os custos dividida pela soma de todos os orçamentos, e não pela média das taxas empresariais. Conforme a decisão funcional registrada no contrato, `budget_amount` já é interpretado como USD; como `ai_budgets.csv` não possui coluna de moeda, nenhuma PTAX é aplicada novamente ao orçamento.
+
+Antes do cálculo, a chave natural do orçamento — empresa, centro de custo, ano e mês — já foi validada como única. O código também verifica se todo centro de custo preenchido no faturamento possui correspondência no orçamento do mesmo mês. Lançamentos sem `cost_center` continuam incluídos no custo total da empresa, pois removê-los subestimaria o gasto, mas sua quantidade e seu valor são registrados como limitação do detalhamento por centro. Orçamento ausente, inválido ou igual a zero produz `NA` com status explicativo; uma taxa superior a 100% é válida e representa estouro orçamentário.
+
+```{r met_07, echo=FALSE}
+# -------------------------------------------------------------------------
+# Cobertura dos centros de custo utilizados no cruzamento financeiro
+# -------------------------------------------------------------------------
+
+pares_orcamento <- ai_budgets_usd |>
+  distinct(company_id, ano_mes, cost_center)
+
+centros_faturados_sem_orcamento <- ai_billing_usd |>
+  filter(!is.na(cost_center)) |>
+  distinct(company_id, ano_mes, cost_center) |>
+  anti_join(
+    pares_orcamento,
+    by = c("company_id", "ano_mes", "cost_center")
+  )
+
+if (nrow(centros_faturados_sem_orcamento) > 0L) {
+  stop(
+    paste0(
+      "A MET-07 encontrou ", nrow(centros_faturados_sem_orcamento),
+      " combinações empresa-mês-centro faturadas sem orçamento correspondente."
+    ),
+    call. = FALSE
+  )
+}
+
+# Registra a parcela do faturamento sem centro de custo para auditoria.
+met_07_custos_sem_centro <- ai_billing_usd |>
+  group_by(company_id, ano_mes) |>
+  summarise(
+    met_07_lancamentos_sem_centro = sum(is.na(cost_center)),
+    met_07_custo_sem_centro_usd = sum(
+      total_cost_usd[is.na(cost_center)]
+    ),
+    .groups = "drop"
+  )
+
+# -------------------------------------------------------------------------
+# Orçamento consolidado por empresa e mês
+# -------------------------------------------------------------------------
+
+orcamento_empresa_mes <- ai_budgets_usd |>
+  group_by(company_id, ano_mes) |>
+  summarise(
+    met_07_orcamento_total_usd = sum(budget_amount_usd),
+    met_07_centros_orcados = n_distinct(cost_center),
+    .groups = "drop"
+  )
+
+if (anyNA(orcamento_empresa_mes$met_07_orcamento_total_usd) ||
+    any(!is.finite(orcamento_empresa_mes$met_07_orcamento_total_usd)) ||
+    any(orcamento_empresa_mes$met_07_orcamento_total_usd <= 0)) {
+  stop("A MET-07 encontrou orçamentos mensais inválidos.", call. = FALSE)
+}
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-07 por empresa e mês
+# -------------------------------------------------------------------------
+
+met_07_empresa <- met_05_empresa |>
+  transmute(
+    escopo,
+    company_id,
+    ano_mes,
+    met_07_custo_total_usd = met_05_custo_total_usd
+  ) |>
+  left_join(
+    orcamento_empresa_mes,
+    by = c("company_id", "ano_mes")
+  ) |>
+  left_join(
+    met_07_custos_sem_centro,
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    met_07_centros_orcados = replace_na(met_07_centros_orcados, 0L),
+    met_07_lancamentos_sem_centro = replace_na(
+      met_07_lancamentos_sem_centro,
+      0L
+    ),
+    met_07_custo_sem_centro_usd = replace_na(
+      met_07_custo_sem_centro_usd,
+      0
+    ),
+    met_07_utilizacao_orcamento_percentual = case_when(
+      is.na(met_07_orcamento_total_usd) ~ NA_real_,
+      met_07_orcamento_total_usd <= 0 ~ NA_real_,
+      TRUE ~ met_07_custo_total_usd / met_07_orcamento_total_usd * 100
+    ),
+    met_07_status = case_when(
+      is.na(met_07_orcamento_total_usd) ~ "N/A — ORÇAMENTO AUSENTE",
+      met_07_orcamento_total_usd <= 0 ~ "N/A — ORÇAMENTO INVÁLIDO OU ZERO",
+      TRUE ~ "CALCULADO"
+    )
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_07_custo_total_usd,
+    met_07_orcamento_total_usd,
+    met_07_utilizacao_orcamento_percentual,
+    met_07_centros_orcados,
+    met_07_lancamentos_sem_centro,
+    met_07_custo_sem_centro_usd,
+    met_07_status
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-07 no escopo global
+# -------------------------------------------------------------------------
+
+met_07_global <- met_07_empresa |>
+  group_by(ano_mes) |>
+  summarise(
+    empresas_sem_orcamento = sum(is.na(met_07_orcamento_total_usd)),
+    met_07_custo_total_usd = sum(met_07_custo_total_usd),
+    orcamento_empresas_disponiveis = sum(
+      met_07_orcamento_total_usd,
+      na.rm = TRUE
+    ),
+    met_07_centros_orcados = sum(met_07_centros_orcados),
+    met_07_lancamentos_sem_centro = sum(
+      met_07_lancamentos_sem_centro
+    ),
+    met_07_custo_sem_centro_usd = sum(met_07_custo_sem_centro_usd),
+    .groups = "drop"
+  ) |>
+  mutate(
+    met_07_orcamento_total_usd = if_else(
+      empresas_sem_orcamento == 0,
+      orcamento_empresas_disponiveis,
+      NA_real_
+    ),
+    met_07_utilizacao_orcamento_percentual = if_else(
+      !is.na(met_07_orcamento_total_usd) &
+        met_07_orcamento_total_usd > 0,
+      met_07_custo_total_usd / met_07_orcamento_total_usd * 100,
+      NA_real_
+    ),
+    met_07_status = case_when(
+      empresas_sem_orcamento > 0 ~ "N/A — COBERTURA ORÇAMENTÁRIA INCOMPLETA",
+      met_07_orcamento_total_usd <= 0 ~ "N/A — ORÇAMENTO INVÁLIDO OU ZERO",
+      TRUE ~ "CALCULADO"
+    ),
+    escopo = "GLOBAL",
+    company_id = NA_character_
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_07_custo_total_usd,
+    met_07_orcamento_total_usd,
+    met_07_utilizacao_orcamento_percentual,
+    met_07_centros_orcados,
+    met_07_lancamentos_sem_centro,
+    met_07_custo_sem_centro_usd,
+    met_07_status,
+    empresas_sem_orcamento
+  )
+
+met_07 <- bind_rows(
+  met_07_empresa |>
+    mutate(empresas_sem_orcamento = NA_integer_),
+  met_07_global
+) |>
+  arrange(ano_mes, escopo, company_id)
+
+# -------------------------------------------------------------------------
+# Validação e reconciliação da métrica
+# -------------------------------------------------------------------------
+
+resultados_met_07_calculados <- met_07 |>
+  filter(met_07_status == "CALCULADO") |>
+  pull(met_07_utilizacao_orcamento_percentual)
+
+if (anyNA(resultados_met_07_calculados) ||
+    any(!is.finite(resultados_met_07_calculados)) ||
+    any(resultados_met_07_calculados < 0)) {
+  stop("A MET-07 produziu percentuais inválidos.", call. = FALSE)
+}
+
+# Resultados não calculáveis devem permanecer como NA.
+if (any(
+  met_07$met_07_status != "CALCULADO" &
+    !is.na(met_07$met_07_utilizacao_orcamento_percentual)
+)) {
+  stop("A MET-07 atribuiu valor a um orçamento ausente ou inválido.",
+       call. = FALSE)
+}
+
+# Confere o numerador com o custo total calculado na MET-05.
+reconciliacao_met_07_met_05 <- met_07 |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    custo_met_07 = met_07_custo_total_usd
+  ) |>
+  left_join(
+    met_05 |>
+      select(
+        escopo,
+        company_id,
+        ano_mes,
+        custo_met_05 = met_05_custo_total_usd
+      ),
+    by = c("escopo", "company_id", "ano_mes")
+  )
+
+if (anyNA(reconciliacao_met_07_met_05$custo_met_05) ||
+    any(abs(
+      reconciliacao_met_07_met_05$custo_met_07 -
+        reconciliacao_met_07_met_05$custo_met_05
+    ) > 1e-8)) {
+  stop("O numerador da MET-07 não reconcilia com a MET-05.",
+       call. = FALSE)
+}
+
+# Apresenta numerador, denominador e utilização global de cada mês.
+met_07_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    custo_total = scales::dollar(
+      met_07_custo_total_usd,
+      accuracy = 0.01,
+      prefix = "US$ ",
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    orcamento_total = if_else(
+      is.na(met_07_orcamento_total_usd),
+      "Não se aplica",
+      scales::dollar(
+        met_07_orcamento_total_usd,
+        accuracy = 0.01,
+        prefix = "US$ ",
+        big.mark = ".",
+        decimal.mark = ","
+      )
+    ),
+    utilizacao = if_else(
+      is.na(met_07_utilizacao_orcamento_percentual),
+      "Não se aplica",
+      paste0(
+        scales::number(
+          met_07_utilizacao_orcamento_percentual,
+          accuracy = 0.01,
+          decimal.mark = ","
+        ),
+        "%"
+      )
+    )
+  ) |>
+  knitr::kable(
+    caption = "MET-07 — Utilização do orçamento no escopo global",
+    col.names = c(
+      "Mês",
+      "Custo total",
+      "Orçamento total",
+      "Utilização"
+    )
+  )
+```
+
+## MET-08: Composição do custo
+
+Explicação: A MET-08 descreve como o custo total de inteligência artificial está distribuído entre ferramentas e modelos. Diferentemente das métricas anteriores, seu principal resultado não é apenas um número: é a `base_composicao_custo`, na qual cada linha representa um componente formado por empresa, mês, ferramenta e modelo. Essa estrutura permite identificar quais soluções concentram o gasto e calcular a participação de cada componente no custo mensal.
+
+A fonte financeira é `ai_billing.csv`, utilizando `billing_month`, `company_id`, `ai_tool_id`, `model_id` e o campo derivado `total_cost_usd`. De `ai_tools.csv`, são utilizados `ai_tool_id`, `tool_name` e `licensing_type` para identificar a ferramenta e o tipo de cobrança. De `ai_models.csv`, são utilizados `ai_tool_id`, `model_id` e `model_name`. Para o detalhamento informativo das assinaturas, `ai_licenses.csv` fornece `company_id`, `employee_id`, `ai_tool_id`, `license_status`, `assigned_date` e `expiration_date`.
+
+Para cada componente, a fórmula da participação é `custo do componente em USD / custo total do mesmo escopo e mês × 100`. As participações são calculadas dentro de cada empresa e também no escopo global; empresas diferentes nunca são misturadas para produzir a participação empresarial. O custo de assinatura pode ser dividido pela quantidade de licenças elegíveis apenas como informação auxiliar, sem modificar ou redistribuir o total faturado.
+
+Quando `model_id` está ausente, o custo continua associado à ferramenta e é classificado como “Não alocado por modelo”. Essa situação é esperada principalmente em cobranças por assinatura e não deve ser interpretada como ausência de ferramenta ou custo inválido. Para permitir que a base final de indicadores contenha um resumo escalar da MET-08, este codechunk calcula também o custo sem modelo identificado e sua participação no custo total. Meses sem custo recebem `NA` para o percentual, pois não existe total contra o qual calcular uma composição.
+
+```{r met_08, echo=FALSE}
+# -------------------------------------------------------------------------
+# Resumo dos componentes por escopo e mês
+# -------------------------------------------------------------------------
+
+resumo_componentes_met_08 <- base_composicao_custo |>
+  group_by(escopo, company_id, ano_mes) |>
+  summarise(
+    met_08_custo_com_modelo_usd = sum(
+      custo_usd[!is.na(model_id_original)]
+    ),
+    met_08_custo_sem_modelo_usd = sum(
+      custo_usd[is.na(model_id_original)]
+    ),
+    met_08_quantidade_componentes = n(),
+    met_08_ferramentas_com_custo = n_distinct(ai_tool_id),
+    met_08_modelos_identificados = n_distinct(
+      model_id_original,
+      na.rm = TRUE
+    ),
+    .groups = "drop"
+  )
+
+# A MET-05 fornece o universo completo e o total financeiro reconciliado.
+met_08 <- met_05 |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_08_custo_total_usd = met_05_custo_total_usd
+  ) |>
+  left_join(
+    resumo_componentes_met_08,
+    by = c("escopo", "company_id", "ano_mes")
+  ) |>
+  mutate(
+    across(
+      c(
+        met_08_custo_com_modelo_usd,
+        met_08_custo_sem_modelo_usd,
+        met_08_quantidade_componentes,
+        met_08_ferramentas_com_custo,
+        met_08_modelos_identificados
+      ),
+      ~ replace_na(.x, 0)
+    ),
+    met_08_custo_sem_modelo_percentual = if_else(
+      met_08_custo_total_usd > 0,
+      met_08_custo_sem_modelo_usd / met_08_custo_total_usd * 100,
+      NA_real_
+    ),
+    met_08_status = if_else(
+      met_08_custo_total_usd > 0,
+      "CALCULADO",
+      "N/A — SEM CUSTO FATURADO"
+    )
+  ) |>
+  arrange(ano_mes, escopo, company_id)
+
+met_08_empresa <- met_08 |>
+  filter(escopo == "EMPRESA")
+
+met_08_global <- met_08 |>
+  filter(escopo == "GLOBAL")
+
+# -------------------------------------------------------------------------
+# Validação e reconciliação da métrica
+# -------------------------------------------------------------------------
+
+# Custos com e sem modelo precisam recompor exatamente o custo total.
+reconciliacao_met_08 <- met_08 |>
+  mutate(
+    custo_componentes =
+      met_08_custo_com_modelo_usd + met_08_custo_sem_modelo_usd,
+    diferenca = custo_componentes - met_08_custo_total_usd
+  )
+
+if (any(abs(reconciliacao_met_08$diferenca) > 1e-8)) {
+  stop("A MET-08 não reconcilia com o custo total da MET-05.",
+       call. = FALSE)
+}
+
+percentuais_met_08_calculados <- met_08 |>
+  filter(met_08_status == "CALCULADO") |>
+  pull(met_08_custo_sem_modelo_percentual)
+
+if (anyNA(percentuais_met_08_calculados) ||
+    any(!is.finite(percentuais_met_08_calculados)) ||
+    any(
+      percentuais_met_08_calculados < -1e-8 |
+        percentuais_met_08_calculados > 100 + 1e-8
+    )) {
+  stop("A MET-08 produziu participações sem modelo inválidas.",
+       call. = FALSE)
+}
+
+# Escopos sem custo não podem receber um percentual de composição.
+if (any(
+  met_08$met_08_status != "CALCULADO" &
+    !is.na(met_08$met_08_custo_sem_modelo_percentual)
+)) {
+  stop("A MET-08 atribuiu percentual a um escopo sem custo faturado.",
+       call. = FALSE)
+}
+
+# Revalida a soma das participações detalhadas da base de composição.
+reconciliacao_detalhe_met_08 <- base_composicao_custo |>
+  group_by(escopo, company_id, ano_mes) |>
+  summarise(
+    custo_total = sum(custo_usd),
+    soma_participacoes = sum(participacao_custo_percentual),
+    .groups = "drop"
+  )
+
+if (anyNA(reconciliacao_detalhe_met_08$soma_participacoes) ||
+    any(abs(
+      reconciliacao_detalhe_met_08$soma_participacoes - 100
+    ) > 1e-8)) {
+  stop("O detalhamento da MET-08 não totaliza 100% por escopo e mês.",
+       call. = FALSE)
+}
+
+# Apresenta o componente sem modelo no escopo global de cada mês.
+met_08_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    custo_total = scales::dollar(
+      met_08_custo_total_usd,
+      accuracy = 0.01,
+      prefix = "US$ ",
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    custo_sem_modelo = scales::dollar(
+      met_08_custo_sem_modelo_usd,
+      accuracy = 0.01,
+      prefix = "US$ ",
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    participacao_sem_modelo = if_else(
+      is.na(met_08_custo_sem_modelo_percentual),
+      "Não se aplica",
+      paste0(
+        scales::number(
+          met_08_custo_sem_modelo_percentual,
+          accuracy = 0.01,
+          decimal.mark = ","
+        ),
+        "%"
+      )
+    ),
+    componentes = scales::number(
+      met_08_quantidade_componentes,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    )
+  ) |>
+  knitr::kable(
+    caption = "MET-08 — Componente de custo sem modelo no escopo global",
+    col.names = c(
+      "Mês",
+      "Custo total",
+      "Sem modelo",
+      "Participação sem modelo",
+      "Componentes"
+    )
+  )
+```
+
+## MET-09: Uso fora de política
+
+Explicação: A MET-09 mede a proporção de chamadas de inteligência artificial realizadas sem uma autorização válida, permitindo identificar uso de ferramentas fora das regras definidas pela empresa. O indicador é ponderado por `request_count`, pois cada linha do arquivo de uso pode representar várias chamadas. A fórmula é: `chamadas fora de política / total de chamadas × 100`. Além do percentual, são preservados o número absoluto de chamadas fora de política e uma decomposição dos motivos da classificação.
+
+São utilizadas as colunas `timestamp`, `company_id`, `department_id`, `ai_tool_id` e `request_count` de `ai_usage_logs.csv`. A data e hora determinam o mês e permitem verificar se a aprovação já era válida quando ocorreu o uso; empresa, departamento e ferramenta identificam a regra aplicável; e `request_count` fornece o peso do registro. De `approved_ai_tools.csv`, são usadas `company_id`, `ai_tool_id`, `approval_status`, `approval_date` e `allowed_departments` para verificar a existência da aprovação, seu status, sua vigência inicial e os departamentos autorizados. De `departments.csv`, são usadas `company_id`, `department_id` e `department_name`, pois a permissão é registrada por nome de departamento. A comparação dos nomes ignora maiúsculas, acentos e espaços excedentes, e aceita listas separadas por vírgula ou ponto e vírgula.
+
+Uma chamada somente é considerada autorizada quando existe a combinação `company_id + ai_tool_id`, o status é `Aprovado`, `approval_date` é anterior ou igual à data da chamada e o departamento consta explicitamente em `allowed_departments`, ou a regra contém `Todos os departamentos`. Na ausência de qualquer uma dessas evidências, a chamada é classificada como fora de política. Essa é uma regra conservadora: a tabela de aprovações representa o estado disponível e não possui data final nem histórico de alterações de status. Portanto, o resultado é uma avaliação operacional com as informações existentes, não uma reconstrução integral de todas as políticas históricas.
+
+```{r met_09, echo=FALSE}
+# -------------------------------------------------------------------------
+# Funções auxiliares para comparar as permissões departamentais
+# -------------------------------------------------------------------------
+
+# Normaliza textos para evitar divergências causadas somente por acentos,
+# maiúsculas, espaços ou pontuação utilizada como separador da lista.
+normalizar_texto_politica <- function(x) {
+  x |>
+    as.character() |>
+    iconv(from = "UTF-8", to = "ASCII//TRANSLIT") |>
+    str_to_lower() |>
+    str_squish()
+}
+
+# A lista textual é expandida uma única vez. Isso evita repetir a separação
+# dos mesmos textos para cada uma das linhas da base de uso.
+permissoes_explicitas_met_09 <- approved_ai_tools |>
+  filter(!is.na(allowed_departments)) |>
+  transmute(
+    company_id,
+    ai_tool_id,
+    departamento_permitido = str_split(
+      allowed_departments,
+      "\\s*[,;]\\s*"
+    )
+  ) |>
+  unnest_longer(departamento_permitido) |>
+  mutate(
+    departamento_permitido = normalizar_texto_politica(
+      departamento_permitido
+    )
+  )
+
+# Associa as permissões nominais aos IDs departamentais da empresa. A regra
+# geral "Todos os departamentos" é expandida para os departamentos existentes.
+regras_departamento_met_09 <- bind_rows(
+  permissoes_explicitas_met_09 |>
+    filter(departamento_permitido != "todos os departamentos") |>
+    inner_join(
+      departments |>
+        transmute(
+          company_id,
+          department_id,
+          departamento_permitido = normalizar_texto_politica(
+            department_name
+          )
+        ),
+      by = c("company_id", "departamento_permitido")
+    ) |>
+    select(company_id, ai_tool_id, department_id),
+  permissoes_explicitas_met_09 |>
+    filter(departamento_permitido == "todos os departamentos") |>
+    select(company_id, ai_tool_id) |>
+    inner_join(
+      departments |>
+        select(company_id, department_id),
+      by = "company_id",
+      relationship = "many-to-many"
+    )
+) |>
+  distinct(company_id, ai_tool_id, department_id) |>
+  mutate(met_09_departamento_permitido = TRUE)
+
+# -------------------------------------------------------------------------
+# Classificação de cada registro de uso
+# -------------------------------------------------------------------------
+
+# O relacionamento com departments inclui company_id para impedir que um ID
+# departamental de outra empresa seja usado na avaliação da política.
+uso_classificado_met_09 <- ai_usage_logs_periodo |>
+  left_join(
+    departments |>
+      select(company_id, department_id, department_name),
+    by = c("company_id", "department_id")
+  ) |>
+  left_join(
+    approved_ai_tools |>
+      select(
+        company_id,
+        ai_tool_id,
+        approval_status,
+        approval_date,
+        allowed_departments
+      ),
+    by = c("company_id", "ai_tool_id")
+  ) |>
+  left_join(
+    regras_departamento_met_09,
+    by = c("company_id", "ai_tool_id", "department_id")
+  ) |>
+  mutate(
+    met_09_possui_registro_aprovacao = !is.na(approval_status),
+    met_09_aprovacao_valida =
+      met_09_possui_registro_aprovacao &
+      approval_status == "Aprovado" &
+      !is.na(approval_date) &
+      approval_date <= as.Date(timestamp),
+    met_09_departamento_permitido = replace_na(
+      met_09_departamento_permitido,
+      FALSE
+    ),
+    met_09_uso_autorizado =
+      met_09_aprovacao_valida & met_09_departamento_permitido,
+    met_09_motivo = case_when(
+      met_09_uso_autorizado ~ "USO AUTORIZADO",
+      !met_09_aprovacao_valida ~
+        "SEM REGISTRO, STATUS OU DATA DE APROVACAO VALIDA",
+      TRUE ~ "DEPARTAMENTO AUSENTE OU NAO PERMITIDO"
+    )
+  )
+
+# -------------------------------------------------------------------------
+# Componentes da MET-09 por empresa e mês
+# -------------------------------------------------------------------------
+
+componentes_met_09_empresa <- uso_classificado_met_09 |>
+  group_by(company_id, ano_mes) |>
+  summarise(
+    met_09_total_chamadas = sum(request_count),
+    met_09_chamadas_autorizadas = sum(
+      request_count[met_09_uso_autorizado]
+    ),
+    met_09_chamadas_fora_politica = sum(
+      request_count[!met_09_uso_autorizado]
+    ),
+    met_09_sem_aprovacao_valida = sum(
+      request_count[!met_09_aprovacao_valida]
+    ),
+    met_09_sem_registro_aprovacao = sum(
+      request_count[!met_09_possui_registro_aprovacao]
+    ),
+    met_09_departamento_nao_permitido = sum(
+      request_count[
+        met_09_aprovacao_valida & !met_09_departamento_permitido
+      ]
+    ),
+    .groups = "drop"
+  )
+
+met_09_empresa <- universo_empresa_mes |>
+  left_join(
+    componentes_met_09_empresa,
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    across(
+      starts_with("met_09_"),
+      ~ replace_na(.x, 0)
+    ),
+    met_09_uso_fora_politica_percentual = if_else(
+      met_09_total_chamadas > 0,
+      met_09_chamadas_fora_politica / met_09_total_chamadas * 100,
+      NA_real_
+    ),
+    met_09_status = if_else(
+      met_09_total_chamadas > 0,
+      "CALCULADO",
+      "N/A — SEM CHAMADAS"
+    ),
+    escopo = "EMPRESA"
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_09_chamadas_autorizadas,
+    met_09_chamadas_fora_politica,
+    met_09_total_chamadas,
+    met_09_uso_fora_politica_percentual,
+    met_09_sem_aprovacao_valida,
+    met_09_sem_registro_aprovacao,
+    met_09_departamento_nao_permitido,
+    met_09_status
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-09 no escopo global
+# -------------------------------------------------------------------------
+
+met_09_global <- met_09_empresa |>
+  group_by(ano_mes) |>
+  summarise(
+    across(
+      c(
+        met_09_chamadas_autorizadas,
+        met_09_chamadas_fora_politica,
+        met_09_total_chamadas,
+        met_09_sem_aprovacao_valida,
+        met_09_sem_registro_aprovacao,
+        met_09_departamento_nao_permitido
+      ),
+      sum
+    ),
+    .groups = "drop"
+  ) |>
+  mutate(
+    met_09_uso_fora_politica_percentual = if_else(
+      met_09_total_chamadas > 0,
+      met_09_chamadas_fora_politica / met_09_total_chamadas * 100,
+      NA_real_
+    ),
+    met_09_status = if_else(
+      met_09_total_chamadas > 0,
+      "CALCULADO",
+      "N/A — SEM CHAMADAS"
+    ),
+    escopo = "GLOBAL",
+    company_id = NA_character_
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_09_chamadas_autorizadas,
+    met_09_chamadas_fora_politica,
+    met_09_total_chamadas,
+    met_09_uso_fora_politica_percentual,
+    met_09_sem_aprovacao_valida,
+    met_09_sem_registro_aprovacao,
+    met_09_departamento_nao_permitido,
+    met_09_status
+  )
+
+met_09 <- bind_rows(met_09_empresa, met_09_global) |>
+  arrange(ano_mes, escopo, company_id)
+
+# -------------------------------------------------------------------------
+# Validações e reconciliação
+# -------------------------------------------------------------------------
+
+# As categorias principais devem particionar o total sem sobreposição.
+if (any(
+  met_09$met_09_chamadas_autorizadas +
+    met_09$met_09_chamadas_fora_politica !=
+    met_09$met_09_total_chamadas
+)) {
+  stop("A MET-09 não reconcilia chamadas autorizadas e fora de política.",
+       call. = FALSE)
+}
+
+# Os dois motivos de não autorização são categorias disjuntas. Já a coluna
+# sem registro é apenas um subconjunto do motivo sem aprovação válida.
+if (any(
+  met_09$met_09_sem_aprovacao_valida +
+    met_09$met_09_departamento_nao_permitido !=
+    met_09$met_09_chamadas_fora_politica
+) || any(
+  met_09$met_09_sem_registro_aprovacao >
+    met_09$met_09_sem_aprovacao_valida
+)) {
+  stop("A decomposição dos motivos da MET-09 não foi reconciliada.",
+       call. = FALSE)
+}
+
+if (any(
+  !is.na(met_09$met_09_uso_fora_politica_percentual) &
+    (met_09$met_09_uso_fora_politica_percentual < -1e-8 |
+       met_09$met_09_uso_fora_politica_percentual > 100 + 1e-8)
+)) {
+  stop("A MET-09 produziu percentual fora do intervalo de 0% a 100%.",
+       call. = FALSE)
+}
+
+# O total global é comparado com a MET-01, que utiliza a mesma fonte de uso.
+reconciliacao_met_09 <- met_09_global |>
+  select(ano_mes, met_09_total_chamadas) |>
+  left_join(
+    met_01_global |>
+      select(ano_mes, met_01_chamadas_ia),
+    by = "ano_mes"
+  ) |>
+  mutate(
+    diferenca = met_09_total_chamadas - met_01_chamadas_ia
+  )
+
+if (anyNA(reconciliacao_met_09$met_01_chamadas_ia) ||
+    any(reconciliacao_met_09$diferenca != 0)) {
+  stop("O total de chamadas da MET-09 não reconcilia com a MET-01.",
+       call. = FALSE)
+}
+
+# Apresenta o resultado global mensal e os dois motivos disjuntos.
+met_09_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    fora_politica = scales::number(
+      met_09_chamadas_fora_politica,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    percentual = if_else(
+      is.na(met_09_uso_fora_politica_percentual),
+      "Não se aplica",
+      paste0(
+        scales::number(
+          met_09_uso_fora_politica_percentual,
+          accuracy = 0.01,
+          decimal.mark = ","
+        ),
+        "%"
+      )
+    ),
+    sem_aprovacao_valida = scales::number(
+      met_09_sem_aprovacao_valida,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    departamento_nao_permitido = scales::number(
+      met_09_departamento_nao_permitido,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    total_chamadas = scales::number(
+      met_09_total_chamadas,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    )
+  ) |>
+  knitr::kable(
+    caption = "MET-09 — Uso global de IA fora de política",
+    col.names = c(
+      "Mês",
+      "Fora de política",
+      "Percentual",
+      "Sem aprovação válida",
+      "Departamento não permitido",
+      "Total de chamadas"
+    )
+  )
+
+
+```
+
+## MET-10: Eventos de segurança por 10 mil chamadas
+
+Explicação: A MET-10 representa a frequência de eventos de segurança associados ao uso de inteligência artificial em relação ao volume de utilização. A padronização por 10 mil chamadas permite comparar empresas e meses com quantidades de uso diferentes. A fórmula é: `quantidade de eventos de segurança distintos / total de chamadas × 10.000`. Um resultado igual a 0 indica que não houve eventos registrados no período com chamadas; quando não existem chamadas, a taxa não pode ser calculada e recebe o status “N/A — SEM CHAMADAS”.
+
+De `security_events.csv`, são utilizadas as colunas `event_id`, para contar eventos distintos; `timestamp`, para determinar o mês; e `company_id`, para identificar a empresa. De `ai_usage_logs.csv`, são utilizadas `timestamp`, `company_id` e `request_count`, já consolidadas pela MET-01, para obter o denominador mensal de chamadas no mesmo escopo. A coluna `company_id` de `companies.csv`, incorporada ao objeto `universo_empresa_mes`, assegura que empresas sem evento apareçam com zero e que empresas sem chamadas permaneçam identificadas como não calculáveis.
+
+A contagem considera eventos, e não incidentes. O arquivo `security_events.csv` não possui uma coluna `incident_id`; portanto, não é possível afirmar quantos incidentes distintos ocorreram, pois vários eventos poderiam estar relacionados ao mesmo incidente. Para evitar duplicidade, cada `event_id` é contado apenas uma vez dentro do período e do escopo analisados.
+
+```{r met_10, echo=FALSE}
+# -------------------------------------------------------------------------
+# Contagem de eventos distintos por empresa e mês
+# -------------------------------------------------------------------------
+
+eventos_met_10_empresa <- security_events_periodo |>
+  group_by(company_id, ano_mes) |>
+  summarise(
+    met_10_eventos_seguranca = n_distinct(event_id),
+    .groups = "drop"
+  )
+
+# O denominador é reaproveitado da MET-01 para que as duas métricas utilizem
+# exatamente a mesma definição de chamadas e o mesmo recorte temporal.
+met_10_empresa <- universo_empresa_mes |>
+  left_join(
+    eventos_met_10_empresa,
+    by = c("company_id", "ano_mes")
+  ) |>
+  left_join(
+    met_01_empresa |>
+      select(
+        company_id,
+        ano_mes,
+        met_10_total_chamadas = met_01_chamadas_ia
+      ),
+    by = c("company_id", "ano_mes")
+  ) |>
+  mutate(
+    met_10_eventos_seguranca = replace_na(
+      met_10_eventos_seguranca,
+      0L
+    ),
+    met_10_eventos_por_10_mil_chamadas = if_else(
+      met_10_total_chamadas > 0,
+      met_10_eventos_seguranca / met_10_total_chamadas * 10000,
+      NA_real_
+    ),
+    met_10_status = if_else(
+      met_10_total_chamadas > 0,
+      "CALCULADO",
+      "N/A — SEM CHAMADAS"
+    ),
+    escopo = "EMPRESA"
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_10_eventos_seguranca,
+    met_10_total_chamadas,
+    met_10_eventos_por_10_mil_chamadas,
+    met_10_status
+  )
+
+# -------------------------------------------------------------------------
+# Cálculo da MET-10 no escopo global
+# -------------------------------------------------------------------------
+
+met_10_global <- met_10_empresa |>
+  group_by(ano_mes) |>
+  summarise(
+    met_10_eventos_seguranca = sum(met_10_eventos_seguranca),
+    met_10_total_chamadas = sum(met_10_total_chamadas),
+    .groups = "drop"
+  ) |>
+  mutate(
+    met_10_eventos_por_10_mil_chamadas = if_else(
+      met_10_total_chamadas > 0,
+      met_10_eventos_seguranca / met_10_total_chamadas * 10000,
+      NA_real_
+    ),
+    met_10_status = if_else(
+      met_10_total_chamadas > 0,
+      "CALCULADO",
+      "N/A — SEM CHAMADAS"
+    ),
+    escopo = "GLOBAL",
+    company_id = NA_character_
+  ) |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    met_10_eventos_seguranca,
+    met_10_total_chamadas,
+    met_10_eventos_por_10_mil_chamadas,
+    met_10_status
+  )
+
+met_10 <- bind_rows(met_10_empresa, met_10_global) |>
+  arrange(ano_mes, escopo, company_id)
+
+# -------------------------------------------------------------------------
+# Validações e reconciliação
+# -------------------------------------------------------------------------
+
+if (anyNA(met_10$met_10_eventos_seguranca) ||
+    any(met_10$met_10_eventos_seguranca < 0) ||
+    anyNA(met_10$met_10_total_chamadas) ||
+    any(met_10$met_10_total_chamadas < 0)) {
+  stop("A MET-10 produziu contagens ausentes ou negativas.",
+       call. = FALSE)
+}
+
+if (any(
+  !is.na(met_10$met_10_eventos_por_10_mil_chamadas) &
+    (!is.finite(met_10$met_10_eventos_por_10_mil_chamadas) |
+       met_10$met_10_eventos_por_10_mil_chamadas < 0)
+)) {
+  stop("A MET-10 produziu uma taxa inválida.", call. = FALSE)
+}
+
+# Confere a contagem global com uma agregação independente da fonte original.
+reconciliacao_eventos_met_10 <- security_events_periodo |>
+  group_by(ano_mes) |>
+  summarise(
+    eventos_fonte = n_distinct(event_id),
+    .groups = "drop"
+  ) |>
+  right_join(
+    tibble(ano_mes = meses_periodo),
+    by = "ano_mes"
+  ) |>
+  mutate(eventos_fonte = replace_na(eventos_fonte, 0L)) |>
+  left_join(
+    met_10_global |>
+      select(
+        ano_mes,
+        eventos_global = met_10_eventos_seguranca,
+        chamadas_global = met_10_total_chamadas
+      ),
+    by = "ano_mes"
+  ) |>
+  left_join(
+    met_01_global |>
+      select(
+        ano_mes,
+        chamadas_met_01 = met_01_chamadas_ia
+      ),
+    by = "ano_mes"
+  ) |>
+  mutate(
+    diferenca_eventos = eventos_global - eventos_fonte,
+    diferenca_chamadas = chamadas_global - chamadas_met_01
+  )
+
+if (anyNA(reconciliacao_eventos_met_10$eventos_global) ||
+    anyNA(reconciliacao_eventos_met_10$chamadas_met_01) ||
+    any(reconciliacao_eventos_met_10$diferenca_eventos != 0) ||
+    any(reconciliacao_eventos_met_10$diferenca_chamadas != 0)) {
+  stop("A MET-10 não reconciliou eventos ou chamadas com as fontes.",
+       call. = FALSE)
+}
+
+# Apresenta os resultados globais sem arredondar os valores usados no cálculo.
+met_10_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    eventos = scales::number(
+      met_10_eventos_seguranca,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    chamadas = scales::number(
+      met_10_total_chamadas,
+      accuracy = 1,
+      big.mark = ".",
+      decimal.mark = ","
+    ),
+    eventos_por_10_mil = if_else(
+      is.na(met_10_eventos_por_10_mil_chamadas),
+      "Não se aplica",
+      scales::number(
+        met_10_eventos_por_10_mil_chamadas,
+        accuracy = 0.0001,
+        decimal.mark = ","
+      )
+    ),
+    status = met_10_status
+  ) |>
+  knitr::kable(
+    caption = "MET-10 — Eventos de segurança por 10 mil chamadas",
+    col.names = c(
+      "Mês",
+      "Eventos distintos",
+      "Chamadas",
+      "Eventos por 10 mil chamadas",
+      "Status"
+    )
+  )
+
+
+```
+
+## Construção da base de indicadores por empresa e global
+
+Explicação: Nesta etapa, os resultados das dez métricas são reunidos em uma única base analítica. A granularidade final é uma linha por `escopo + company_id + ano_mes`: no escopo empresarial, cada linha representa uma empresa em determinado mês; no escopo global, cada linha representa a consolidação de todas as empresas no mês e `company_id` permanece vazia. A coluna `company_name` facilita a leitura e recebe o valor “GLOBAL” nas linhas consolidadas.
+
+A MET-01 fornece a grade principal de chaves porque já contém todas as empresas e os 12 meses do período, além das 12 linhas globais. As demais métricas são associadas pelas mesmas chaves, sem recalcular nenhum resultado. A base preserva os numeradores, denominadores e status necessários para auditoria, além do valor principal de cada indicador. Na MET-08, a base consolidada recebe o resumo do custo sem modelo; a distribuição completa por ferramenta e modelo continua armazenada em `base_composicao_custo`, evitando duplicar linhas e alterar a granularidade mensal dos indicadores.
+
+Antes da consolidação, o código verifica se todas as métricas possuem chaves únicas e exatamente a mesma cobertura de empresa, escopo e mês. A base é construída apenas em memória neste codechunk. Sua gravação em CSV será realizada depois das validações finais e da reconciliação conjunta, para impedir a exportação de resultados incompletos ou inconsistentes.
+
+```{r indicadores_empresa_global, echo=FALSE}
+# -------------------------------------------------------------------------
+# Seleção dos resultados e componentes auditáveis de cada métrica
+# -------------------------------------------------------------------------
+
+chaves_indicadores <- c("escopo", "company_id", "ano_mes")
+
+metricas_para_consolidacao <- list(
+  MET_01 = met_01 |>
+    transmute(
+      escopo,
+      company_id,
+      ano_mes,
+      met_01_chamadas_ia,
+      met_01_status = "CALCULADO"
+    ),
+  MET_02 = met_02 |>
+    select(
+      all_of(chaves_indicadores),
+      met_02_usuarios_ativos_com_uso,
+      met_02_total_colaboradores_ativos,
+      met_02_taxa_usuarios_ativos_percentual,
+      met_02_status
+    ),
+  MET_03 = met_03 |>
+    select(
+      all_of(chaves_indicadores),
+      met_03_total_tokens,
+      met_03_total_chamadas,
+      met_03_tokens_por_chamada,
+      met_03_status
+    ),
+  MET_04 = met_04 |>
+    select(
+      all_of(chaves_indicadores),
+      met_04_chamadas_sucesso,
+      met_04_total_chamadas,
+      met_04_taxa_sucesso_percentual,
+      met_04_status
+    ),
+  MET_05 = met_05 |>
+    select(
+      all_of(chaves_indicadores),
+      met_05_custo_total_usd,
+      met_05_lancamentos_faturamento,
+      met_05_status
+    ),
+  MET_06 = met_06 |>
+    select(
+      all_of(chaves_indicadores),
+      met_06_custo_total_usd,
+      met_06_total_chamadas,
+      met_06_custo_por_chamada_usd,
+      met_06_status
+    ),
+  MET_07 = met_07 |>
+    select(
+      all_of(chaves_indicadores),
+      met_07_custo_total_usd,
+      met_07_orcamento_total_usd,
+      met_07_utilizacao_orcamento_percentual,
+      met_07_status
+    ),
+  MET_08 = met_08 |>
+    select(
+      all_of(chaves_indicadores),
+      met_08_custo_total_usd,
+      met_08_custo_com_modelo_usd,
+      met_08_custo_sem_modelo_usd,
+      met_08_custo_sem_modelo_percentual,
+      met_08_status
+    ),
+  MET_09 = met_09 |>
+    select(
+      all_of(chaves_indicadores),
+      met_09_chamadas_fora_politica,
+      met_09_total_chamadas,
+      met_09_uso_fora_politica_percentual,
+      met_09_status
+    ),
+  MET_10 = met_10 |>
+    select(
+      all_of(chaves_indicadores),
+      met_10_eventos_seguranca,
+      met_10_total_chamadas,
+      met_10_eventos_por_10_mil_chamadas,
+      met_10_status
+    )
+)
+
+# -------------------------------------------------------------------------
+# Validação da granularidade antes das associações
+# -------------------------------------------------------------------------
+
+chaves_referencia <- metricas_para_consolidacao$MET_01 |>
+  select(all_of(chaves_indicadores))
+
+iwalk(
+  metricas_para_consolidacao,
+  function(base_metrica, nome_metrica) {
+    chaves_duplicadas <- base_metrica |>
+      count(across(all_of(chaves_indicadores))) |>
+      filter(n > 1)
+
+    chaves_ausentes <- anti_join(
+      chaves_referencia,
+      base_metrica,
+      by = chaves_indicadores
+    )
+
+    chaves_excedentes <- anti_join(
+      base_metrica,
+      chaves_referencia,
+      by = chaves_indicadores
+    )
+
+    if (nrow(chaves_duplicadas) > 0 ||
+        nrow(chaves_ausentes) > 0 ||
+        nrow(chaves_excedentes) > 0) {
+      stop(
+        paste0(
+          nome_metrica,
+          " não possui a mesma granularidade e cobertura da MET-01."
+        ),
+        call. = FALSE
+      )
+    }
+  }
+)
+
+# -------------------------------------------------------------------------
+# Consolidação das dez métricas
+# -------------------------------------------------------------------------
+
+base_indicadores_empresa_mes <- reduce(
+  metricas_para_consolidacao,
+  left_join,
+  by = chaves_indicadores
+) |>
+  left_join(
+    companies |>
+      select(company_id, company_name),
+    by = "company_id"
+  ) |>
+  mutate(
+    company_name = if_else(
+      escopo == "GLOBAL",
+      "GLOBAL",
+      company_name
+    )
+  ) |>
+  relocate(escopo, company_id, company_name, ano_mes) |>
+  arrange(ano_mes, escopo, company_id)
+
+# Objetos auxiliares facilitam análises específicas sem duplicar cálculos.
+base_indicadores_por_empresa <- base_indicadores_empresa_mes |>
+  filter(escopo == "EMPRESA")
+
+base_indicadores_global <- base_indicadores_empresa_mes |>
+  filter(escopo == "GLOBAL")
+
+# -------------------------------------------------------------------------
+# Checagens estruturais da base consolidada
+# -------------------------------------------------------------------------
+
+quantidade_esperada_empresa <-
+  n_distinct(companies$company_id) * length(meses_periodo)
+quantidade_esperada_global <- length(meses_periodo)
+
+if (nrow(base_indicadores_por_empresa) != quantidade_esperada_empresa ||
+    nrow(base_indicadores_global) != quantidade_esperada_global ||
+    nrow(base_indicadores_empresa_mes) !=
+      quantidade_esperada_empresa + quantidade_esperada_global) {
+  stop(
+    "A base consolidada não possui a quantidade esperada de linhas.",
+    call. = FALSE
+  )
+}
+
+if (anyNA(base_indicadores_por_empresa$company_name) ||
+    any(base_indicadores_global$company_name != "GLOBAL")) {
+  stop("A identificação das empresas ou do escopo global está incompleta.",
+       call. = FALSE)
+}
+
+# Apresenta somente um resumo estrutural; os indicadores completos serão
+# exibidos após a validação e reconciliação final.
+tibble(
+  escopo = c("EMPRESA", "GLOBAL", "TOTAL"),
+  linhas = c(
+    nrow(base_indicadores_por_empresa),
+    nrow(base_indicadores_global),
+    nrow(base_indicadores_empresa_mes)
+  ),
+  meses = c(
+    n_distinct(base_indicadores_por_empresa$ano_mes),
+    n_distinct(base_indicadores_global$ano_mes),
+    n_distinct(base_indicadores_empresa_mes$ano_mes)
+  )
+) |>
+  knitr::kable(
+    caption = "Estrutura da base consolidada de indicadores",
+    col.names = c("Escopo", "Quantidade de linhas", "Meses")
+  )
+
+
+```
+
+## Validações finais e reconciliação
+
+Explicação: Esta etapa funciona como uma barreira de qualidade antes da gravação dos resultados. Primeiro são verificadas a unicidade da chave `escopo + company_id + ano_mes`, a presença das 18 empresas e dos 12 meses, a quantidade esperada de linhas e a identificação correta das linhas globais. Em seguida, são avaliados valores negativos, percentuais fora de seus intervalos possíveis e a coerência entre valores ausentes e os status de cálculo.
+
+As fórmulas derivadas são recalculadas a partir dos numeradores e denominadores preservados na base. Também são reconciliadas as chamadas compartilhadas pelas MET-01, MET-03, MET-04, MET-06, MET-09 e MET-10; os custos compartilhados pelas MET-05, MET-06, MET-07 e MET-08; os valores globais com a soma das empresas; e a `base_composicao_custo` com o custo total da MET-05. As participações dos componentes de custo devem totalizar 100% em todo escopo com custo positivo.
+
+Uma tabela registra o resultado de cada grupo de validações e outra apresenta os dez indicadores globais para os 12 meses. O arredondamento é aplicado somente nessa apresentação; os CSVs preservam a precisão numérica calculada. Somente se todas as verificações forem aprovadas são exportados `base_indicadores_empresa_mes.csv` e `base_composicao_custo.csv` para `caminho_saida`, a mesma pasta do arquivo R Markdown. Uma nova execução substitui as versões anteriores desses dois arquivos.
+
+```{r validacao_reconciliacao, echo=FALSE, results='asis'}
+# -------------------------------------------------------------------------
+# Funções auxiliares das validações finais
+# -------------------------------------------------------------------------
+
+tolerancia_numerica <- 1e-8
+
+valores_proximos <- function(observado, esperado,
+                             tolerancia = tolerancia_numerica) {
+  mesmas_ausencias <- identical(is.na(observado), is.na(esperado))
+
+  if (!mesmas_ausencias) {
+    return(FALSE)
+  }
+
+  posicoes_validas <- !is.na(observado)
+
+  if (!any(posicoes_validas)) {
+    return(TRUE)
+  }
+
+  diferenca <- abs(observado[posicoes_validas] - esperado[posicoes_validas])
+  escala <- pmax(1, abs(esperado[posicoes_validas]))
+
+  all(is.finite(observado[posicoes_validas])) &&
+    all(is.finite(esperado[posicoes_validas])) &&
+    all(diferenca <= tolerancia * escala)
+}
+
+validar_formula <- function(resultado, numerador, denominador,
+                            multiplicador, status) {
+  calculado <- str_starts(status, "CALCULADO")
+  esperado <- if_else(
+    denominador > 0,
+    numerador / denominador * multiplicador,
+    NA_real_
+  )
+
+  valores_proximos(resultado[calculado], esperado[calculado]) &&
+    all(is.na(resultado[!calculado]))
+}
+
+validar_faixa <- function(x, minimo = 0, maximo = Inf) {
+  all(
+    is.na(x) |
+      (is.finite(x) &
+         x >= minimo - tolerancia_numerica &
+         x <= maximo + tolerancia_numerica)
+  )
+}
+
+# -------------------------------------------------------------------------
+# Estrutura, cobertura e domínio dos resultados
+# -------------------------------------------------------------------------
+
+chaves_base_final <- base_indicadores_empresa_mes |>
+  transmute(
+    escopo,
+    company_id = coalesce(company_id, "GLOBAL"),
+    ano_mes
+  )
+
+estrutura_valida <-
+  anyDuplicated(chaves_base_final) == 0L &&
+  nrow(base_indicadores_por_empresa) ==
+    n_distinct(companies$company_id) * length(meses_periodo) &&
+  nrow(base_indicadores_global) == length(meses_periodo) &&
+  setequal(base_indicadores_empresa_mes$ano_mes, meses_periodo) &&
+  all(!is.na(base_indicadores_por_empresa$company_id)) &&
+  all(is.na(base_indicadores_global$company_id))
+
+cobertura_empresas_valida <- base_indicadores_por_empresa |>
+  count(ano_mes, name = "quantidade_empresas") |>
+  summarise(
+    aprovado =
+      n() == length(meses_periodo) &&
+      all(quantidade_empresas == n_distinct(companies$company_id))
+  ) |>
+  pull(aprovado)
+
+colunas_contagens <- c(
+  "met_01_chamadas_ia",
+  "met_02_usuarios_ativos_com_uso",
+  "met_02_total_colaboradores_ativos",
+  "met_03_total_tokens",
+  "met_03_total_chamadas",
+  "met_04_chamadas_sucesso",
+  "met_04_total_chamadas",
+  "met_05_lancamentos_faturamento",
+  "met_06_total_chamadas",
+  "met_09_chamadas_fora_politica",
+  "met_09_total_chamadas",
+  "met_10_eventos_seguranca",
+  "met_10_total_chamadas"
+)
+
+contagens_validas <- base_indicadores_empresa_mes |>
+  select(all_of(colunas_contagens)) |>
+  summarise(
+    aprovado = all(
+      if_all(everything(), ~ !is.na(.x) & is.finite(.x) & .x >= 0)
+    )
+  ) |>
+  pull(aprovado)
+
+custos_validos <- base_indicadores_empresa_mes |>
+  select(matches("_custo.*_usd$|_orcamento_total_usd$")) |>
+  summarise(
+    aprovado = all(
+      if_all(everything(), ~ is.na(.x) | (is.finite(.x) & .x >= 0))
+    )
+  ) |>
+  pull(aprovado)
+
+percentuais_validos <-
+  validar_faixa(
+    base_indicadores_empresa_mes$met_02_taxa_usuarios_ativos_percentual,
+    0, 100
+  ) &&
+  validar_faixa(
+    base_indicadores_empresa_mes$met_04_taxa_sucesso_percentual,
+    0, 100
+  ) &&
+  validar_faixa(
+    base_indicadores_empresa_mes$met_07_utilizacao_orcamento_percentual,
+    0, Inf
+  ) &&
+  validar_faixa(
+    base_indicadores_empresa_mes$met_08_custo_sem_modelo_percentual,
+    0, 100
+  ) &&
+  validar_faixa(
+    base_indicadores_empresa_mes$met_09_uso_fora_politica_percentual,
+    0, 100
+  ) &&
+  validar_faixa(
+    base_indicadores_empresa_mes$met_10_eventos_por_10_mil_chamadas,
+    0, Inf
+  )
+
+# -------------------------------------------------------------------------
+# Recálculo independente das fórmulas derivadas
+# -------------------------------------------------------------------------
+
+formulas_validas <-
+  validar_formula(
+    base_indicadores_empresa_mes$met_02_taxa_usuarios_ativos_percentual,
+    base_indicadores_empresa_mes$met_02_usuarios_ativos_com_uso,
+    base_indicadores_empresa_mes$met_02_total_colaboradores_ativos,
+    100,
+    base_indicadores_empresa_mes$met_02_status
+  ) &&
+  validar_formula(
+    base_indicadores_empresa_mes$met_03_tokens_por_chamada,
+    base_indicadores_empresa_mes$met_03_total_tokens,
+    base_indicadores_empresa_mes$met_03_total_chamadas,
+    1,
+    base_indicadores_empresa_mes$met_03_status
+  ) &&
+  validar_formula(
+    base_indicadores_empresa_mes$met_04_taxa_sucesso_percentual,
+    base_indicadores_empresa_mes$met_04_chamadas_sucesso,
+    base_indicadores_empresa_mes$met_04_total_chamadas,
+    100,
+    base_indicadores_empresa_mes$met_04_status
+  ) &&
+  validar_formula(
+    base_indicadores_empresa_mes$met_06_custo_por_chamada_usd,
+    base_indicadores_empresa_mes$met_06_custo_total_usd,
+    base_indicadores_empresa_mes$met_06_total_chamadas,
+    1,
+    base_indicadores_empresa_mes$met_06_status
+  ) &&
+  validar_formula(
+    base_indicadores_empresa_mes$met_07_utilizacao_orcamento_percentual,
+    base_indicadores_empresa_mes$met_07_custo_total_usd,
+    base_indicadores_empresa_mes$met_07_orcamento_total_usd,
+    100,
+    base_indicadores_empresa_mes$met_07_status
+  ) &&
+  validar_formula(
+    base_indicadores_empresa_mes$met_08_custo_sem_modelo_percentual,
+    base_indicadores_empresa_mes$met_08_custo_sem_modelo_usd,
+    base_indicadores_empresa_mes$met_08_custo_total_usd,
+    100,
+    base_indicadores_empresa_mes$met_08_status
+  ) &&
+  validar_formula(
+    base_indicadores_empresa_mes$met_09_uso_fora_politica_percentual,
+    base_indicadores_empresa_mes$met_09_chamadas_fora_politica,
+    base_indicadores_empresa_mes$met_09_total_chamadas,
+    100,
+    base_indicadores_empresa_mes$met_09_status
+  ) &&
+  validar_formula(
+    base_indicadores_empresa_mes$met_10_eventos_por_10_mil_chamadas,
+    base_indicadores_empresa_mes$met_10_eventos_seguranca,
+    base_indicadores_empresa_mes$met_10_total_chamadas,
+    10000,
+    base_indicadores_empresa_mes$met_10_status
+  )
+
+# -------------------------------------------------------------------------
+# Reconciliação de componentes compartilhados entre as métricas
+# -------------------------------------------------------------------------
+
+chamadas_reconciliadas <-
+  valores_proximos(
+    base_indicadores_empresa_mes$met_03_total_chamadas,
+    base_indicadores_empresa_mes$met_01_chamadas_ia
+  ) &&
+  valores_proximos(
+    base_indicadores_empresa_mes$met_04_total_chamadas,
+    base_indicadores_empresa_mes$met_01_chamadas_ia
+  ) &&
+  valores_proximos(
+    base_indicadores_empresa_mes$met_06_total_chamadas,
+    base_indicadores_empresa_mes$met_01_chamadas_ia
+  ) &&
+  valores_proximos(
+    base_indicadores_empresa_mes$met_09_total_chamadas,
+    base_indicadores_empresa_mes$met_01_chamadas_ia
+  ) &&
+  valores_proximos(
+    base_indicadores_empresa_mes$met_10_total_chamadas,
+    base_indicadores_empresa_mes$met_01_chamadas_ia
+  )
+
+custos_reconciliados <-
+  valores_proximos(
+    base_indicadores_empresa_mes$met_06_custo_total_usd,
+    base_indicadores_empresa_mes$met_05_custo_total_usd
+  ) &&
+  valores_proximos(
+    base_indicadores_empresa_mes$met_07_custo_total_usd,
+    base_indicadores_empresa_mes$met_05_custo_total_usd
+  ) &&
+  valores_proximos(
+    base_indicadores_empresa_mes$met_08_custo_total_usd,
+    base_indicadores_empresa_mes$met_05_custo_total_usd
+  )
+
+# -------------------------------------------------------------------------
+# Reconciliação do escopo global com a soma das empresas
+# -------------------------------------------------------------------------
+
+colunas_aditivas <- c(
+  "met_01_chamadas_ia",
+  "met_02_usuarios_ativos_com_uso",
+  "met_02_total_colaboradores_ativos",
+  "met_03_total_tokens",
+  "met_03_total_chamadas",
+  "met_04_chamadas_sucesso",
+  "met_04_total_chamadas",
+  "met_05_custo_total_usd",
+  "met_05_lancamentos_faturamento",
+  "met_06_custo_total_usd",
+  "met_06_total_chamadas",
+  "met_07_custo_total_usd",
+  "met_07_orcamento_total_usd",
+  "met_08_custo_total_usd",
+  "met_08_custo_com_modelo_usd",
+  "met_08_custo_sem_modelo_usd",
+  "met_09_chamadas_fora_politica",
+  "met_09_total_chamadas",
+  "met_10_eventos_seguranca",
+  "met_10_total_chamadas"
+)
+
+soma_empresas <- base_indicadores_por_empresa |>
+  group_by(ano_mes) |>
+  summarise(across(all_of(colunas_aditivas), sum), .groups = "drop")
+
+comparacao_global <- soma_empresas |>
+  inner_join(
+    base_indicadores_global |>
+      select(ano_mes, all_of(colunas_aditivas)),
+    by = "ano_mes",
+    suffix = c("_empresas", "_global")
+  )
+
+global_reconciliado <- all(map_lgl(
+  colunas_aditivas,
+  function(nome_coluna) {
+    valores_proximos(
+      comparacao_global[[paste0(nome_coluna, "_global")]],
+      comparacao_global[[paste0(nome_coluna, "_empresas")]]
+    )
+  }
+))
+
+# -------------------------------------------------------------------------
+# Reconciliação final da composição de custos
+# -------------------------------------------------------------------------
+
+custos_composicao <- base_composicao_custo |>
+  group_by(escopo, company_id, ano_mes) |>
+  summarise(
+    custo_composicao_usd = sum(custo_usd),
+    soma_participacoes = sum(participacao_custo_percentual),
+    .groups = "drop"
+  )
+
+comparacao_composicao <- base_indicadores_empresa_mes |>
+  select(
+    escopo,
+    company_id,
+    ano_mes,
+    custo_indicador_usd = met_05_custo_total_usd
+  ) |>
+  left_join(
+    custos_composicao,
+    by = c("escopo", "company_id", "ano_mes")
+  ) |>
+  mutate(
+    custo_composicao_usd = replace_na(custo_composicao_usd, 0),
+    participacao_valida = case_when(
+      custo_indicador_usd > 0 ~
+        !is.na(soma_participacoes) &
+        abs(soma_participacoes - 100) <= tolerancia_numerica,
+      TRUE ~ is.na(soma_participacoes) | soma_participacoes == 0
+    )
+  )
+
+composicao_reconciliada <-
+  valores_proximos(
+    comparacao_composicao$custo_composicao_usd,
+    comparacao_composicao$custo_indicador_usd
+  ) &&
+  all(comparacao_composicao$participacao_valida)
+
+# -------------------------------------------------------------------------
+# Resultado consolidado das validações
+# -------------------------------------------------------------------------
+
+validacoes_finais <- tribble(
+  ~validacao, ~aprovada, ~detalhe,
+  "Estrutura e unicidade", estrutura_valida,
+  "Chaves únicas, 228 linhas e 12 meses",
+  "Cobertura empresarial", cobertura_empresas_valida,
+  "18 empresas presentes em cada mês",
+  "Contagens e custos", contagens_validas && custos_validos,
+  "Valores ausentes/negativos incompatíveis não são aceitos",
+  "Faixas dos indicadores", percentuais_validos,
+  "Percentuais e taxas dentro dos domínios permitidos",
+  "Fórmulas derivadas", formulas_validas,
+  "Indicadores recalculados a partir de seus componentes",
+  "Chamadas entre métricas", chamadas_reconciliadas,
+  "MET-03/04/06/09/10 conciliadas com a MET-01",
+  "Custos entre métricas", custos_reconciliados,
+  "MET-06/07/08 conciliadas com a MET-05",
+  "Escopo global", global_reconciliado,
+  "Componentes globais conciliados com a soma das empresas",
+  "Composição de custos", composicao_reconciliada,
+  "Custos conciliados e participações totalizando 100%"
+) |>
+  mutate(resultado = if_else(aprovada, "APROVADO", "REPROVADO"))
+
+if (any(!validacoes_finais$aprovada)) {
+  falhas <- validacoes_finais |>
+    filter(!aprovada) |>
+    pull(validacao)
+
+  stop(
+    paste0(
+      "As validações finais reprovaram: ",
+      paste(falhas, collapse = "; "),
+      ". Nenhum arquivo foi exportado."
+    ),
+    call. = FALSE
+  )
+}
+
+cat(
+  knitr::kable(
+    validacoes_finais |>
+      select(validacao, resultado, detalhe),
+    format = "latex",
+    booktabs = TRUE,
+    caption = "Resultado das validações finais",
+    col.names = c("Validação", "Resultado", "Detalhe")
+  )
+)
+
+# -------------------------------------------------------------------------
+# Tabela dos dez indicadores no escopo global
+# -------------------------------------------------------------------------
+
+tabela_indicadores_globais <- base_indicadores_global |>
+  transmute(
+    mes = format(ano_mes, "%Y-%m"),
+    `MET-01` = scales::number(
+      met_01_chamadas_ia, accuracy = 1, big.mark = ".", decimal.mark = ","
+    ),
+    `MET-02 (%)` = scales::number(
+      met_02_taxa_usuarios_ativos_percentual,
+      accuracy = 0.01, decimal.mark = ","
+    ),
+    `MET-03` = scales::number(
+      met_03_tokens_por_chamada,
+      accuracy = 0.01, big.mark = ".", decimal.mark = ","
+    ),
+    `MET-04 (%)` = scales::number(
+      met_04_taxa_sucesso_percentual,
+      accuracy = 0.01, decimal.mark = ","
+    ),
+    `MET-05 (US$)` = scales::number(
+      met_05_custo_total_usd,
+      accuracy = 0.01, big.mark = ".", decimal.mark = ","
+    ),
+    `MET-06 (US$)` = scales::number(
+      met_06_custo_por_chamada_usd,
+      accuracy = 0.000001, decimal.mark = ","
+    ),
+    `MET-07 (%)` = scales::number(
+      met_07_utilizacao_orcamento_percentual,
+      accuracy = 0.01, decimal.mark = ","
+    ),
+    `MET-08 (%)` = scales::number(
+      met_08_custo_sem_modelo_percentual,
+      accuracy = 0.01, decimal.mark = ","
+    ),
+    `MET-09 (%)` = scales::number(
+      met_09_uso_fora_politica_percentual,
+      accuracy = 0.01, decimal.mark = ","
+    ),
+    `MET-10` = scales::number(
+      met_10_eventos_por_10_mil_chamadas,
+      accuracy = 0.0001, decimal.mark = ","
+    )
+  )
+
+tabela_latex <- knitr::kable(
+  tabela_indicadores_globais,
+  format = "latex",
+  booktabs = TRUE,
+  align = c("l", rep("r", 10)),
+  col.names = c(
+    "Mês", "MET-01", "MET-02 (\\%)", "MET-03", "MET-04 (\\%)",
+    "MET-05 (US\\$)", "MET-06 (US\\$)", "MET-07 (\\%)",
+    "MET-08 (\\%)", "MET-09 (\\%)", "MET-10"
+  ),
+  escape = FALSE
+)
+
+cat(
+  "\n\\noindent\\textbf{Tabela: Dez indicadores organizacionais — ",
+  "escopo global mensal}\\par\\medskip\n",
+  "\n\\begin{center}\n",
+  "\\resizebox{\\textwidth}{!}{%\n",
+  tabela_latex,
+  "\n}\n",
+  "\\end{center}\n"
+)
+
+# -------------------------------------------------------------------------
+# Exportação condicionada à aprovação de todas as validações
+# -------------------------------------------------------------------------
+
+arquivo_indicadores <- file.path(
+  caminho_saida,
+  "base_indicadores_empresa_mes.csv"
+)
+arquivo_composicao <- file.path(
+  caminho_saida,
+  "base_composicao_custo.csv"
+)
+
+temporario_indicadores <- tempfile(
+  pattern = "indicadores_validado_",
+  tmpdir = caminho_saida,
+  fileext = ".csv"
+)
+temporario_composicao <- tempfile(
+  pattern = "composicao_validada_",
+  tmpdir = caminho_saida,
+  fileext = ".csv"
+)
+
+# Datas são exportadas como AAAA-MM-DD e números mantêm sua precisão.
+write_csv(base_indicadores_empresa_mes, temporario_indicadores, na = "")
+write_csv(base_composicao_custo, temporario_composicao, na = "")
+
+# Relê os arquivos temporários para confirmar que a serialização preservou
+# a quantidade de linhas e os nomes das colunas antes de substituir as saídas.
+indicadores_exportados_teste <- read_csv(
+  temporario_indicadores,
+  show_col_types = FALSE,
+  progress = FALSE
+)
+composicao_exportada_teste <- read_csv(
+  temporario_composicao,
+  show_col_types = FALSE,
+  progress = FALSE
+)
+
+serializacao_valida <-
+  nrow(indicadores_exportados_teste) ==
+    nrow(base_indicadores_empresa_mes) &&
+  identical(
+    names(indicadores_exportados_teste),
+    names(base_indicadores_empresa_mes)
+  ) &&
+  nrow(composicao_exportada_teste) == nrow(base_composicao_custo) &&
+  identical(
+    names(composicao_exportada_teste),
+    names(base_composicao_custo)
+  )
+
+if (!serializacao_valida) {
+  unlink(c(temporario_indicadores, temporario_composicao))
+  stop(
+    "A verificação dos CSVs temporários falhou. As saídas não foram substituídas.",
+    call. = FALSE
+  )
+}
+
+copias_concluidas <- c(
+  file.copy(temporario_indicadores, arquivo_indicadores, overwrite = TRUE),
+  file.copy(temporario_composicao, arquivo_composicao, overwrite = TRUE)
+)
+
+unlink(c(temporario_indicadores, temporario_composicao))
+
+if (!all(copias_concluidas) ||
+    !all(file.exists(c(arquivo_indicadores, arquivo_composicao)))) {
+  stop("Não foi possível concluir a exportação dos dois arquivos CSV.",
+       call. = FALSE)
+}
+
+cat(
+  "\n\nExportação concluída após a aprovação de todas as validações:\n\n",
+  "- `", arquivo_indicadores, "`\n",
+  "- `", arquivo_composicao, "`\n",
+  sep = ""
+)
+
+
+```

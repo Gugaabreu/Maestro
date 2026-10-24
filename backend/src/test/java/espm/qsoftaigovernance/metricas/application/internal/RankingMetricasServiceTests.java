@@ -256,6 +256,31 @@ class RankingMetricasServiceTests {
                 .containsExactly("MET-03", "MET-04", "MET-09");
     }
 
+    @Test
+    void marcaComoInelegivelMetricasPresentesComCoberturaIncompleta() {
+        var repositorio = mock(RankingMetricasRepository.class);
+        var pesos = mock(PesosRankingRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirConsultaRanking("EMP", null)).thenReturn(contextoEmpresa());
+        when(pesos.consultar("EMP")).thenReturn(Optional.empty());
+        when(repositorio.listar(eq("EMP"), any())).thenReturn(List.of(
+                new RankingMetricasRepository.MetricasColaborador("FUNC-03", "Tokens parciais",
+                        new BigDecimal("10"), false, new BigDecimal("90"), true, new BigDecimal("1"), true),
+                new RankingMetricasRepository.MetricasColaborador("FUNC-04", "Sucesso parcial",
+                        new BigDecimal("10"), true, new BigDecimal("90"), false, new BigDecimal("1"), true),
+                new RankingMetricasRepository.MetricasColaborador("FUNC-09", "Politica parcial",
+                        new BigDecimal("10"), true, new BigDecimal("90"), true, new BigDecimal("1"), false)
+        ));
+
+        var resultado = service(repositorio, pesos, escopo).consultarRanking("EMP", CONSULTA);
+
+        assertThat(resultado.quantidadePosicoes()).isZero();
+        assertThat(resultado.colaboradores()).extracting(Colaborador::funcionarioId)
+                .containsExactly("FUNC-03", "FUNC-04", "FUNC-09");
+        assertThat(resultado.colaboradores()).extracting(Colaborador::metricasInconclusivas)
+                .containsExactly(List.of("MET-03"), List.of("MET-04"), List.of("MET-09"));
+    }
+
     private static RankingMetricasRepository.MetricasColaborador dados(String id, String nome, String met03, String met04, String met09) {
         return new RankingMetricasRepository.MetricasColaborador(id, nome, new BigDecimal(met03), true,
                 new BigDecimal(met04), true, new BigDecimal(met09), true);
