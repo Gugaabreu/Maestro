@@ -2,6 +2,7 @@ package espm.qsoftaigovernance.metricas.interfaces;
 
 import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
+import espm.qsoftaigovernance.metricas.application.SelecaoFuncionarioNaoPermitidaException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -22,7 +23,7 @@ public class MetricasExceptionHandler {
                 "Verifique período e filtros da consulta de métricas.");
     }
 
-    @ExceptionHandler(AcessoEmpresaNegadoException.class)
+    @ExceptionHandler({AcessoEmpresaNegadoException.class, SelecaoFuncionarioNaoPermitidaException.class})
     ProblemDetail acessoNegado() {
         return problema(HttpStatus.FORBIDDEN, "ACESSO_NEGADO",
                 "A consulta de métricas não é permitida para a identidade autenticada.");

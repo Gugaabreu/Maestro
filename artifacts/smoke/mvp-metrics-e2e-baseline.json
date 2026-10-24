@@ -1,0 +1,418 @@
+{
+  "source": "SUI-360 controlled fixture independently derived from mvp-metrics-e2e-fixture.sql",
+  "periodReference": "2026-07",
+  "scenarios": {
+    "platformAdminDemo": {
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "companyId": "E2E-DEMO",
+        "period": "MONTHLY"
+      },
+      "metrics": [
+        {
+          "metricId": "MET-01",
+          "value": 40,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 87.5,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": 10,
+          "unit": "USD",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": 0.25,
+          "unit": "USD_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": 50,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": 20,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ]
+    },
+    "tenantAdminDashboard": {
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "period": "MONTHLY"
+      },
+      "metrics": [
+        {
+          "metricId": "MET-01",
+          "value": 40,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 87.5,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": 10,
+          "unit": "USD",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": 0.25,
+          "unit": "USD_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": 50,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": 20,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ]
+    },
+    "managerDashboard": {
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "period": "MONTHLY"
+      },
+      "metrics": [
+        {
+          "metricId": "MET-01",
+          "value": 30,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 666.66666667,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ]
+    },
+    "collaboratorDashboard": {
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "period": "MONTHLY"
+      },
+      "metrics": [
+        {
+          "metricId": "MET-01",
+          "value": 20,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ]
+    },
+    "incompleteDataDashboard": {
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "companyId": "E2E-INCOMPLETE",
+        "period": "MONTHLY"
+      },
+      "metrics": [
+        {
+          "metricId": "MET-01",
+          "value": 10,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 0,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ]
+    }
+  }
+}
