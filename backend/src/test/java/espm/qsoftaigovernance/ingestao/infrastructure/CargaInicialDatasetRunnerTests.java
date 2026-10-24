@@ -65,9 +65,50 @@ class CargaInicialDatasetRunnerTests {
         assertThat(Files.readString(relatorio)).contains("FAILED", "referência inválida");
     }
 
+    @Test
+    void processaTodasAsEmpresasSomenteQuandoCadaCargaTerminaComSucesso() throws Exception {
+        var carga = mock(CargaInicialDatasetUseCase.class);
+        when(carga.executar(any())).thenAnswer(invocacao -> {
+            var comando = invocacao.getArgument(0, CargaInicialDatasetUseCase.Comando.class);
+            return resultado("SUCCESS", null, comando.empresaId());
+        });
+        var relatorio = diretorio.resolve("all/relatorio.json");
+        var runner = new CargaInicialDatasetRunner(carga, JsonMapper.builder().build(), diretorio.toString(),
+                relatorio.toString(), "ALL", "admin", "CARREGAR_DADOS_SINTETICOS_C01");
+
+        runner.run(mock(ApplicationArguments.class));
+
+        verify(carga, org.mockito.Mockito.times(18)).executar(any());
+        assertThat(Files.readString(relatorio)).contains("C18", "SUCCESS");
+    }
+
+    @Test
+    void interrompeCargaDeTodasAsEmpresasNoPrimeiroResultadoRejeitado() throws Exception {
+        var carga = mock(CargaInicialDatasetUseCase.class);
+        when(carga.executar(any())).thenAnswer(invocacao -> {
+            var comando = invocacao.getArgument(0, CargaInicialDatasetUseCase.Comando.class);
+            return "C02".equals(comando.empresaId())
+                    ? resultado("FAILED", "referência inválida", "C02")
+                    : resultado("SUCCESS", null, comando.empresaId());
+        });
+        var relatorio = diretorio.resolve("all/falha.json");
+        var runner = new CargaInicialDatasetRunner(carga, JsonMapper.builder().build(), diretorio.toString(),
+                relatorio.toString(), "ALL", "admin", "CARREGAR_DADOS_SINTETICOS_C01");
+
+        assertThatThrownBy(() -> runner.run(mock(ApplicationArguments.class)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("C02");
+
+        verify(carga, org.mockito.Mockito.times(2)).executar(any());
+        assertThat(Files.readString(relatorio)).contains("C02", "FAILED");
+    }
+
     private static CargaInicialDatasetUseCase.Resultado resultado(String status, String erro) {
+        return resultado(status, erro, "C01");
+    }
+
+    private static CargaInicialDatasetUseCase.Resultado resultado(String status, String erro, String empresa) {
         var agora = Instant.parse("2026-10-23T12:00:00Z");
-        return new CargaInicialDatasetUseCase.Resultado(UUID.randomUUID(), "C01", "admin", "a".repeat(64),
+        return new CargaInicialDatasetUseCase.Resultado(UUID.randomUUID(), empresa, "admin", "a".repeat(64),
                 status, agora, agora, List.of(), erro);
     }
 }
