@@ -40,3 +40,4 @@ build/
 /artifacts/backups/
 /artifacts/backup-restore/
 /artifacts/playwright/
+backend/.m2/

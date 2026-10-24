@@ -1,0 +1,805 @@
+---
+title: "Regressão Logística Multinomial"
+author: "Ananditos"
+date: "2026-10-24"
+output:
+  pdf_document:
+    toc: false
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 8, fig.height = 5, dpi = 120)
+options(scipen = 9999, encoding = "UTF-8")
+
+# Garante a exibição correta de caracteres acentuados no Windows, mesmo quando
+# a sessão do R é iniciada com localidade ASCII.
+if (.Platform$OS.type == "windows") {
+  try(Sys.setlocale("LC_CTYPE", "Portuguese_Brazil.utf8"), silent = TRUE)
+}
+```
+
+O bloco de configuração define opções gerais de exibição, resolução dos gráficos e notação numérica. Como possui `include=FALSE`, ele é executado sem aparecer no relatório final.
+
+## Objetivo da análise
+
+Esta análise estima uma regressão logística multinomial para prever `Perfil_de_Eficiencia_IA`, com as categorias **Eficiente**, **Ineficiente (Token Bloat)** e **Risco / Sombra**. O ajuste é feito na amostra de treino e a avaliação exclusivamente na amostra de teste.
+
+A classe **Eficiente** será a referência. Assim, coeficientes, valores-p aproximados e razões de chances comparam **Ineficiente (Token Bloat) versus Eficiente** e **Risco / Sombra versus Eficiente**. A sequência segue o material da regressão binária, adaptado ao caso multinomial com `nnet::multinom` e métricas por classe.
+
+## Pacotes
+
+```{r pacotes, echo=FALSE}
+library(tidyverse)
+library(nnet)
+library(car)
+library(pROC)
+library(knitr)
+library(scales)
+```
+
+Foram carregados pacotes para manipulação e gráficos (`tidyverse`), regressão multinomial (`nnet`), multicolinearidade (`car`), ROC-AUC (`pROC`), tabelas (`knitr`) e formatação (`scales`). A seleção por AIC será chamada como `MASS::stepAIC`, sem carregar o pacote inteiro e causar conflitos de nomes.
+
+## Leitura das bases de treino e teste
+
+```{r leitura, echo=FALSE}
+# O caminho parte da localização do próprio Rmd, tornando o projeto portátil.
+arquivo_rmd <- normalizePath(knitr::current_input(dir = TRUE),
+                             winslash = "/", mustWork = TRUE)
+caminho_projeto <- dirname(arquivo_rmd)
+caminho_bases <- normalizePath(file.path(caminho_projeto, "Bases"),
+                               winslash = "/", mustWork = TRUE)
+
+arquivos_necessarios <- c(treino = "treino_features.csv",
+                          teste = "teste_features.csv",
+                          departamentos = "departments.csv")
+caminhos <- setNames(
+  file.path(caminho_bases, arquivos_necessarios),
+  names(arquivos_necessarios)
+)
+
+if (!all(file.exists(caminhos))) {
+  stop("Arquivos ausentes em Bases: ",
+       paste(names(caminhos)[!file.exists(caminhos)], collapse = ", "))
+}
+
+dados_treino_bruto <- readr::read_csv(caminhos[["treino"]], show_col_types = FALSE)
+dados_teste_bruto <- readr::read_csv(caminhos[["teste"]], show_col_types = FALSE)
+departamentos <- readr::read_csv(caminhos[["departamentos"]], show_col_types = FALSE)
+
+if (!setequal(names(dados_treino_bruto), names(dados_teste_bruto)))
+  stop("Treino e teste não possuem as mesmas colunas.")
+if (anyDuplicated(dados_treino_bruto$employee_id) > 0 ||
+    anyDuplicated(dados_teste_bruto$employee_id) > 0)
+  stop("Há employee_id duplicado dentro de uma amostra.")
+if (length(intersect(dados_treino_bruto$employee_id,
+                     dados_teste_bruto$employee_id)) > 0)
+  stop("Há funcionário presente simultaneamente no treino e no teste.")
+
+# department_id incorpora a empresa; usa-se o nome do departamento para não
+# duplicar a identificação de company_id e para evitar níveis inéditos no teste.
+chaves_departamento <- departamentos %>%
+  dplyr::select(company_id, department_id, department_name) %>% distinct()
+if (anyDuplicated(chaves_departamento[c("company_id", "department_id")]) > 0)
+  stop("Há mais de um nome para a mesma chave empresa-departamento.")
+
+dados_treino_base <- dados_treino_bruto %>%
+  left_join(chaves_departamento, by = c("company_id", "department_id"))
+dados_teste_base <- dados_teste_bruto %>%
+  left_join(chaves_departamento, by = c("company_id", "department_id"))
+
+if (anyNA(dados_treino_base$department_name) || anyNA(dados_teste_base$department_name))
+  stop("Existem departamentos sem correspondência em departments.csv.")
+
+resumo_leitura <- tibble(
+  Amostra = c("Treino", "Teste"),
+  Linhas = c(nrow(dados_treino_base), nrow(dados_teste_base)),
+  Colunas_originais = c(ncol(dados_treino_bruto), ncol(dados_teste_bruto)),
+  Valores_ausentes = c(sum(is.na(dados_treino_base)), sum(is.na(dados_teste_base)))
+)
+knitr::kable(resumo_leitura,
+             caption = "Resumo da leitura e validação inicial")
+```
+
+Foram lidas `r nrow(dados_treino_base)` observações de treino e `r nrow(dados_teste_base)` de teste, sem valores ausentes após a associação. Também foi verificada a ausência de funcionários repetidos entre as amostras, evitando vazamento de informação.
+
+## Definição de variáveis quantitativas, qualitativas e target
+
+```{r definicao_variaveis, echo=FALSE}
+variavel_id <- "employee_id"
+variavel_resposta <- "Perfil_de_Eficiencia_IA"
+variaveis_quanti_iniciais <- c("total_execucoes", "total_tarefas",
+  "qtd_bloqueios_seguranca", "valor_financeiro_centro_custo",
+  "media_tokens_por_tarefa")
+variaveis_quali <- c("company_id", "department_name")
+
+classe_referencia <- "Eficiente"
+empresa_referencia <- "C01"
+departamento_referencia <- "Engenharia de Software"
+
+obrigatorias <- c(variavel_id, variavel_resposta,
+                  variaveis_quanti_iniciais, variaveis_quali)
+if (!all(obrigatorias %in% names(dados_treino_base)) ||
+    !all(obrigatorias %in% names(dados_teste_base)))
+  stop("Uma ou mais variáveis necessárias estão ausentes.")
+
+tabela_exclusoes <- tribble(
+  ~Variavel, ~Decisao, ~Justificativa,
+  "employee_id", "Remover", "Identificador individual; não é característica generalizável.",
+  "department_id", "Substituir", "Incorpora a empresa e seria redundante com company_id; foi trocado por department_name.",
+  "cost_center", "Remover", "Código administrativo de alta cardinalidade e sem interpretação direta.",
+  "frequencia_de_prompts", "Remover", "Duplicata exata de total_execucoes.",
+  "tokens_por_tarefa", "Remover", "Duplicata exata de media_tokens_por_tarefa.",
+  "tokens_in_out_total", "Remover", "Agregado derivado da atividade e dos tokens, redundante com as medidas escolhidas.",
+  "media_tokens_por_execucao", "Remover", "Medida derivada do total de tokens e das execuções."
+)
+knitr::kable(tabela_exclusoes,
+             caption = "Variáveis excluídas ou substituídas",
+             longtable = TRUE)
+```
+
+Foram mantidas cinco candidatas quantitativas e duas qualitativas. As exclusões impedem que o modelo use identificadores individuais ou receba simultaneamente cópias e derivações do mesmo fenômeno. `company_id` foi mantida e `department_id` passou a ser representada por `department_name`, preservando a área organizacional sem repetir a empresa no código departamental.
+
+## Amostra de treino e teste
+
+```{r amostras, echo=FALSE}
+distribuicao_classes <- function(dados, amostra) {
+  dados %>% count(.data[[variavel_resposta]], name = "Frequencia") %>%
+    mutate(Proporcao = Frequencia / sum(Frequencia), Amostra = amostra) %>%
+    rename(Classe = all_of(variavel_resposta)) %>%
+    dplyr::select(Amostra, Classe, Frequencia, Proporcao)
+}
+tabela_distribuicao <- bind_rows(
+  distribuicao_classes(dados_treino_base, "Treino"),
+  distribuicao_classes(dados_teste_base, "Teste"))
+classes_treino <- sort(unique(dados_treino_base[[variavel_resposta]]))
+classes_teste <- sort(unique(dados_teste_base[[variavel_resposta]]))
+if (!identical(classes_treino, classes_teste))
+  stop("As classes não são as mesmas no treino e no teste.")
+
+knitr::kable(tabela_distribuicao %>%
+  mutate(Proporcao = scales::percent(Proporcao, accuracy = 0.1)),
+  caption = "Distribuição da resposta nas duas amostras")
+```
+
+As duas amostras preservam aproximadamente 40% de **Eficiente**, 40% de **Ineficiente (Token Bloat)** e 20% de **Risco / Sombra**, indicando separação estratificada. Como esta etapa inclui inferência por coeficientes e razões de chances, não serão aplicados pesos ou reamostragem; a diferença entre classes será refletida nas médias macro e ponderada.
+
+## Criação de dummies na amostra de treino
+
+```{r dummies_treino, echo=FALSE}
+dados_treino_modelo <- dados_treino_base %>%
+  dplyr::select(all_of(c(variavel_resposta, variaveis_quali,
+                         variaveis_quanti_iniciais)))
+
+dados_treino_modelo[[variavel_resposta]] <- factor(
+  dados_treino_modelo[[variavel_resposta]],
+  levels = c(classe_referencia, setdiff(classes_treino, classe_referencia)))
+dados_treino_modelo$company_id <- relevel(
+  factor(dados_treino_modelo$company_id), ref = empresa_referencia)
+dados_treino_modelo$department_name <- relevel(
+  factor(dados_treino_modelo$department_name), ref = departamento_referencia)
+
+# Médias e desvios são aprendidos apenas no treino.
+parametros_padronizacao <- tibble(
+  Variavel = variaveis_quanti_iniciais,
+  Media_treino = map_dbl(variaveis_quanti_iniciais,
+                         ~ mean(dados_treino_modelo[[.x]])),
+  Desvio_padrao_treino = map_dbl(variaveis_quanti_iniciais,
+                                 ~ sd(dados_treino_modelo[[.x]])))
+if (any(!is.finite(parametros_padronizacao$Desvio_padrao_treino)) ||
+    any(parametros_padronizacao$Desvio_padrao_treino == 0))
+  stop("Há variável quantitativa com desvio-padrão inválido.")
+
+medias_treino <- setNames(parametros_padronizacao$Media_treino,
+                          parametros_padronizacao$Variavel)
+desvios_treino <- setNames(parametros_padronizacao$Desvio_padrao_treino,
+                           parametros_padronizacao$Variavel)
+for (v in variaveis_quanti_iniciais) {
+  dados_treino_modelo[[paste0("z_", v)]] <-
+    (dados_treino_modelo[[v]] - medias_treino[[v]]) / desvios_treino[[v]]
+}
+variaveis_quanti_padronizadas <- paste0("z_", variaveis_quanti_iniciais)
+
+knitr::kable(parametros_padronizacao %>%
+  mutate(across(where(is.numeric), ~ round(.x, 4))),
+  caption = "Parâmetros de padronização calculados no treino")
+knitr::kable(tibble(
+  Papel = c("Classe", "Empresa", "Departamento"),
+  Referencia = c(classe_referencia, empresa_referencia,
+                 departamento_referencia)),
+  caption = "Categorias de referência")
+```
+
+Cada quantitativa foi transformada por $z=(x-\bar{x}_{treino})/s_{treino}$, colocando escalas muito diferentes em uma unidade comparável e favorecendo estabilidade numérica. Não foi usado `log1p`, pois a forte concentração em zero aproximaria excessivamente algumas variáveis e elevaria a colinearidade. As qualitativas são fatores; o `multinom` gera internamente dummies de tratamento e omite as referências.
+
+## Criação de dummies na amostra de teste
+
+```{r dummies_teste, echo=FALSE}
+dados_teste_modelo <- dados_teste_base %>%
+  dplyr::select(all_of(c(variavel_resposta, variaveis_quali,
+                         variaveis_quanti_iniciais)))
+dados_teste_modelo[[variavel_resposta]] <- factor(
+  dados_teste_modelo[[variavel_resposta]],
+  levels = levels(dados_treino_modelo[[variavel_resposta]]))
+dados_teste_modelo$company_id <- factor(
+  dados_teste_modelo$company_id,
+  levels = levels(dados_treino_modelo$company_id))
+dados_teste_modelo$department_name <- factor(
+  dados_teste_modelo$department_name,
+  levels = levels(dados_treino_modelo$department_name))
+for (v in variaveis_quanti_iniciais) {
+  dados_teste_modelo[[paste0("z_", v)]] <-
+    (dados_teste_modelo[[v]] - medias_treino[[v]]) / desvios_treino[[v]]
+}
+if (anyNA(dados_teste_modelo[c(variavel_resposta, variaveis_quali)]))
+  stop("O teste possui classe ou categoria qualitativa desconhecida no treino.")
+
+knitr::kable(tibble(
+  Verificacao = c("Linhas preservadas", "Categorias desconhecidas",
+                  "Parâmetros recalculados no teste"),
+  Resultado = c(nrow(dados_teste_modelo) == nrow(dados_teste_base),
+                FALSE, FALSE)),
+  caption = "Verificações do preparo do teste")
+```
+
+O teste recebeu os níveis, médias e desvios definidos no treino; nada foi reaprendido na amostra de avaliação. Isso evita vazamento de dados e uma estimativa excessivamente otimista do desempenho.
+
+## Boxplot para as variáveis quantitativas
+
+```{r boxplot, echo=FALSE, fig.height=9}
+dados_boxplot <- dados_treino_modelo %>%
+  dplyr::select(all_of(c(variavel_resposta, variaveis_quanti_iniciais))) %>%
+  pivot_longer(all_of(variaveis_quanti_iniciais),
+               names_to = "Variavel", values_to = "Valor")
+ggplot(dados_boxplot,
+       aes(x = .data[[variavel_resposta]], y = Valor,
+           fill = .data[[variavel_resposta]])) +
+  geom_boxplot(outlier.alpha = 0.18, show.legend = FALSE) +
+  facet_wrap(~ Variavel, scales = "free_y", ncol = 2) +
+  labs(title = "Distribuição das quantitativas por perfil",
+       x = "Perfil", y = "Valor observado") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 25, hjust = 1))
+```
+
+Os boxplots revelam forte concentração em zero e assimetria. Ainda assim, **Risco / Sombra** se diferencia especialmente em `total_execucoes` e `media_tokens_por_tarefa`. A leitura é descritiva; a regressão avaliará os efeitos simultaneamente.
+
+## Colunas empilhadas para as variáveis qualitativas
+
+```{r colunas_empilhadas, echo=FALSE, fig.height=8.2}
+dados_qualitativos_grafico <- dados_treino_modelo %>%
+  dplyr::select(all_of(c(variavel_resposta, variaveis_quali))) %>%
+  pivot_longer(all_of(variaveis_quali),
+               names_to = "Variavel", values_to = "Categoria") %>%
+  count(Variavel, Categoria, .data[[variavel_resposta]], name = "Frequencia") %>%
+  group_by(Variavel, Categoria) %>%
+  mutate(Proporcao = Frequencia / sum(Frequencia)) %>% ungroup()
+ggplot(dados_qualitativos_grafico,
+       aes(x = Proporcao, y = forcats::fct_rev(factor(Categoria)),
+           fill = .data[[variavel_resposta]])) +
+  geom_col() +
+  facet_grid(Variavel ~ ., scales = "free_y", space = "free_y") +
+  scale_x_continuous(labels = scales::percent_format(accuracy = 1)) +
+  labs(title = "Composição dos perfis nas categorias qualitativas",
+       x = "Proporção", y = NULL, fill = "Perfil") +
+  theme_minimal() + theme(axis.text.y = element_text(size = 6))
+```
+
+Cada barra soma 100% dentro da empresa ou do departamento. As diferenças de composição sugerem contribuição do contexto organizacional. No modelo, cada categoria é comparada à sua referência, mantendo os demais preditores constantes.
+
+## Multicolinearidade
+
+```{r multicolinearidade, echo=FALSE}
+matriz_correlacao <- dados_treino_modelo %>%
+  dplyr::select(all_of(variaveis_quanti_iniciais)) %>% cor()
+tabela_correlacoes <- as.data.frame(as.table(matriz_correlacao)) %>%
+  as_tibble() %>%
+  rename(Variavel_1 = Var1, Variavel_2 = Var2, Correlacao = Freq) %>%
+  filter(as.character(Variavel_1) < as.character(Variavel_2)) %>%
+  mutate(Correlacao_absoluta = abs(Correlacao)) %>%
+  arrange(desc(Correlacao_absoluta))
+knitr::kable(tabela_correlacoes %>% slice_head(n = 10) %>%
+  mutate(across(where(is.numeric), ~ round(.x, 4))),
+  caption = "Maiores correlações absolutas")
+```
+
+A maior correlação bivariada ocorreu entre `r tabela_correlacoes$Variavel_1[1]` e `r tabela_correlacoes$Variavel_2[1]`, com `r round(tabela_correlacoes$Correlacao[1], 3)`. Como a correlação não capta redundância conjunta, a decisão também usará o GVIF.
+
+## Mapa de correlação
+
+```{r matriz_correl, echo=FALSE, fig.height=7}
+dados_mapa <- as.data.frame(as.table(matriz_correlacao)) %>% as_tibble() %>%
+  rename(Variavel_1 = Var1, Variavel_2 = Var2, Correlacao = Freq)
+ggplot(dados_mapa, aes(Variavel_1, Variavel_2, fill = Correlacao)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = sprintf("%.2f", Correlacao)), size = 3) +
+  scale_fill_gradient2(low = "#B2182B", mid = "white", high = "#2166AC",
+                       midpoint = 0, limits = c(-1, 1)) +
+  coord_equal() +
+  labs(title = "Mapa de correlação", x = NULL, y = NULL,
+       fill = "Correlação") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        panel.grid = element_blank())
+```
+
+O mapa mostra direção e intensidade das correlações: valores próximos de 1 ou -1 indicam maior associação linear. Ele é complementar ao GVIF e não constitui, sozinho, critério de exclusão.
+
+## Modelo logístico preliminar
+
+```{r preliminar, echo=FALSE}
+formula_preliminar <- reformulate(
+  c(variaveis_quanti_padronizadas, variaveis_quali),
+  response = variavel_resposta)
+modelo_preliminar <- nnet::multinom(
+  formula_preliminar, data = dados_treino_modelo,
+  trace = FALSE, Hess = TRUE, maxit = 1000)
+knitr::kable(tibble(
+  Indicador = c("AIC", "Deviance", "Graus de liberdade", "Convergência"),
+  Valor = round(c(AIC(modelo_preliminar), modelo_preliminar$deviance,
+                  modelo_preliminar$edf, modelo_preliminar$convergence), 4)),
+  caption = "Diagnóstico do modelo preliminar")
+```
+
+O modelo preliminar contém todas as candidatas. O código de convergência foi `r modelo_preliminar$convergence`; zero significa convergência dentro de 1.000 iterações. O AIC `r round(AIC(modelo_preliminar), 2)` será referência para especificações mais simples.
+
+## VIF/GVIF
+
+```{r vif, echo=FALSE}
+# O modelo linear auxiliar avalia somente a matriz dos preditores.
+dados_vif_inicial <- dados_treino_modelo
+dados_vif_inicial$resposta_auxiliar <- seq_len(nrow(dados_vif_inicial))
+modelo_vif_inicial <- lm(reformulate(
+  c(variaveis_quanti_padronizadas, variaveis_quali),
+  response = "resposta_auxiliar"), data = dados_vif_inicial)
+
+organizar_vif <- function(x) {
+  if (is.matrix(x)) tibble(
+    Termo = rownames(x), GVIF = x[, "GVIF"],
+    Graus_de_liberdade = x[, "Df"],
+    GVIF_ajustado = x[, "GVIF"]^(1 / (2 * x[, "Df"])))
+  else tibble(Termo = names(x), GVIF = as.numeric(x),
+              Graus_de_liberdade = 1,
+              GVIF_ajustado = sqrt(as.numeric(x)))
+}
+tabela_vif_inicial <- organizar_vif(car::vif(modelo_vif_inicial)) %>%
+  arrange(desc(GVIF_ajustado))
+limite_gvif_ajustado <- sqrt(5)
+termos_multicolinearidade <- tabela_vif_inicial %>%
+  filter(GVIF_ajustado > limite_gvif_ajustado) %>% pull(Termo)
+knitr::kable(tabela_vif_inicial %>%
+  mutate(across(where(is.numeric), ~ round(.x, 4))),
+  caption = "GVIF dos preditores preliminares")
+```
+
+Para fatores com vários graus de liberdade, foi usado $GVIF^{1/(2Df)}$. O limite $\sqrt{5}\approx2{,}236$ equivale ao VIF 5. Ultrapassaram o limite: `r if (length(termos_multicolinearidade) == 0) "nenhum termo" else paste(termos_multicolinearidade, collapse = ", ")`. A resposta auxiliar não tem interpretação; ela apenas permite examinar a geometria dos preditores por um método apropriado.
+
+## Gráfico VIF
+
+```{r graf_vif, echo=FALSE}
+ggplot(tabela_vif_inicial,
+       aes(reorder(Termo, GVIF_ajustado), GVIF_ajustado)) +
+  geom_col(aes(fill = GVIF_ajustado > limite_gvif_ajustado)) +
+  geom_hline(yintercept = limite_gvif_ajustado,
+             linetype = "dashed", color = "red") +
+  coord_flip() +
+  scale_fill_manual(values = c("TRUE" = "#B2182B", "FALSE" = "#2166AC"),
+                    guide = "none") +
+  labs(title = "GVIF ajustado", x = NULL,
+       y = expression(GVIF^{1/(2*Df)})) + theme_minimal()
+```
+
+As barras vermelhas excedem o limite e identificam onde se concentra a redundância, permitindo um tratamento direcionado.
+
+## Tratamento de multicolinearidade
+
+```{r tratamento_multicolinearidade, echo=FALSE}
+# Comparam-se quatro especificações para verificar a retirada dos termos
+# indicados pelo GVIF sem aceitar uma piora desnecessária do ajuste.
+formula_sem_total_tarefas <- reformulate(
+  c(setdiff(variaveis_quanti_padronizadas, "z_total_tarefas"),
+    variaveis_quali), response = variavel_resposta)
+formula_sem_custo <- reformulate(
+  c(setdiff(variaveis_quanti_padronizadas,
+            "z_valor_financeiro_centro_custo"), variaveis_quali),
+  response = variavel_resposta)
+
+variaveis_quanti_tratadas <- c("z_total_execucoes",
+  "z_qtd_bloqueios_seguranca", "z_media_tokens_por_tarefa")
+formula_tratada <- reformulate(
+  c(variaveis_quanti_tratadas, variaveis_quali),
+  response = variavel_resposta)
+
+modelo_sem_total_tarefas <- nnet::multinom(
+  formula_sem_total_tarefas, dados_treino_modelo,
+  trace = FALSE, Hess = TRUE, maxit = 1000)
+modelo_sem_custo <- nnet::multinom(
+  formula_sem_custo, dados_treino_modelo,
+  trace = FALSE, Hess = TRUE, maxit = 1000)
+modelo_tratado <- nnet::multinom(
+  formula_tratada, dados_treino_modelo,
+  trace = FALSE, Hess = TRUE, maxit = 1000)
+
+comparacao_multicolinearidade <- tibble(
+  Especificacao = c("Completo", "Sem total_tarefas", "Sem valor financeiro",
+                    "Sem total_tarefas e valor financeiro"),
+  AIC = c(AIC(modelo_preliminar), AIC(modelo_sem_total_tarefas),
+          AIC(modelo_sem_custo), AIC(modelo_tratado)),
+  Convergencia = c(modelo_preliminar$convergence,
+    modelo_sem_total_tarefas$convergence, modelo_sem_custo$convergence,
+    modelo_tratado$convergence))
+
+dados_vif_tratado <- dados_treino_modelo
+dados_vif_tratado$resposta_auxiliar <- seq_len(nrow(dados_vif_tratado))
+modelo_vif_tratado <- lm(reformulate(
+  c(variaveis_quanti_tratadas, variaveis_quali),
+  response = "resposta_auxiliar"), data = dados_vif_tratado)
+tabela_vif_tratado <- organizar_vif(car::vif(modelo_vif_tratado)) %>%
+  arrange(desc(GVIF_ajustado))
+if (any(tabela_vif_tratado$GVIF_ajustado > limite_gvif_ajustado))
+  stop("A especificação tratada ainda excede o limite de GVIF.")
+
+knitr::kable(comparacao_multicolinearidade %>%
+  mutate(AIC = round(AIC, 4)),
+  caption = "Comparação das especificações")
+knitr::kable(tabela_vif_tratado %>%
+  mutate(across(where(is.numeric), ~ round(.x, 4))),
+  caption = "GVIF após o tratamento")
+```
+
+Foram removidas `total_tarefas` e `valor_financeiro_centro_custo`. O modelo tratado obteve AIC `r round(AIC(modelo_tratado), 2)`, contra `r round(AIC(modelo_preliminar), 2)` no completo, e todos os GVIF ajustados ficaram abaixo de `r round(limite_gvif_ajustado, 3)`. A escolha melhora a estabilidade e a parcimônia sem deterioração relevante do ajuste. Permanecem `total_execucoes`, `qtd_bloqueios_seguranca`, `media_tokens_por_tarefa`, empresa e departamento.
+
+## Seleção de variáveis por AIC
+
+```{r aic, echo=FALSE}
+modelo_aic <- MASS::stepAIC(modelo_tratado,
+                            direction = "backward", trace = FALSE)
+historico_aic <- as.data.frame(modelo_aic$anova) %>%
+  rownames_to_column("Etapa") %>% as_tibble()
+formula_modelo_aic <- formula(modelo_aic)
+knitr::kable(historico_aic, digits = 4,
+             caption = "Histórico da seleção backward por AIC")
+```
+
+O procedimento iniciou no modelo tratado e só aceitaria uma retirada que diminuísse o AIC. A fórmula selecionada foi `r paste(deparse(formula_modelo_aic), collapse = " ")`. Não houve benefício em novas exclusões; cada termo remanescente contribuiu para o equilíbrio entre ajuste e complexidade.
+
+## Modelo final
+
+```{r modelo_final, echo=FALSE}
+modelo_final <- modelo_aic
+if (modelo_final$convergence != 0)
+  stop("O modelo final não convergiu adequadamente.")
+knitr::kable(tibble(
+  Indicador = c("AIC", "Deviance", "Graus de liberdade", "Convergência"),
+  Valor = round(c(AIC(modelo_final), modelo_final$deviance,
+                  modelo_final$edf, modelo_final$convergence), 4)),
+  caption = "Resumo do modelo multinomial final")
+```
+
+O modelo final convergiu e possui AIC `r round(AIC(modelo_final), 2)`. Efeitos quantitativos correspondem a um aumento de um desvio-padrão do treino. Efeitos de fatores comparam cada categoria a `r empresa_referencia` ou `r departamento_referencia`, mantendo as demais variáveis constantes. A resposta comparativa é sempre **Eficiente**.
+
+## Coeficientes, valores-p aproximados e intervalos de confiança
+
+```{r valor_p, echo=FALSE, results='asis'}
+resumo_multinom <- summary(modelo_final)
+matriz_coeficientes <- resumo_multinom$coefficients
+matriz_erros <- resumo_multinom$standard.errors
+tabela_coeficientes <- tidyr::expand_grid(
+  Classe = rownames(matriz_coeficientes),
+  Termo = colnames(matriz_coeficientes)) %>%
+  mutate(
+    Coeficiente = as.vector(t(matriz_coeficientes)),
+    Erro_padrao = as.vector(t(matriz_erros)),
+    Estatistica_z = Coeficiente / Erro_padrao,
+    Valor_p = 2 * pnorm(abs(Estatistica_z), lower.tail = FALSE),
+    IC_95_inferior = Coeficiente - qnorm(0.975) * Erro_padrao,
+    IC_95_superior = Coeficiente + qnorm(0.975) * Erro_padrao,
+    Significativo_5_porcento = Valor_p < 0.05)
+
+# Rótulos mais curtos e legíveis, usados somente na apresentação das tabelas.
+rotular_termo <- function(termo) {
+  case_when(
+    termo == "(Intercept)" ~ "Intercepto",
+    termo == "z_total_execucoes" ~ "Total de execuções (z)",
+    termo == "z_qtd_bloqueios_seguranca" ~ "Bloqueios de segurança (z)",
+    termo == "z_media_tokens_por_tarefa" ~ "Média de tokens/tarefa (z)",
+    str_starts(termo, "company_id") ~ paste(
+      "Empresa:", str_remove(termo, "^company_id")
+    ),
+    str_starts(termo, "department_name") ~ paste(
+      "Depto.:", str_remove(termo, "^department_name")
+    ),
+    TRUE ~ termo
+  )
+}
+
+# Valores extremos são exibidos em notação científica para não alargar colunas.
+formatar_numero_tabela <- function(valor) {
+  ifelse(
+    abs(valor) >= 1000,
+    formatC(valor, format = "e", digits = 3),
+    formatC(valor, format = "f", digits = 4)
+  )
+}
+
+formatar_p_tabela <- function(valor) {
+  ifelse(valor < 0.0001, "<0.0001",
+         formatC(valor, format = "f", digits = 4))
+}
+
+tabela_coeficientes_exibicao <- tabela_coeficientes %>%
+  mutate(
+    Classe = dplyr::recode(
+      Classe,
+      "Ineficiente (Token Bloat)" = "Token Bloat",
+      "Risco / Sombra" = "Risco / Sombra"
+    ),
+    Termo = rotular_termo(Termo),
+    Beta = formatar_numero_tabela(Coeficiente),
+    EP = formatar_numero_tabela(Erro_padrao),
+    z = formatar_numero_tabela(Estatistica_z),
+    p = formatar_p_tabela(Valor_p),
+    `IC 95%` = paste0(
+      "[", formatar_numero_tabela(IC_95_inferior), "; ",
+      formatar_numero_tabela(IC_95_superior), "]"
+    )
+  ) %>%
+  dplyr::select(Classe, Termo, Beta, EP, z, p, `IC 95%`)
+
+# Uma tabela por comparação elimina a repetição da classe em todas as linhas e
+# oferece a mesma apresentação simples e espaçada da tabela de GVIF.
+for (classe_atual in unique(tabela_coeficientes_exibicao$Classe)) {
+  dados_classe <- tabela_coeficientes_exibicao %>%
+    filter(Classe == classe_atual) %>%
+    dplyr::select(-Classe)
+
+  legenda_classe <- paste0(
+    "Coeficientes: ", classe_atual, " versus ", classe_referencia
+  )
+  rotulo_tabela <- if_else(
+    classe_atual == "Token Bloat",
+    "coef_token_bloat",
+    "coef_risco_sombra"
+  )
+
+  tabela_formatada <- knitr::kable(
+    dados_classe,
+    format = if (knitr::is_latex_output()) "latex" else "pipe",
+    align = c("l", "r", "r", "r", "r", "r"),
+    caption = legenda_classe,
+    label = rotulo_tabela,
+    longtable = knitr::is_latex_output()
+  )
+
+  cat(as.character(tabela_formatada), sep = "\n")
+  cat("\n\n")
+}
+```
+
+O valor-p usa o teste de Wald: coeficiente dividido pelo erro-padrão e comparação com a normal. Há `r sum(tabela_coeficientes$Significativo_5_porcento)` coeficientes abaixo de 5% entre `r nrow(tabela_coeficientes)` estimados. Sinal positivo eleva o logaritmo das chances da classe indicada contra **Eficiente**; sinal negativo o reduz. Devido ao número de testes, valores-p devem ser lidos com magnitude, intervalo e relevância substantiva, não como seleção automática.
+
+## Razões de chances para cada classe em relação à classe de referência
+
+```{r razoes_chances, echo=FALSE, results='asis'}
+tabela_razoes_chances <- tabela_coeficientes %>%
+  filter(Termo != "(Intercept)") %>%
+  transmute(Classe, Termo,
+    Razao_de_chances = exp(Coeficiente),
+    IC_95_inferior = exp(IC_95_inferior),
+    IC_95_superior = exp(IC_95_superior), Valor_p) %>%
+  mutate(
+    Classe = dplyr::recode(
+      Classe,
+      "Ineficiente (Token Bloat)" = "Token Bloat",
+      "Risco / Sombra" = "Risco / Sombra"
+    ),
+    Termo = rotular_termo(Termo),
+    RC = formatar_numero_tabela(Razao_de_chances),
+    `IC 95%` = paste0(
+      "[", formatar_numero_tabela(IC_95_inferior), "; ",
+      formatar_numero_tabela(IC_95_superior), "]"
+    ),
+    p = formatar_p_tabela(Valor_p)
+  ) %>%
+  dplyr::select(Classe, Termo, RC, `IC 95%`, p)
+
+for (classe_atual in unique(tabela_razoes_chances$Classe)) {
+  dados_classe <- tabela_razoes_chances %>%
+    filter(Classe == classe_atual) %>%
+    dplyr::select(-Classe)
+
+  legenda_classe <- paste0(
+    "Razões de chances: ", classe_atual, " versus ", classe_referencia
+  )
+  rotulo_tabela <- if_else(
+    classe_atual == "Token Bloat",
+    "rc_token_bloat",
+    "rc_risco_sombra"
+  )
+
+  tabela_formatada <- knitr::kable(
+    dados_classe,
+    format = if (knitr::is_latex_output()) "latex" else "pipe",
+    align = c("l", "r", "r", "r"),
+    caption = legenda_classe,
+    label = rotulo_tabela,
+    longtable = knitr::is_latex_output()
+  )
+
+  cat(as.character(tabela_formatada), sep = "\n")
+  cat("\n\n")
+}
+```
+
+As razões de chances são $\exp(\beta)$. Valor acima de 1 representa aumento das chances da classe da linha contra **Eficiente**; abaixo de 1, redução. Para quantitativas, refere-se a um desvio-padrão; para fatores, à categoria indicada contra a referência. Intervalo de 95% contendo 1 não indica diferença ao nível de 5% pelo Wald aproximado.
+
+## Probabilidades e classes previstas na base de teste
+
+```{r teste, echo=FALSE}
+probabilidades_teste <- predict(modelo_final, newdata = dados_teste_modelo,
+                                type = "probs")
+classes_previstas <- predict(modelo_final, newdata = dados_teste_modelo,
+                             type = "class")
+classes_previstas <- factor(classes_previstas,
+  levels = levels(dados_teste_modelo[[variavel_resposta]]))
+if (any(abs(rowSums(probabilidades_teste) - 1) > 0.000001))
+  stop("As probabilidades não somam 1.")
+
+resumo_probabilidades <- as_tibble(probabilidades_teste) %>%
+  summarise(across(everything(),
+                   list(Media = mean, Minimo = min, Maximo = max))) %>%
+  pivot_longer(everything(), names_to = "Classe_Estatistica",
+               values_to = "Valor")
+knitr::kable(resumo_probabilidades %>% mutate(Valor = round(Valor, 4)),
+             caption = "Resumo das probabilidades previstas no teste")
+```
+
+Cada funcionário recebeu três probabilidades que somam 1. A previsão é a classe de maior probabilidade, e não um corte binário fixo de 0,5. O teste não participou da estimação nem da seleção.
+
+## Matriz de confusão
+
+```{r matriz_confusao, echo=FALSE, fig.height=6}
+matriz_confusao <- table(
+  Previsto = classes_previstas,
+  Real = dados_teste_modelo[[variavel_resposta]])
+knitr::kable(as.data.frame.matrix(matriz_confusao),
+             caption = "Matriz de confusão: linhas previstas e colunas reais")
+
+ggplot(as.data.frame(matriz_confusao),
+       aes(x = Real, y = Previsto, fill = Freq)) +
+  geom_tile(color = "white") + geom_text(aes(label = Freq), size = 5) +
+  scale_fill_gradient(low = "#EFF3FF", high = "#08519C") +
+  labs(title = "Matriz de confusão no teste",
+       subtitle = "A diagonal representa acertos",
+       x = "Classe real", y = "Classe prevista", fill = "Quantidade") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 25, hjust = 1))
+```
+
+Na diagonal, foram classificados corretamente `r matriz_confusao["Eficiente", "Eficiente"]` casos **Eficiente**, `r matriz_confusao["Ineficiente (Token Bloat)", "Ineficiente (Token Bloat)"]` **Ineficiente (Token Bloat)** e `r matriz_confusao["Risco / Sombra", "Risco / Sombra"]` **Risco / Sombra**. Fora da diagonal estão os erros e os pares de perfis confundidos.
+
+## Acurácia, precisão, recall por classe
+
+```{r metricas, echo=FALSE}
+verdadeiros_positivos <- diag(matriz_confusao)
+quantidade_prevista <- rowSums(matriz_confusao)
+quantidade_real <- colSums(matriz_confusao)
+precisao_por_classe <- ifelse(quantidade_prevista == 0, NA_real_,
+                              verdadeiros_positivos / quantidade_prevista)
+recall_por_classe <- ifelse(quantidade_real == 0, NA_real_,
+                            verdadeiros_positivos / quantidade_real)
+acuracia <- sum(verdadeiros_positivos) / sum(matriz_confusao)
+tabela_metricas_classe <- tibble(
+  Classe = names(verdadeiros_positivos),
+  Suporte = as.numeric(quantidade_real),
+  Precisao = as.numeric(precisao_por_classe),
+  Recall = as.numeric(recall_por_classe))
+
+knitr::kable(tibble(Metrica = "Acurácia",
+  Valor = scales::percent(acuracia, accuracy = 0.01)),
+  caption = "Acurácia global")
+knitr::kable(tabela_metricas_classe %>% mutate(
+  Precisao = scales::percent(Precisao, accuracy = 0.01),
+  Recall = scales::percent(Recall, accuracy = 0.01)),
+  caption = "Precisão e recall por classe")
+```
+
+A acurácia foi `r scales::percent(acuracia, accuracy = 0.01)`: total de acertos dividido pelas `r sum(matriz_confusao)` observações. Precisão mede, entre previsões de uma classe, a parcela correta; recall mede, entre casos reais da classe, a parcela recuperada. O menor recall foi de **`r tabela_metricas_classe$Classe[which.min(tabela_metricas_classe$Recall)]`**, com `r scales::percent(min(tabela_metricas_classe$Recall), accuracy = 0.01)`.
+
+## Médias macro e ponderada das métricas
+
+```{r metricas_ponderadas, echo=FALSE}
+pesos_classes <- tabela_metricas_classe$Suporte /
+  sum(tabela_metricas_classe$Suporte)
+media_macro_precisao <- mean(tabela_metricas_classe$Precisao, na.rm = TRUE)
+media_macro_recall <- mean(tabela_metricas_classe$Recall, na.rm = TRUE)
+media_ponderada_precisao <- weighted.mean(
+  tabela_metricas_classe$Precisao, pesos_classes, na.rm = TRUE)
+media_ponderada_recall <- weighted.mean(
+  tabela_metricas_classe$Recall, pesos_classes, na.rm = TRUE)
+tabela_medias_metricas <- tibble(
+  Media = c("Macro", "Ponderada pelo suporte"),
+  Precisao = c(media_macro_precisao, media_ponderada_precisao),
+  Recall = c(media_macro_recall, media_ponderada_recall))
+knitr::kable(tabela_medias_metricas %>% mutate(
+  Precisao = scales::percent(Precisao, accuracy = 0.01),
+  Recall = scales::percent(Recall, accuracy = 0.01)),
+  caption = "Médias macro e ponderada")
+```
+
+A média macro pesa igualmente as classes; a ponderada usa o suporte real. A precisão macro foi `r scales::percent(media_macro_precisao, accuracy = 0.01)` e a ponderada `r scales::percent(media_ponderada_precisao, accuracy = 0.01)`; o recall macro foi `r scales::percent(media_macro_recall, accuracy = 0.01)` e o ponderado `r scales::percent(media_ponderada_recall, accuracy = 0.01)`. Em classificação multiclasse de rótulo único, recall ponderado e acurácia coincidem.
+
+## ROC-AUC multiclasse
+
+```{r roc_auc, echo=FALSE, fig.height=6}
+classes_modelo <- levels(dados_teste_modelo[[variavel_resposta]])
+objetos_roc <- setNames(vector("list", length(classes_modelo)), classes_modelo)
+dados_curvas_roc <- vector("list", length(classes_modelo))
+auc_por_classe <- numeric(length(classes_modelo))
+for (i in seq_along(classes_modelo)) {
+  classe <- classes_modelo[i]
+  resposta_binaria <- as.integer(
+    dados_teste_modelo[[variavel_resposta]] == classe)
+  objetos_roc[[classe]] <- pROC::roc(
+    resposta_binaria, probabilidades_teste[, classe],
+    levels = c(0, 1), direction = "<", quiet = TRUE)
+  auc_por_classe[i] <- as.numeric(pROC::auc(objetos_roc[[classe]]))
+  dados_curvas_roc[[i]] <- tibble(
+    Taxa_falso_positivo = 1 - objetos_roc[[classe]]$specificities,
+    Sensibilidade = objetos_roc[[classe]]$sensitivities,
+    Classe = classe)
+}
+dados_curvas_roc <- bind_rows(dados_curvas_roc)
+auc_macro_ovr <- mean(auc_por_classe)
+auc_ponderada_ovr <- weighted.mean(auc_por_classe,
+                                   w = as.numeric(quantidade_real))
+roc_multiclasse_hand_till <- pROC::multiclass.roc(
+  dados_teste_modelo[[variavel_resposta]], probabilidades_teste,
+  levels = classes_modelo, direction = ">", quiet = TRUE)
+auc_hand_till <- as.numeric(pROC::auc(roc_multiclasse_hand_till))
+
+tabela_auc <- bind_rows(
+  tibble(Medida = paste("Um contra os demais:", classes_modelo),
+         AUC = auc_por_classe),
+  tibble(Medida = c("Macro um contra os demais",
+                     "Ponderada um contra os demais",
+                     "Multiclasse Hand-Till"),
+         AUC = c(auc_macro_ovr, auc_ponderada_ovr, auc_hand_till)))
+knitr::kable(tabela_auc %>% mutate(AUC = round(AUC, 4)),
+             caption = "Áreas sob as curvas ROC")
+
+ggplot(dados_curvas_roc,
+       aes(Taxa_falso_positivo, Sensibilidade, color = Classe)) +
+  geom_line(linewidth = 1) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed",
+              color = "gray50") +
+  coord_equal() + labs(title = "Curvas ROC um contra os demais",
+    x = "Taxa de falsos positivos", y = "Sensibilidade",
+    color = "Classe") + theme_minimal()
+```
+
+Cada classe foi tratada como positiva contra as demais. A curva varia o limiar da probabilidade e a área mede a capacidade de ordenação independentemente de um corte único. O AUC macro OvR foi `r scales::percent(auc_macro_ovr, accuracy = 0.01)` e o Hand--Till `r scales::percent(auc_hand_till, accuracy = 0.01)`. Valores altos não são criados pela padronização: ela é uma transformação linear aprendida no treino, e todos os AUCs foram calculados em teste não utilizado no ajuste.
+
+## Interpretação e conclusões do modelo
+
+```{r conclusao, echo=FALSE}
+resumo_conclusao <- tibble(
+  Item = c("Acurácia", "Precisão macro", "Recall macro",
+           "AUC macro OvR", "AUC Hand-Till",
+           "Quantitativos finais", "Qualitativos finais"),
+  Resultado = c(
+    scales::percent(acuracia, accuracy = 0.01),
+    scales::percent(media_macro_precisao, accuracy = 0.01),
+    scales::percent(media_macro_recall, accuracy = 0.01),
+    scales::percent(auc_macro_ovr, accuracy = 0.01),
+    scales::percent(auc_hand_till, accuracy = 0.01),
+    paste(sub("^z_", "", variaveis_quanti_tratadas), collapse = ", "),
+    paste(variaveis_quali, collapse = ", ")))
+knitr::kable(resumo_conclusao,
+             caption = "Síntese do modelo logístico multinomial")
+```
+
+O modelo final combina três medidas de uso e segurança com empresa e departamento. A retirada das variáveis redundantes resolveu a multicolinearidade, e a seleção backward não justificou novas exclusões. A acurácia de `r scales::percent(acuracia, accuracy = 0.01)` e o AUC Hand--Till de `r scales::percent(auc_hand_till, accuracy = 0.01)` indicam boa capacidade global de classificação e ordenação.
+
+Contudo, o recall de **`r tabela_metricas_classe$Classe[which.min(tabela_metricas_classe$Recall)]`** é inferior ao das demais classes. Se o negócio priorizar esse perfil, poderá ser necessário rever custos de erro, limiares ou balanceamento numa etapa futura. Coeficientes são associações condicionais, não relações causais; os valores-p do `multinom` são aproximações de Wald e há muitos parâmetros categóricos. As métricas apresentadas permanecem restritas às que foram definidas para esta análise.
