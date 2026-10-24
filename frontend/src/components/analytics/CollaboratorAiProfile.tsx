@@ -99,9 +99,12 @@ function ProfileCard({ definition, metric, data }: {
   const state = describeMetric(metric, definition);
   const Icon = definition.icon;
   const StateIcon = state.icon;
+  const metricState = !current ? 'ABSENT' : isConclusive(current) ? 'CONCLUSIVE' : 'INCONCLUSIVE';
 
   return (
-    <article className="flex min-h-72 flex-col rounded-3xl border border-white/10 bg-white/10 p-5 shadow-sm backdrop-blur-sm">
+    <article data-metric-id={definition.metricId} data-metric-state={metricState}
+      data-metric-value={isConclusive(current) ? String(current.valor) : undefined}
+      className="flex min-h-72 flex-col rounded-3xl border border-white/10 bg-white/10 p-5 shadow-sm backdrop-blur-sm">
       <div className="flex items-start justify-between gap-3">
         <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-maestro-yellow">
           <Icon size={21} aria-hidden="true" />

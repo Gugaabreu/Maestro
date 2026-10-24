@@ -157,6 +157,16 @@ class MetricasControllerTests {
     }
 
     @Test
+    void rejeitaSelecaoDeOutroFuncionarioAntesDeConsultarMetricas() throws Exception {
+        http.perform(get("/api/v1/empresas/EMP-1/metricas")
+                        .param("funcionarioId", "FUNC-OUTRO"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+
+        verify(metricas, never()).consultar(eq("EMP-1"), any());
+    }
+
+    @Test
     void ausenciaDeDenominadorEDevolvidaComoIndisponivelENaoComoZero() throws Exception {
         when(metricas.consultar(eq("EMP-1"), any())).thenReturn(resultadoIndisponivel());
 

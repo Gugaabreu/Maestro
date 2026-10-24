@@ -39,4 +39,5 @@ build/
 ### Backups locais e evidências operacionais não sanitizadas ###
 /artifacts/backups/
 /artifacts/backup-restore/
+/artifacts/playwright/
 backend/.m2/

@@ -8,6 +8,18 @@ const metric = {
   cobertura: { total: 0, comDadosObrigatorios: 0, percentual: null, completa: false, observacao: 'Sem registros.' },
 };
 
+const metricUnits = [
+  'CHAMADAS', 'PERCENTUAL', 'TOKENS_POR_CHAMADA', 'PERCENTUAL', 'USD',
+  'USD_POR_CHAMADA', 'PERCENTUAL', 'PERCENTUAL_CUSTO_SEM_MODELO', 'PERCENTUAL',
+  'EVENTOS_POR_10000_CHAMADAS',
+];
+const allMetrics = Array.from({ length: 10 }, (_, index) => ({
+  ...metric,
+  metricId: `MET-${String(index + 1).padStart(2, '0')}`,
+  valor: index === 0 ? 0 : index + 1,
+  unidade: metricUnits[index],
+}));
+
 function makeHandler({ status = 200 } = {}) {
   return createRequestHandler({
     now: () => new Date('2026-10-21T12:00:00.000Z'),
@@ -169,4 +181,38 @@ test('preserva respostas 401/403 do backend sem expor detalhes internos', async 
   assert.equal(response.status, 403);
   assert.equal(response.body.code, 'FORBIDDEN');
   assert.equal(response.body.message.includes('negado'), false);
+});
+
+test('propaga MET-01 a MET-10 para os quatro perfis sem alterar zero valido, periodo ou cobertura', async () => {
+  const profiles = [
+    ['/api/bff/dashboards/collaborator?period=QUARTERLY', 'Bearer collaborator-token'],
+    ['/api/bff/dashboards/manager?period=QUARTERLY', 'Bearer manager-token'],
+    ['/api/bff/dashboards/company-admin?period=QUARTERLY', 'Bearer tenant-admin-token'],
+    ['/api/bff/dashboards/platform-admin?period=QUARTERLY&companyId=COMP-1', 'Bearer platform-admin-token'],
+  ];
+  const handler = createRequestHandler({
+    now: () => new Date('2026-10-21T12:00:00.000Z'),
+    metricsApi: {
+      getMetrics: async ({ range }) => ({
+        formulaVersion: '1.0-rc6',
+        periodo: { inicioInclusivo: range.inicio, fimExclusivo: range.fim },
+        metricas: allMetrics,
+      }),
+    },
+  });
+
+  for (const [path, authorization] of profiles) {
+    const response = await request(handler, 'GET', path, { authorization });
+    assert.equal(response.status, 200, path);
+    assert.deepEqual(response.body.metrics.map(({ metricId }) => metricId),
+      allMetrics.map(({ metricId }) => metricId));
+    assert.equal(response.body.metrics[0].atual.valor, 0);
+    assert.equal(response.body.metrics[0].atual.status, 'CONCLUSIVO');
+    assert.deepEqual(response.body.metrics[0].atual.cobertura, metric.cobertura);
+    assert.deepEqual(response.body.metrics.map(({ atual }) => atual.unidade), metricUnits);
+    assert.deepEqual(response.body.currentPeriod, {
+      inicioInclusivo: '2026-07-01T00:00:00', fimExclusivo: '2026-10-01T00:00:00',
+    });
+    assert.equal(response.body.formulaVersion, '1.0-rc6');
+  }
 });

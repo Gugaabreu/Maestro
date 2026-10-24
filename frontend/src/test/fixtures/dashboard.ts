@@ -22,7 +22,7 @@ export function dashboardFixture(overrides: Partial<DashboardData> = {}): Dashbo
   const values: Array<[number | null, string]> = [
     [120, 'CHAMADAS'], [75, 'PERCENTUAL'], [500, 'TOKENS_POR_CHAMADA'], [98, 'PERCENTUAL'],
     [120, 'USD'], [1, 'USD_POR_CHAMADA'], [20, 'PERCENTUAL'], [5, 'PERCENTUAL_CUSTO_SEM_MODELO'],
-    [2, 'EVENTOS'], [1, 'EVENTOS'],
+    [2, 'PERCENTUAL'], [1, 'EVENTOS_POR_10000_CHAMADAS'],
   ];
   const metrics = values.map(([value, unit], index) => {
     const metricId = metricIds[index];

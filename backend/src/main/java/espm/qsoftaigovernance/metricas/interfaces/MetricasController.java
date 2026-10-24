@@ -4,6 +4,7 @@ import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
+import espm.qsoftaigovernance.metricas.application.SelecaoFuncionarioNaoPermitidaException;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
@@ -47,11 +48,16 @@ public class MetricasController {
             @RequestParam(required = false) LocalDateTime inicio,
             @RequestParam(required = false) LocalDateTime fim,
             @RequestParam(required = false) @Size(max = 64) String ferramentaId,
-            @RequestParam(required = false) @Size(max = 64) String departamentoId
+            @RequestParam(required = false) @Size(max = 64) String departamentoId,
+            @RequestParam(required = false) @Size(max = 64) String funcionarioId
     ) {
         validarEmpresaId(empresaId);
         validarFiltroOpcional(ferramentaId, "ferramenta");
         validarFiltroOpcional(departamentoId, "departamento");
+        if (funcionarioId != null) {
+            // O colaborador é sempre derivado do JWT; nenhum perfil pode escolher outra identidade pela URL.
+            throw new SelecaoFuncionarioNaoPermitidaException();
+        }
         var periodo = Periodo.resolver(inicio, fim, clock);
         var resultado = metricas.consultar(empresaId,
                 new ConsultaMetricasSeguranca(
