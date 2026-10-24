@@ -1,0 +1,2262 @@
+{
+  "status": "SUCCESS",
+  "runId": "0ba4a56a153b44138d05db556b6399ce",
+  "executedAtUtc": "2026-10-23T13:06:27.7188614Z",
+  "branch": "SUI44-SUI360",
+  "revision": "7dab6ab8fd50f36b6acba6c4a3d0749d2b6d2fa9",
+  "environment": "external-local-e2e",
+  "dataSource": "massa controlada SUI-360 em banco PostgreSQL descartavel",
+  "scenario": "evidencia",
+  "scenarios": {
+    "infrastructure": "EXTERNAL",
+    "frontendAvailable": "PASSED",
+    "authentication": "PASSED",
+    "platformAdminDemo": {
+      "status": "PASSED",
+      "user": "platform-admin",
+      "profile": "PLATFORM_ADMIN",
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "companyId": "E2E-DEMO",
+        "period": "MONTHLY"
+      },
+      "expected": [
+        {
+          "metricId": "MET-01",
+          "value": 40,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 87.5,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": 10,
+          "unit": "USD",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": 0.25,
+          "unit": "USD_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": 50,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": 20,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ],
+      "obtained": [
+        {
+          "metricId": "MET-01",
+          "value": 40,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 40,
+            "comDadosObrigatorios": 40,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Fonte ai_usage_logs."
+          }
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 4,
+            "comDadosObrigatorios": 4,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Snapshot de elegibilidade de employees.active."
+          }
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 40,
+            "comDadosObrigatorios": 40,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Tokens de entrada e saida presentes."
+          }
+        },
+        {
+          "metricId": "MET-04",
+          "value": 87.5,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 40,
+            "comDadosObrigatorios": 40,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Status da requisicao presente."
+          }
+        },
+        {
+          "metricId": "MET-05",
+          "value": 10,
+          "unit": "USD",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-06",
+          "value": 0.25,
+          "unit": "USD_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-07",
+          "value": 50,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Orcamento USD do contrato."
+          }
+        },
+        {
+          "metricId": "MET-08",
+          "value": 20,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 40,
+            "comDadosObrigatorios": 40,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Cobertura das aprovações e dos departamentos permitidos."
+          }
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Eventos preservados individualmente por event_id; não representam incidentes."
+          }
+        }
+      ],
+      "formulaVersion": "1.0-rc6",
+      "reconciliation": "MATCHED_S3_8",
+      "comparisons": [
+        {
+          "metricId": "MET-01",
+          "expected": {
+            "value": 40,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 0.0
+          },
+          "obtained": {
+            "value": 40,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-02",
+          "expected": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-03",
+          "expected": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-04",
+          "expected": {
+            "value": 87.5,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 87.5,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-05",
+          "expected": {
+            "value": 10,
+            "unit": "USD",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 10,
+            "unit": "USD",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-06",
+          "expected": {
+            "value": 0.25,
+            "unit": "USD_POR_CHAMADA",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 0.25,
+            "unit": "USD_POR_CHAMADA",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-07",
+          "expected": {
+            "value": 50,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 50,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-08",
+          "expected": {
+            "value": 20,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 20,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-09",
+          "expected": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-10",
+          "expected": {
+            "value": 500,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 500,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        }
+      ]
+    },
+    "platformAdminOtherTenant": {
+      "status": "PASSED",
+      "user": "platform-admin",
+      "profile": "PLATFORM_ADMIN",
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "companyId": "E2E-OTHER",
+        "period": "MONTHLY"
+      },
+      "expected": "MET-01 a MET-10 no escopo autorizado; valores numericos devem ser reconciliados com a S3.8",
+      "obtained": [
+        {
+          "metricId": "MET-01",
+          "value": 1,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 1,
+            "comDadosObrigatorios": 1,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Fonte ai_usage_logs."
+          }
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 1,
+            "comDadosObrigatorios": 1,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Snapshot de elegibilidade de employees.active."
+          }
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 1,
+            "comDadosObrigatorios": 1,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Tokens de entrada e saida presentes."
+          }
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 1,
+            "comDadosObrigatorios": 1,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Status da requisicao presente."
+          }
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Orcamento USD do contrato."
+          }
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 1,
+            "comDadosObrigatorios": 1,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Cobertura das aprovações e dos departamentos permitidos."
+          }
+        },
+        {
+          "metricId": "MET-10",
+          "value": 0,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Eventos preservados individualmente por event_id; não representam incidentes."
+          }
+        }
+      ],
+      "formulaVersion": "1.0-rc6",
+      "reconciliation": "PENDING_SUI_372_AND_S3_8_COMPARISON"
+    },
+    "platformAdminOtherDepartment": {
+      "status": "PASSED",
+      "user": "platform-admin",
+      "profile": "PLATFORM_ADMIN",
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "companyId": "E2E-DEMO",
+        "departmentId": "E2E-DEMO-OTHER",
+        "period": "MONTHLY"
+      },
+      "expected": "MET-01 a MET-10 no escopo autorizado; valores numericos devem ser reconciliados com a S3.8",
+      "obtained": [
+        {
+          "metricId": "MET-01",
+          "value": 10,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 10,
+            "comDadosObrigatorios": 10,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Fonte ai_usage_logs."
+          }
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Snapshot de elegibilidade de employees.active."
+          }
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 10,
+            "comDadosObrigatorios": 10,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Tokens de entrada e saida presentes."
+          }
+        },
+        {
+          "metricId": "MET-04",
+          "value": 50,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 10,
+            "comDadosObrigatorios": 10,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Status da requisicao presente."
+          }
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de departamento."
+          }
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de departamento."
+          }
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Orcamento USD do contrato."
+          }
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de departamento."
+          }
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 10,
+            "comDadosObrigatorios": 10,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Cobertura das aprovações e dos departamentos permitidos."
+          }
+        },
+        {
+          "metricId": "MET-10",
+          "value": 0,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Eventos preservados individualmente por event_id; não representam incidentes."
+          }
+        }
+      ],
+      "formulaVersion": "1.0-rc6",
+      "reconciliation": "PENDING_SUI_372_AND_S3_8_COMPARISON"
+    },
+    "incompleteDataDashboard": {
+      "status": "PASSED",
+      "user": "platform-admin",
+      "profile": "PLATFORM_ADMIN",
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "companyId": "E2E-INCOMPLETE",
+        "period": "MONTHLY"
+      },
+      "expected": [
+        {
+          "metricId": "MET-01",
+          "value": 10,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 0,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ],
+      "obtained": [
+        {
+          "metricId": "MET-01",
+          "value": 10,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 10,
+            "comDadosObrigatorios": 10,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Fonte ai_usage_logs."
+          }
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 1,
+            "comDadosObrigatorios": 1,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Snapshot de elegibilidade de employees.active."
+          }
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 10,
+            "comDadosObrigatorios": 10,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Tokens de entrada e saida presentes."
+          }
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 10,
+            "comDadosObrigatorios": 10,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Status da requisicao presente."
+          }
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Orcamento USD do contrato."
+          }
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 10,
+            "comDadosObrigatorios": 10,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Cobertura das aprovações e dos departamentos permitidos."
+          }
+        },
+        {
+          "metricId": "MET-10",
+          "value": 0,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Eventos preservados individualmente por event_id; não representam incidentes."
+          }
+        }
+      ],
+      "formulaVersion": "1.0-rc6",
+      "reconciliation": "MATCHED_S3_8",
+      "comparisons": [
+        {
+          "metricId": "MET-01",
+          "expected": {
+            "value": 10,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 0.0
+          },
+          "obtained": {
+            "value": 10,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-02",
+          "expected": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-03",
+          "expected": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-04",
+          "expected": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-05",
+          "expected": {
+            "value": null,
+            "unit": "USD",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "USD",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-06",
+          "expected": {
+            "value": null,
+            "unit": "USD_POR_CHAMADA",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "USD_POR_CHAMADA",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-07",
+          "expected": {
+            "value": null,
+            "unit": "PERCENTUAL",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "PERCENTUAL",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-08",
+          "expected": {
+            "value": null,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-09",
+          "expected": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-10",
+          "expected": {
+            "value": 0,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 0,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        }
+      ]
+    },
+    "controlledData": "PASSED",
+    "tenantAdminDashboard": {
+      "status": "PASSED",
+      "user": "tenant-admin",
+      "profile": "TENANT_ADMIN",
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "period": "MONTHLY"
+      },
+      "expected": [
+        {
+          "metricId": "MET-01",
+          "value": 40,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 87.5,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": 10,
+          "unit": "USD",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": 0.25,
+          "unit": "USD_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": 50,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": 20,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ],
+      "obtained": [
+        {
+          "metricId": "MET-01",
+          "value": 40,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 40,
+            "comDadosObrigatorios": 40,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Fonte ai_usage_logs."
+          }
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 4,
+            "comDadosObrigatorios": 4,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Snapshot de elegibilidade de employees.active."
+          }
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 40,
+            "comDadosObrigatorios": 40,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Tokens de entrada e saida presentes."
+          }
+        },
+        {
+          "metricId": "MET-04",
+          "value": 87.5,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 40,
+            "comDadosObrigatorios": 40,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Status da requisicao presente."
+          }
+        },
+        {
+          "metricId": "MET-05",
+          "value": 10,
+          "unit": "USD",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-06",
+          "value": 0.25,
+          "unit": "USD_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-07",
+          "value": 50,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Orcamento USD do contrato."
+          }
+        },
+        {
+          "metricId": "MET-08",
+          "value": 20,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Faturamento USD no periodo."
+          }
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 40,
+            "comDadosObrigatorios": 40,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Cobertura das aprovações e dos departamentos permitidos."
+          }
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Eventos preservados individualmente por event_id; não representam incidentes."
+          }
+        }
+      ],
+      "formulaVersion": "1.0-rc6",
+      "reconciliation": "MATCHED_S3_8",
+      "comparisons": [
+        {
+          "metricId": "MET-01",
+          "expected": {
+            "value": 40,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 0.0
+          },
+          "obtained": {
+            "value": 40,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-02",
+          "expected": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-03",
+          "expected": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-04",
+          "expected": {
+            "value": 87.5,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 87.5,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-05",
+          "expected": {
+            "value": 10,
+            "unit": "USD",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 10,
+            "unit": "USD",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-06",
+          "expected": {
+            "value": 0.25,
+            "unit": "USD_POR_CHAMADA",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 0.25,
+            "unit": "USD_POR_CHAMADA",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-07",
+          "expected": {
+            "value": 50,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 50,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-08",
+          "expected": {
+            "value": 20,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 20,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-09",
+          "expected": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-10",
+          "expected": {
+            "value": 500,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 500,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        }
+      ]
+    },
+    "managerDashboard": {
+      "status": "PASSED",
+      "user": "manager",
+      "profile": "MANAGER",
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "period": "MONTHLY"
+      },
+      "expected": [
+        {
+          "metricId": "MET-01",
+          "value": 30,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 666.66666667,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ],
+      "obtained": [
+        {
+          "metricId": "MET-01",
+          "value": 30,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 30,
+            "comDadosObrigatorios": 30,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Fonte ai_usage_logs."
+          }
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Snapshot de elegibilidade de employees.active."
+          }
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 30,
+            "comDadosObrigatorios": 30,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Tokens de entrada e saida presentes."
+          }
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 30,
+            "comDadosObrigatorios": 30,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Status da requisicao presente."
+          }
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de departamento."
+          }
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de departamento."
+          }
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Orcamento USD do contrato."
+          }
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de departamento."
+          }
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 30,
+            "comDadosObrigatorios": 30,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Cobertura das aprovações e dos departamentos permitidos."
+          }
+        },
+        {
+          "metricId": "MET-10",
+          "value": 666.66666667,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 2,
+            "comDadosObrigatorios": 2,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Eventos preservados individualmente por event_id; não representam incidentes."
+          }
+        }
+      ],
+      "formulaVersion": "1.0-rc6",
+      "reconciliation": "MATCHED_S3_8",
+      "comparisons": [
+        {
+          "metricId": "MET-01",
+          "expected": {
+            "value": 30,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 0.0
+          },
+          "obtained": {
+            "value": 30,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-02",
+          "expected": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-03",
+          "expected": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-04",
+          "expected": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-05",
+          "expected": {
+            "value": null,
+            "unit": "USD",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "USD",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-06",
+          "expected": {
+            "value": null,
+            "unit": "USD_POR_CHAMADA",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "USD_POR_CHAMADA",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-07",
+          "expected": {
+            "value": null,
+            "unit": "PERCENTUAL",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "PERCENTUAL",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-08",
+          "expected": {
+            "value": null,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-09",
+          "expected": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-10",
+          "expected": {
+            "value": 666.66666667,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 666.66666667,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        }
+      ]
+    },
+    "collaboratorDashboard": {
+      "status": "PASSED",
+      "user": "collaborator",
+      "profile": "COLLABORATOR",
+      "period": {
+        "selected": "MONTHLY",
+        "from": "2026-07-01T00:00:00",
+        "toExclusive": "2026-08-01T00:00:00"
+      },
+      "filters": {
+        "period": "MONTHLY"
+      },
+      "expected": [
+        {
+          "metricId": "MET-01",
+          "value": 20,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 0
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "tolerance": 1E-08
+        }
+      ],
+      "obtained": [
+        {
+          "metricId": "MET-01",
+          "value": 20,
+          "unit": "CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 20,
+            "comDadosObrigatorios": 20,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Fonte ai_usage_logs."
+          }
+        },
+        {
+          "metricId": "MET-02",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 1,
+            "comDadosObrigatorios": 1,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Snapshot de elegibilidade de employees.active."
+          }
+        },
+        {
+          "metricId": "MET-03",
+          "value": 15,
+          "unit": "TOKENS_POR_CHAMADA",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 20,
+            "comDadosObrigatorios": 20,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Tokens de entrada e saida presentes."
+          }
+        },
+        {
+          "metricId": "MET-04",
+          "value": 100,
+          "unit": "PERCENTUAL",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 20,
+            "comDadosObrigatorios": 20,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Status da requisicao presente."
+          }
+        },
+        {
+          "metricId": "MET-05",
+          "value": null,
+          "unit": "USD",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de colaborador."
+          }
+        },
+        {
+          "metricId": "MET-06",
+          "value": null,
+          "unit": "USD_POR_CHAMADA",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de colaborador."
+          }
+        },
+        {
+          "metricId": "MET-07",
+          "value": null,
+          "unit": "PERCENTUAL",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Orcamento USD do contrato."
+          }
+        },
+        {
+          "metricId": "MET-08",
+          "value": null,
+          "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+          "status": "INCONCLUSIVO",
+          "coverage": {
+            "total": 0,
+            "comDadosObrigatorios": 0,
+            "percentual": null,
+            "completa": false,
+            "observacao": "Faturamento sem dimensao confiavel de colaborador."
+          }
+        },
+        {
+          "metricId": "MET-09",
+          "value": 0,
+          "unit": "PERCENTUAL_E_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 20,
+            "comDadosObrigatorios": 20,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Cobertura das aprovações e dos departamentos permitidos."
+          }
+        },
+        {
+          "metricId": "MET-10",
+          "value": 500,
+          "unit": "EVENTOS_POR_10000_CHAMADAS",
+          "status": "CONCLUSIVO",
+          "coverage": {
+            "total": 1,
+            "comDadosObrigatorios": 1,
+            "percentual": 100,
+            "completa": true,
+            "observacao": "Eventos preservados individualmente por event_id; não representam incidentes."
+          }
+        }
+      ],
+      "formulaVersion": "1.0-rc6",
+      "reconciliation": "MATCHED_S3_8",
+      "comparisons": [
+        {
+          "metricId": "MET-01",
+          "expected": {
+            "value": 20,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 0.0
+          },
+          "obtained": {
+            "value": 20,
+            "unit": "CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-02",
+          "expected": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-03",
+          "expected": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 15,
+            "unit": "TOKENS_POR_CHAMADA",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-04",
+          "expected": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 100,
+            "unit": "PERCENTUAL",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-05",
+          "expected": {
+            "value": null,
+            "unit": "USD",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "USD",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-06",
+          "expected": {
+            "value": null,
+            "unit": "USD_POR_CHAMADA",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "USD_POR_CHAMADA",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-07",
+          "expected": {
+            "value": null,
+            "unit": "PERCENTUAL",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "PERCENTUAL",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-08",
+          "expected": {
+            "value": null,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "INCONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": null,
+            "unit": "PERCENTUAL_CUSTO_SEM_MODELO",
+            "status": "INCONCLUSIVO"
+          },
+          "difference": null,
+          "matched": true
+        },
+        {
+          "metricId": "MET-09",
+          "expected": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 0,
+            "unit": "PERCENTUAL_E_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        },
+        {
+          "metricId": "MET-10",
+          "expected": {
+            "value": 500,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO",
+            "tolerance": 1E-08
+          },
+          "obtained": {
+            "value": 500,
+            "unit": "EVENTOS_POR_10000_CHAMADAS",
+            "status": "CONCLUSIVO"
+          },
+          "difference": 0.0,
+          "matched": true
+        }
+      ]
+    },
+    "authorizedDashboards": "PASSED",
+    "crossTenantDenied": {
+      "status": "PASSED",
+      "user": "tenant-admin",
+      "profile": "TENANT_ADMIN",
+      "filters": {
+        "companyId": "E2E-OTHER"
+      },
+      "expected": 403,
+      "obtained": 403
+    },
+    "crossDepartmentDenied": {
+      "status": "PASSED",
+      "user": "manager",
+      "profile": "MANAGER",
+      "filters": {
+        "departmentId": "E2E-DEMO-OTHER",
+        "period": "MONTHLY"
+      },
+      "expected": 403,
+      "obtained": 403
+    },
+    "crossUserDenied": {
+      "status": "PASSED",
+      "user": "collaborator",
+      "profile": "COLLABORATOR",
+      "filters": {
+        "employeeId": "E2E-OTHER-EMPLOYEE",
+        "period": "MONTHLY"
+      },
+      "expected": 403,
+      "obtained": 403
+    }
+  },
+  "infrastructure": {
+    "backendHealth": "EXTERNAL",
+    "bffHealth": "EXTERNAL",
+    "frontendHealth": "EXTERNAL",
+    "appliedMigrations": null,
+    "expectedMigrations": null
+  }
+}
