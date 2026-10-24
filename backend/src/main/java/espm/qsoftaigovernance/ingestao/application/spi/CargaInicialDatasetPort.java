@@ -12,6 +12,8 @@ public interface CargaInicialDatasetPort {
 
     void validarAtorGlobal(String atorId);
 
+    String localizarAtorGlobalPorEmail(String email);
+
     void iniciar(UUID execucaoId, String empresaId, String atorId, Path diretorio,
                  String manifestoSha256, Instant inicio);
 
@@ -29,6 +31,8 @@ public interface CargaInicialDatasetPort {
 
     Arquivo carregar(UUID execucaoId, Path arquivo, String tipo, String sha256,
                      String empresaId, CargaInicialEscopo escopo);
+
+    void provisionarPessoasSinteticas(String empresaId);
 
     /** ExpÃµe somente a reconciliaÃ§Ã£o sanitizada de uma transaÃ§Ã£o de arquivo revertida. */
     interface FalhaArquivoAuditavel {
