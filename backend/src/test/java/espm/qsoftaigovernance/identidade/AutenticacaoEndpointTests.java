@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
@@ -32,6 +33,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:qsoft_auth_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
@@ -569,9 +571,114 @@ class AutenticacaoEndpointTests {
                         .claim("roles", List.of("COLLABORATOR"))
                         .build()
         )).getTokenValue();
+        var empresaEmBranco = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
+                JwtClaimsSet.builder()
+                        .issuer("https://qsoft.local").subject(usuarioId())
+                        .issuedAt(agora).expiresAt(agora.plusSeconds(60))
+                        .claim("company_id", " ")
+                        .claim("token_use", "access")
+                        .claim("roles", List.of("COLLABORATOR"))
+                        .build()
+        )).getTokenValue();
 
         assertThat(acessarEndpointProtegido(tipoIncorreto).statusCode()).isEqualTo(401);
         assertThat(acessarEndpointProtegido(semEmpresa).statusCode()).isEqualTo(401);
+        assertThat(acessarEndpointProtegido(empresaEmBranco).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void jwtSemPapelOuComMaisDeUmPapelNaoAcessaEndpointProtegido() throws Exception {
+        var agora = Instant.now();
+        var semPapel = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
+                JwtClaimsSet.builder()
+                        .issuer("https://qsoft.local").subject(usuarioId())
+                        .issuedAt(agora).expiresAt(agora.plusSeconds(60))
+                        .claim("company_id", empresaId())
+                        .claim("token_use", "access")
+                        .build()
+        )).getTokenValue();
+        var papeisMultiplos = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
+                JwtClaimsSet.builder()
+                        .issuer("https://qsoft.local").subject(usuarioId())
+                        .issuedAt(agora).expiresAt(agora.plusSeconds(60))
+                        .claim("company_id", empresaId())
+                        .claim("token_use", "access")
+                        .claim("roles", List.of("COLLABORATOR", "MANAGER"))
+                        .build()
+        )).getTokenValue();
+
+        assertThat(acessarEndpointProtegido(semPapel).statusCode()).isEqualTo(401);
+        assertThat(acessarEndpointProtegido(papeisMultiplos).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void jwtComIdentidadeOuPapelInvalidosNaoAcessaEndpointProtegido() throws Exception {
+        var agora = Instant.now();
+        var semSubject = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
+                JwtClaimsSet.builder()
+                        .issuer("https://qsoft.local")
+                        .issuedAt(agora).expiresAt(agora.plusSeconds(60))
+                        .claim("company_id", empresaId())
+                        .claim("token_use", "access")
+                        .claim("roles", List.of("COLLABORATOR"))
+                        .build()
+        )).getTokenValue();
+        var subjectEmBranco = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
+                JwtClaimsSet.builder()
+                        .issuer("https://qsoft.local").subject(" ")
+                        .issuedAt(agora).expiresAt(agora.plusSeconds(60))
+                        .claim("company_id", empresaId())
+                        .claim("token_use", "access")
+                        .claim("roles", List.of("COLLABORATOR"))
+                        .build()
+        )).getTokenValue();
+        var papelDesconhecido = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
+                JwtClaimsSet.builder()
+                        .issuer("https://qsoft.local").subject(usuarioId())
+                        .issuedAt(agora).expiresAt(agora.plusSeconds(60))
+                        .claim("company_id", empresaId())
+                        .claim("token_use", "access")
+                        .claim("roles", List.of("UNRECOGNIZED_ROLE"))
+                        .build()
+        )).getTokenValue();
+
+        assertThat(acessarEndpointProtegido(semSubject).statusCode()).isEqualTo(401);
+        assertThat(acessarEndpointProtegido(subjectEmBranco).statusCode()).isEqualTo(401);
+        assertThat(acessarEndpointProtegido(papelDesconhecido).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void jwtDeAdministradorGlobalSemEmpresaEhAceitoMasComEmpresaEhRejeitado() {
+        var agora = Instant.now();
+        var administradorGlobal = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
+                JwtClaimsSet.builder()
+                        .issuer("https://qsoft.local").subject(usuarioId())
+                        .issuedAt(agora).expiresAt(agora.plusSeconds(60))
+                        .claim("token_use", "access")
+                        .claim("roles", List.of("PLATFORM_ADMIN"))
+                        .build()
+        )).getTokenValue();
+        var administradorComEmpresa = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
+                JwtClaimsSet.builder()
+                        .issuer("https://qsoft.local").subject(usuarioId())
+                        .issuedAt(agora).expiresAt(agora.plusSeconds(60))
+                        .claim("company_id", empresaId())
+                        .claim("token_use", "access")
+                        .claim("roles", List.of("PLATFORM_ADMIN"))
+                        .build()
+        )).getTokenValue();
+
+        assertThat(jwtDecoder.decode(administradorGlobal).getSubject()).isEqualTo(usuarioId());
+        assertThatThrownBy(() -> jwtDecoder.decode(administradorComEmpresa))
+                .isInstanceOf(JwtValidationException.class);
     }
 
     private HttpResponse<String> login(String email, String senha) throws Exception {
