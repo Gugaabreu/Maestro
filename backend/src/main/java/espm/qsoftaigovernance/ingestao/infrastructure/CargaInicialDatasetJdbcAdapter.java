@@ -4,6 +4,7 @@ import espm.qsoftaigovernance.ingestao.application.CargaInicialDatasetUseCase.Ar
 import espm.qsoftaigovernance.ingestao.application.NormalizadorBaseTratada;
 import espm.qsoftaigovernance.ingestao.application.spi.CargaInicialDatasetPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +38,8 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
     private static final Map<String, Function<CsvStreamingReader.Registro, String>> CHAVES_NATURAIS = chavesNaturais();
     private static final Map<String, MapeadorRegistro> MAPEADORES = mapeadores();
     private static final Map<String, DecisorEscopo> DECISORES_ESCOPO = decisoresEscopo();
+    private static final String SENHA_SINTETICA_BLOQUEADA =
+            new BCryptPasswordEncoder().encode(UUID.randomUUID().toString());
 
     private final JdbcTemplate jdbc;
     private final CsvStreamingReader csv = new CsvStreamingReader();
@@ -53,6 +57,19 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
         if (quantidade == null || quantidade != 1) {
             throw new IllegalArgumentException("O ator da carga deve ser um PLATFORM_ADMIN ativo.");
         }
+    }
+
+    @Override
+    public String localizarAtorGlobalPorEmail(String email) {
+        var ids = jdbc.query("""
+                SELECT user_id FROM auth_users
+                WHERE email_normalized = LOWER(TRIM(?))
+                  AND access_role = 'PLATFORM_ADMIN' AND active = TRUE
+                """, (resultado, linha) -> resultado.getString("user_id"), email);
+        if (ids.size() != 1) {
+            throw new IllegalArgumentException("O ator da carga deve ser um PLATFORM_ADMIN ativo.");
+        }
+        return ids.getFirst();
     }
 
     @Override
@@ -177,6 +194,22 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
             var falha = resultado(arquivo, tipo, sha256, "FAILED", contagem, limitar(mensagem, 500));
             throw new CargaInicialException(mensagem, exception, falha);
         }
+    }
+
+    @Override
+    public void provisionarPessoasSinteticas(String empresa) {
+        jdbc.update("""
+                INSERT INTO auth_users (
+                    user_id, company_id, email_normalized, password_hash, active,
+                    access_role, failed_login_attempts, full_name
+                )
+                SELECT employee_id, company_id,
+                       LOWER(employee_id) || '@dados-sinteticos.qsoft.local',
+                       ?, active, 'COLLABORATOR', 0, 'Colaborador ' || employee_id
+                FROM employees
+                WHERE company_id = ?
+                ON CONFLICT (user_id) DO NOTHING
+                """, SENHA_SINTETICA_BLOQUEADA, empresa);
     }
 
     private void executarLote(Definicao definicao, List<List<Object>> lote, Path arquivo) {
@@ -325,7 +358,8 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
         var mapa = new HashMap<String, MapeadorRegistro>();
         mapa.put("COMPANIES", (r, e) -> List.of(r.texto("company_id"), r.texto("company_name"),
                 r.texto("industry"), r.texto("company_size"), inteiro(r, "employee_count")));
-        mapa.put("DEPARTMENTS", (r, e) -> List.of(r.texto("department_id"), e, r.texto("department_name")));
+        mapa.put("DEPARTMENTS", (r, e) -> List.of(r.texto("department_id"), e, r.texto("department_name"),
+                normalizarNomeDepartamento(r.texto("department_name"))));
         mapa.put("EMPLOYEES", CargaInicialDatasetJdbcAdapter::mapearColaborador);
         mapa.put("PROJECTS", (r, e) -> List.of(r.texto("project_id"), e, r.texto("project_name"),
                 r.texto("project_type"), data(r, "start_date"), r.texto("status")));
@@ -546,7 +580,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
                 cols("company_id"), cols("company_id", "company_name", "industry", "company_size", "employee_count"),
                 "SELECT COUNT(*) FROM companies WHERE company_id = ?");
         adicionar(mapa, "DEPARTMENTS", "departments.csv", "departments",
-                cols("department_id", "company_id", "department_name"), cols("department_id"),
+                cols("department_id", "company_id", "department_name", "department_name_normalized"), cols("department_id"),
                 cols("department_id", "company_id", "department_name"), "SELECT COUNT(*) FROM departments WHERE company_id = ?");
         adicionar(mapa, "EMPLOYEES", "employees.csv", "employees",
                 cols("employee_id", "company_id", "department_id", "job_role", "seniority", "hire_date", "cost_center", "active"),
@@ -616,6 +650,10 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
     }
 
     private static List<String> cols(String... valores) { return List.of(valores); }
+
+    private static String normalizarNomeDepartamento(String nome) {
+        return nome.trim().toLowerCase(Locale.ROOT);
+    }
 
     private enum Decisao { ACEITAR, OUTRO_TENANT, REJEITAR }
 

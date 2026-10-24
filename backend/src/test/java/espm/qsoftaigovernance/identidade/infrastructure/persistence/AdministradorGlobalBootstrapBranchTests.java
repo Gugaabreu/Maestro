@@ -83,7 +83,7 @@ class AdministradorGlobalBootstrapBranchTests {
     ) {
         var encoder = mock(PasswordEncoder.class);
         when(encoder.encode(any())).thenReturn("hash");
-        return new AdministradorGlobalBootstrap(repository, encoder, validator, email, senha);
+        return new AdministradorGlobalBootstrap(repository, encoder, validator, email, senha, "PLATFORM-BOOTSTRAP");
     }
 
     private static UsuarioAutenticacaoJpaEntity usuario(String empresaId, PapelAcesso papel) {
