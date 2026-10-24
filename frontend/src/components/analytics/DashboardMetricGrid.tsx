@@ -38,6 +38,7 @@ function MetricCard({ metric, data, showTrend }: { metric: DashboardMetric; data
   const Icon = definition.icon;
   const current = metric.atual;
   const currentValueIsValid = current?.status === 'CONCLUSIVO' && current.valor !== null;
+  const metricState = !current ? 'ABSENT' : currentValueIsValid ? 'CONCLUSIVE' : 'INCONCLUSIVE';
   const priorValue = formatValue(metric.anterior);
   const coverageLabel = current
     ? current.cobertura.percentual !== null
@@ -50,7 +51,9 @@ function MetricCard({ metric, data, showTrend }: { metric: DashboardMetric; data
       : trend.direction === 'same' ? Minus : CircleHelp;
 
   return (
-    <article className="flex min-h-52 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <article data-metric-id={metric.metricId} data-metric-state={metricState}
+      data-metric-value={currentValueIsValid ? String(current.valor) : undefined}
+      className="flex min-h-52 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-maestro-teal/10 text-maestro-teal">
           <Icon size={19} aria-hidden="true" />
@@ -87,7 +90,11 @@ function MetricCard({ metric, data, showTrend }: { metric: DashboardMetric; data
 }
 
 export function DashboardMetricGrid({ data, metricIds, showTrends = false }: { data: DashboardData; metricIds?: readonly string[]; showTrends?: boolean }) {
-  const metrics = metricIds ? data.metrics.filter((metric) => metricIds.includes(metric.metricId)) : data.metrics;
+  const expectedMetricIds = metricIds ?? Object.keys(definitions);
+  const metrics = expectedMetricIds
+    .filter((metricId) => definitions[metricId])
+    .map((metricId) => data.metrics.find((metric) => metric.metricId === metricId)
+      ?? { metricId, atual: null, anterior: null });
 
   if (metrics.length === 0) {
     return (

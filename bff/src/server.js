@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGetDashboard, DashboardRequestError } from './application/getDashboard.js';
+import { createDashboardClock } from './domain/dashboardPeriod.js';
 import { createGetDashboardFilterOptions } from './application/getDashboardFilterOptions.js';
 import { createGetRanking, createRankingWeights, RankingRequestError } from './application/getRanking.js';
 import { createManageCompanies, CompanyRequestError } from './application/manageCompanies.js';
@@ -45,11 +46,12 @@ function sendJson(response, status, body) {
 }
 
 export function createRequestHandler({ metricsApi, organizationApi: organizationApiOverride, now } = {}) {
+  const dashboardNow = now ?? createDashboardClock(process.env.BFF_DASHBOARD_REFERENCE_DATE);
   const apiClient = metricsApi ?? createMetricsApiClient({
     baseUrl: process.env.METRICS_API_BASE_URL,
   });
   const dashboardQueries = new Map(DASHBOARD_PATHS.map((path) => [path, createGetDashboard(apiClient, {
-    now,
+    now: dashboardNow,
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
   const dashboardFilterQueries = new Map(DASHBOARD_PATHS.map((path) => [`${path}/filters`, createGetDashboardFilterOptions(apiClient, {

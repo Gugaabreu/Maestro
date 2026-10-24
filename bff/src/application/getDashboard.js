@@ -25,7 +25,7 @@ function readFilters(searchParams, allowCompanySelection) {
 
   const periodValue = readSingleParameter(searchParams, 'period') ?? 'BIMONTHLY';
   const period = parseDashboardPeriod(periodValue);
-  if (!period) throw new DashboardRequestError('Período inválido. Use BIMONTHLY, QUARTERLY ou SEMESTERLY.');
+  if (!period) throw new DashboardRequestError('Período inválido. Use MONTHLY, BIMONTHLY, QUARTERLY ou SEMESTERLY.');
 
   const departmentId = readSingleParameter(searchParams, 'departmentId');
   const toolId = readSingleParameter(searchParams, 'toolId');

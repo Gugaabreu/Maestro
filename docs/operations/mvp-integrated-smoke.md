@@ -1,19 +1,19 @@
 # Smoke test integrado do MVP (T2.3)
 
-> Atualização de controle: a execução autenticada requer duas empresas carregadas, um departamento externo ao gestor e a variável `MVP_SMOKE_OTHER_DEPARTMENT_ID`. O script valida esses dados pelo fluxo privilegiado e gera evidência JSON tanto em sucesso quanto em falha, sem dados sensíveis.
+> A execução autenticada requer empresas com massa completa, incompleta e externa ao tenant, além de um departamento externo ao gestor. O script gera evidência JSON tanto em sucesso quanto em falha, sem dados sensíveis.
 
 ## Objetivo
 
-Validar rapidamente o caminho integrado do MVP depois da carga inicial controlada: frontend, proxy Nginx, BFF, backend, PostgreSQL, autenticação, dashboards de métricas e bloqueio cross-tenant.
+Validar o caminho integrado do MVP depois da carga controlada: frontend, proxy Nginx, BFF, backend, PostgreSQL, autenticação, dashboards de métricas e bloqueios de escopo.
 
-O teste não substitui a suíte de unidade, integração, segurança ou a revisão visual manual. Ele impede uma aprovação de Review ou homologação quando o cenário principal não estiver disponível de ponta a ponta.
+O teste não substitui as suítes de unidade, integração e segurança. Ele impede a aprovação quando o cenário principal não estiver disponível de ponta a ponta.
 
 ## Pré-requisitos
 
-1. A implementação da SUI-372 deve ter concluído a carga idempotente dos 17 CSVs em um tenant de demonstração.
-2. Deve existir também uma segunda empresa de demonstração; seu identificador será usado somente para confirmar a negação cross-tenant.
-3. O tenant de demonstração deve ter contas ativas e autorizadas para `TENANT_ADMIN`, `MANAGER` e `COLLABORATOR`; o ambiente também deve possuir um `PLATFORM_ADMIN` de demonstração.
-4. As credenciais abaixo devem existir apenas no ambiente local ou no cofre do ambiente compartilhado. Nunca as versione em `.env.example`, documentação, logs ou evidências.
+1. Banco descartável com a fixture de homologação preparada por `Prepare-MvpMetricsE2eFixture.ps1` ou massa equivalente.
+2. Contas ativas para `TENANT_ADMIN`, `MANAGER`, `COLLABORATOR` e `PLATFORM_ADMIN`.
+3. Baseline sanitizado contendo período, filtros, esperado e MET-01 a MET-10 para os cinco cenários reconciliados.
+4. Credenciais somente no ambiente local ou cofre do ambiente compartilhado; nunca em arquivos versionados ou evidências.
 
 ```powershell
 $env:MVP_SMOKE_TENANT_ADMIN_EMAIL = '...'
@@ -25,64 +25,70 @@ $env:MVP_SMOKE_MANAGER_PASSWORD = '...'
 $env:MVP_SMOKE_COLLABORATOR_EMAIL = '...'
 $env:MVP_SMOKE_COLLABORATOR_PASSWORD = '...'
 $env:MVP_SMOKE_DEMO_COMPANY_ID = '...'
+$env:MVP_SMOKE_INCOMPLETE_COMPANY_ID = '...'
 $env:MVP_SMOKE_OTHER_COMPANY_ID = '...'
 $env:MVP_SMOKE_OTHER_DEPARTMENT_ID = '...'
+$env:MVP_SMOKE_OTHER_EMPLOYEE_ID = '...'
 ```
 
-O arquivo `backend/.env` continua responsável somente pela infraestrutura local (banco, JWT e portas). As variáveis acima são lidas do processo que executa o smoke e não são repassadas ao relatório JSON.
+Para reproduzir julho/2026 da S3.8, configure `BFF_DASHBOARD_REFERENCE_DATE=2026-08-01` em `backend/.env` e utilize `MONTHLY`. A consulta resultante cobre exatamente `2026-07-01` até `2026-08-01`. Quando a variável estiver ausente, o BFF usa a data corrente.
 
-## Execução
+## Preparação e execução
 
 Na raiz do repositório:
-
-```powershell
-pwsh ./scripts/environment/Test-MvpIntegratedSmoke.ps1 `
-  -EnvironmentFile backend/.env `
-  -EvidencePath artifacts/smoke/mvp-integrated-YYYYMMDD.json
-```
-
-Se for necessário iniciar em banco descartável, execute primeiro o smoke base com `-ResetData`, depois a carga SUI-372 e somente então este smoke autenticado. O smoke integrado não aceita `-ResetData`, pois destruiria os dados de demonstração de que ele depende.
 
 ```powershell
 pwsh ./scripts/environment/Test-Sprint2Environment.ps1 `
   -EnvironmentFile backend/.env `
   -ResetData
 
-# Execute a carga SUI-372 no tenant de demonstração aqui.
+pwsh ./scripts/environment/Prepare-MvpMetricsE2eFixture.ps1 `
+  -EnvironmentFile backend/.env
+
+pwsh ./scripts/environment/New-MvpMetricsE2eBaseline.ps1
 
 pwsh ./scripts/environment/Test-MvpIntegratedSmoke.ps1 `
-  -EnvironmentFile backend/.env
+  -EnvironmentFile backend/.env `
+  -DashboardPeriod MONTHLY `
+  -ReconciliationBaselinePath artifacts/smoke/mvp-metrics-e2e-baseline.json `
+  -EvidencePath artifacts/smoke/mvp-integrated-YYYYMMDD.json
 ```
+
+O smoke integrado não aceita `-ResetData`, pois destruiria a massa que ele precisa validar.
 
 ## Cenários verificados
 
 | Cenário | Resultado esperado |
 | --- | --- |
 | Infraestrutura | PostgreSQL, backend, BFF e frontend ativos; health checks e migrations consistentes. |
-| Frontend | A página inicial é entregue pelo Nginx e possui o elemento raiz React. |
-| Autenticação | Login pela rota exposta pelo frontend retorna sessão Bearer válida para os quatro perfis do MVP. |
-| Admin da empresa | `GET /api/bff/dashboards/company-admin?period=BIMONTHLY` retorna contrato com MET-01 a MET-10. |
-| Admin da plataforma | `GET /api/bff/dashboards/platform-admin?period=BIMONTHLY&companyId=...` consulta a empresa de demonstração pelo fluxo privilegiado. |
-| Gestor | `GET /api/bff/dashboards/manager?period=BIMONTHLY` retorna contrato no escopo do departamento atribuído. |
-| Colaborador | `GET /api/bff/dashboards/collaborator?period=BIMONTHLY` retorna contrato no escopo do próprio colaborador. |
-| Isolamento multiempresa | Admin de tenant recebe `403` ao consultar métricas da outra empresa e a resposta não contém indicadores. |
+| Frontend | Página React entregue pelo Nginx. |
+| Autenticação | Sessão Bearer válida para os quatro perfis. |
+| Admin da empresa | MET-01 a MET-10 apenas no tenant autenticado. |
+| Admin da plataforma | Consulta explícita e auditada da empresa de demonstração. |
+| Gestor | Métricas limitadas ao departamento atribuído. |
+| Colaborador | Métricas limitadas ao próprio colaborador. |
+| Ausência versus zero | Massa incompleta contém `INCONCLUSIVO`/`AUSENTE` com valor nulo e `CONCLUSIVO` com valor zero. |
+| Isolamento | Tentativas cross-tenant, cross-department e cross-user retornam HTTP 403 sem métricas. |
 
-O script aceita estados conclusivos e inconclusivos nas métricas: ausência de dado não é convertida em zero. A carga da SUI-372 é o passo que torna os dados demonstráveis; o smoke verifica a disponibilidade e o contrato já integrado.
+Nos cenários completos, o script exige MET-01 a MET-10. No cenário incompleto, uma métrica `INCONCLUSIVO` mantém valor nulo; se for omitida, é normalizada como `AUSENTE`. Ausência nunca é convertida em zero.
 
 ## Evidência e bloqueio
 
-Em sucesso, o script devolve JSON contendo horário UTC, branch, revisão Git, ambiente, migrations e cenários aprovados. O artefato não contém e-mail, senha, token, resposta de IA, prompt nem valores de métricas.
+A evidência contém horário UTC, branch, revisão, infraestrutura, alias não pessoal, perfil, período, filtros, esperado, obtido, fórmula e comparações. Não contém e-mail, senha, JWT, chave de API, prompt ou resposta de IA.
 
-Uma falha em inicialização, login, dashboard ou bloqueio cross-tenant é impeditiva. Registre no Jira um bug com:
+Sem `-ReconciliationBaselinePath`, o modo padrão grava `BLOCKED` e termina com código `2`. Com baseline, compara período, filtros, valor, unidade, estado e tolerância. `-ReconciliationMode ContractOnly` serve somente para diagnóstico e não conclui a SUI-360.
 
-- revisão/branch e arquivo de evidência;
-- comando utilizado, sem credenciais;
-- cenário, resultado esperado e resultado observado;
-- logs sanitizados dos serviços envolvidos;
-- severidade e passos reproduzíveis.
+Valide os contratos e o artefato com:
 
-Após a correção, reexecute todo o smoke — não apenas o cenário que falhou — e anexe a nova evidência à task T2.3.
+```powershell
+pwsh ./scripts/environment/Test-MvpReconciliationContract.ps1
+pwsh ./scripts/environment/Test-MvpSmokeEvidenceContract.ps1
+pwsh ./scripts/environment/Test-MvpSmokeEvidence.ps1 `
+  -EvidencePath artifacts/smoke/mvp-integrated-YYYYMMDD.json
+```
+
+Qualquer falha de inicialização, autenticação, reconciliação ou isolamento é impeditiva. Registre no Jira revisão, evidência sanitizada, cenário, esperado, obtido, severidade e passos reproduzíveis; depois reexecute o fluxo completo.
 
 ## Relação com CI
 
-O workflow `Docker environment smoke` continua executando o smoke de infraestrutura em pull requests e na `main`. O fluxo autenticado depende de dados de demonstração e credenciais não versionadas; portanto, deve ser executado em ambiente confiável após a carga SUI-372, ou em um workflow futuro que receba esses valores via secrets e prepare o dataset de demonstração de forma controlada.
+O workflow de infraestrutura pode rodar em pull requests. A homologação autenticada depende de massa e credenciais não versionadas, devendo ocorrer em ambiente confiável ou workflow com secrets e preparação descartável controlada.

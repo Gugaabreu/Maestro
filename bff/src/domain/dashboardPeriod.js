@@ -1,4 +1,4 @@
-const PERIOD_MONTHS = Object.freeze({ BIMONTHLY: 2, QUARTERLY: 3, SEMESTERLY: 6 });
+const PERIOD_MONTHS = Object.freeze({ MONTHLY: 1, BIMONTHLY: 2, QUARTERLY: 3, SEMESTERLY: 6 });
 
 function monthStart(date) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
@@ -14,6 +14,22 @@ function toLocalDateTime(date) {
 
 export function parseDashboardPeriod(value) {
   return Object.hasOwn(PERIOD_MONTHS, value) ? value : null;
+}
+
+/** Allows a trusted environment to freeze dashboard windows without exposing date manipulation to clients. */
+export function createDashboardClock(referenceDate) {
+  if (referenceDate === undefined || referenceDate === null || String(referenceDate).trim() === '') {
+    return () => new Date();
+  }
+  const normalized = String(referenceDate).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+    throw new TypeError('BFF_DASHBOARD_REFERENCE_DATE deve usar o formato YYYY-MM-DD.');
+  }
+  const fixed = new Date(`${normalized}T00:00:00.000Z`);
+  if (Number.isNaN(fixed.getTime()) || fixed.toISOString().slice(0, 10) !== normalized) {
+    throw new TypeError('BFF_DASHBOARD_REFERENCE_DATE contém uma data inválida.');
+  }
+  return () => new Date(fixed.getTime());
 }
 
 /** Uses the latest completed calendar months and the immediately preceding window. */

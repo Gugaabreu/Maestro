@@ -28,7 +28,7 @@ describe('ScopedDashboard', () => {
     expect(screen.getByText('Regra: Aviso a partir de 70% e crítico a partir de 90%.')).toBeInTheDocument();
     expect(screen.getByText(/20% — dentro do limite esperado/)).toBeInTheDocument();
     expect(screen.getByText('Regra: Sinalizar quando a taxa ou o volume for maior que zero.')).toBeInTheDocument();
-    expect(screen.getAllByText(/Aumento de 1 p\.p\. em relação ao período anterior/)).toHaveLength(4);
+    expect(screen.getAllByText(/Aumento de 1 p\.p\. em relação ao período anterior/)).toHaveLength(5);
     expect(screen.getByText(/não recomendam ações/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
     expect(load).toHaveBeenLastCalledWith({ period: 'QUARTERLY' }, expect.any(AbortSignal));
@@ -88,7 +88,8 @@ describe('ScopedDashboard', () => {
         : metric) });
     const load = vi.fn().mockResolvedValue(withUnavailable);
     renderDashboard(load);
-    expect(await screen.findByText(/0 chamadas/)).toBeInTheDocument();
+    const callsCard = (await screen.findByRole('heading', { name: 'Chamadas de IA' })).closest('article');
+    expect(callsCard).toHaveTextContent('0 chamadas');
     expect(screen.getByText('Inconclusivo')).toBeInTheDocument();
     expect(screen.getByText(/Sem registros válidos suficientes neste período/)).toBeInTheDocument();
     expect(screen.getByText(/0 de 0 registros com dados obrigatórios/)).toBeInTheDocument();
