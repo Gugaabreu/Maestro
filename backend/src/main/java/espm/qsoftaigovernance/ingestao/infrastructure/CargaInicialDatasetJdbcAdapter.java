@@ -3,6 +3,7 @@ package espm.qsoftaigovernance.ingestao.infrastructure;
 import espm.qsoftaigovernance.ingestao.application.CargaInicialDatasetUseCase.Arquivo;
 import espm.qsoftaigovernance.ingestao.application.NormalizadorBaseTratada;
 import espm.qsoftaigovernance.ingestao.application.spi.CargaInicialDatasetPort;
+import espm.qsoftaigovernance.organizacao.domain.NormalizacaoNomeOrganizacional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Repository;
@@ -142,6 +143,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
             var definicao = definicao(tipo);
             var antes = contar(definicao, empresa);
             var lote = new ArrayList<List<Object>>(TAMANHO_LOTE);
+            var cargos = new HashMap<String, String>();
             var chavesArquivo = new HashSet<String>();
             validarEmpresaDemoExistente(tipo, empresa);
             csv.ler(arquivo, definicao.cabecalho(), registro -> {
@@ -160,7 +162,14 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
                     throw new CargaInicialException("Chave natural duplicada em " + arquivo.getFileName()
                             + " na linha " + registro.linha());
                 }
-                lote.add(mapear(tipo, registro, empresa));
+                var valores = new ArrayList<>(mapear(tipo, registro, empresa));
+                if ("EMPLOYEES".equals(tipo)) {
+                    var nome = registro.texto("job_role");
+                    var normalizado = NormalizacaoNomeOrganizacional.normalizar(nome);
+                    if (normalizado.isEmpty()) throw new CargaInicialException("Cargo vazio na linha " + registro.linha());
+                    valores.add(cargos.computeIfAbsent(normalizado, chave -> obterOuCriarCargo(empresa, nome, chave)));
+                }
+                lote.add(valores);
                 contagem.validas++;
                 if (lote.size() == TAMANHO_LOTE) executarLote(definicao, lote, arquivo);
             });
@@ -194,6 +203,16 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
             var falha = resultado(arquivo, tipo, sha256, "FAILED", contagem, limitar(mensagem, 500));
             throw new CargaInicialException(mensagem, exception, falha);
         }
+    }
+
+    private String obterOuCriarCargo(String empresa, String nome, String normalizado) {
+        jdbc.update("""
+                INSERT INTO job_roles (job_role_id, company_id, job_role_name, job_role_name_normalized)
+                VALUES (?, ?, ?, ?) ON CONFLICT (company_id, job_role_name_normalized) DO NOTHING
+                """, UUID.randomUUID().toString(), empresa,
+                NormalizacaoNomeOrganizacional.removerEspacosDeBorda(nome), normalizado);
+        return jdbc.queryForObject("SELECT job_role_id FROM job_roles WHERE company_id = ? AND job_role_name_normalized = ?",
+                String.class, empresa, normalizado);
     }
 
     @Override
@@ -583,7 +602,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
                 cols("department_id", "company_id", "department_name", "department_name_normalized"), cols("department_id"),
                 cols("department_id", "company_id", "department_name"), "SELECT COUNT(*) FROM departments WHERE company_id = ?");
         adicionar(mapa, "EMPLOYEES", "employees.csv", "employees",
-                cols("employee_id", "company_id", "department_id", "job_role", "seniority", "hire_date", "cost_center", "active"),
+                cols("employee_id", "company_id", "department_id", "job_role", "seniority", "hire_date", "cost_center", "active", "job_role_id"),
                 cols("employee_id"), cols("employee_id", "company_id", "department_id", "job_role", "seniority", "hire_date", "cost_center", "active", "usa_ia"),
                 "SELECT COUNT(*) FROM employees WHERE company_id = ?");
         adicionar(mapa, "PROJECTS", "projects.csv", "projects",
