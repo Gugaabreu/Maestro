@@ -82,6 +82,22 @@ class CargaInicialDatasetServiceTests {
     }
 
     @Test
+    void resolveAtorGlobalPorEmailAntesDeIniciarAuditoria() {
+        var email = "admin@empresa.test";
+        var atorResolvido = "platform-admin-01";
+        when(port.localizarAtorGlobalPorEmail(email)).thenReturn(atorResolvido);
+
+        var resultado = service.executar(new Comando(diretorio, "C01", email));
+
+        assertThat(resultado.status()).isEqualTo("SUCCESS");
+        assertThat(resultado.atorId()).isEqualTo(atorResolvido);
+        verify(port).localizarAtorGlobalPorEmail(email);
+        verify(port, never()).validarAtorGlobal(email);
+        verify(port).iniciar(resultado.execucaoId(), "C01", atorResolvido,
+                diretorio, resultado.manifestoSha256(), AGORA);
+    }
+
+    @Test
     void falhaInterrompeDependentesERegistraArquivoSemApagarArquivosAnteriores() {
         doThrow(new IllegalStateException("referência inválida")).when(port)
                 .carregar(any(), any(), eq("DEPARTMENTS"), anyString(), eq("C01"), any());
@@ -95,6 +111,23 @@ class CargaInicialDatasetServiceTests {
         verify(port).registrarFalha(any(), argThat(arquivo -> "DEPARTMENTS".equals(arquivo.tipo())
                 && "FAILED".equals(arquivo.status())));
         verify(port).falhar(any(), eq("departments.csv"), anyString(), eq(AGORA));
+        verify(port, never()).concluir(any(UUID.class), any());
+    }
+
+    @Test
+    void falhaAuditavelPreservaContagensDaTransacaoRevertida() {
+        var detalhe = new Arquivo("departments.csv", "DEPARTMENTS", "checksum", "FAILED",
+                12, 10, 2, 1, 0, 0, 0, "referência inválida");
+        doThrow(new FalhaAuditavel(detalhe)).when(port)
+                .carregar(any(), any(), eq("DEPARTMENTS"), anyString(), eq("C01"), any());
+
+        var resultado = service.executar(new Comando(diretorio, "C01", ATOR));
+
+        assertThat(resultado.status()).isEqualTo("FAILED");
+        assertThat(resultado.arquivos()).hasSize(1);
+        verify(port).registrarFalha(resultado.execucaoId(), detalhe);
+        verify(port).falhar(resultado.execucaoId(), "departments.csv", "referência inválida", AGORA);
+        verify(port, never()).provisionarPessoasSinteticas(anyString());
         verify(port, never()).concluir(any(UUID.class), any());
     }
 
@@ -139,6 +172,21 @@ class CargaInicialDatasetServiceTests {
     private static Arquivo arquivo(Path caminho, String tipo, String hash, String status) {
         return new Arquivo(caminho.getFileName().toString(), tipo, hash, status,
                 0, 0, 0, 0, 0, 0, 0, null);
+    }
+
+    private static final class FalhaAuditavel extends RuntimeException
+            implements CargaInicialDatasetPort.FalhaArquivoAuditavel {
+        private final Arquivo detalhe;
+
+        private FalhaAuditavel(Arquivo detalhe) {
+            super(detalhe.erro());
+            this.detalhe = detalhe;
+        }
+
+        @Override
+        public Arquivo resultado() {
+            return detalhe;
+        }
     }
 
     private static List<String> nomes() {
