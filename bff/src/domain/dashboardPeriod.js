@@ -33,11 +33,16 @@ export function createDashboardClock(referenceDate) {
 }
 
 /** Uses the latest completed calendar months and the immediately preceding window. */
-export function dashboardPeriodRanges(period, now = new Date()) {
+export function dashboardPeriodRanges(period, now = new Date(), referenceMonth) {
   const months = PERIOD_MONTHS[period];
   if (!months) throw new TypeError('Período inválido.');
-
-  const currentEnd = monthStart(now);
+  if (referenceMonth !== undefined && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(referenceMonth)
+    || referenceMonth >= now.toISOString().slice(0, 7))) {
+    throw new TypeError('Escolha um mês completo anterior ao mês atual.');
+  }
+  const currentEnd = referenceMonth
+    ? addMonths(new Date(`${referenceMonth}-01T00:00:00.000Z`), 1)
+    : monthStart(now);
   const currentStart = addMonths(currentEnd, -months);
   const previousStart = addMonths(currentStart, -months);
   return {

@@ -1,6 +1,6 @@
 import { dashboardPeriodRanges, parseDashboardPeriod } from '../domain/dashboardPeriod.js';
 
-const ALLOWED_QUERY_PARAMETERS = new Set(['period', 'departmentId', 'toolId', 'companyId']);
+const ALLOWED_QUERY_PARAMETERS = new Set(['period', 'referenceMonth', 'departmentId', 'toolId', 'companyId']);
 
 export class DashboardRequestError extends Error {
   constructor(message, status = 400) {
@@ -26,6 +26,7 @@ function readFilters(searchParams, allowCompanySelection) {
   const periodValue = readSingleParameter(searchParams, 'period') ?? 'BIMONTHLY';
   const period = parseDashboardPeriod(periodValue);
   if (!period) throw new DashboardRequestError('Período inválido. Use MONTHLY, BIMONTHLY, QUARTERLY ou SEMESTERLY.');
+  const referenceMonth = readSingleParameter(searchParams, 'referenceMonth');
 
   const departmentId = readSingleParameter(searchParams, 'departmentId');
   const toolId = readSingleParameter(searchParams, 'toolId');
@@ -38,7 +39,7 @@ function readFilters(searchParams, allowCompanySelection) {
   if (allowCompanySelection && (!companyId?.trim() || companyId.length > 64)) {
     throw new DashboardRequestError('Selecione uma empresa válida.');
   }
-  return { period, filters: { departmentId, toolId }, companyId };
+  return { period, referenceMonth, filters: { departmentId, toolId }, companyId };
 }
 
 /** Identity and tenant authorization remain the backend's responsibility. */
@@ -48,14 +49,16 @@ export function createGetDashboard(metricsApi, { now = () => new Date(), allowCo
       throw new DashboardRequestError('Autenticação obrigatória.', 401);
     }
 
-    const { period, filters, companyId } = readFilters(searchParams, allowCompanySelection);
+    const { period, referenceMonth, filters, companyId } = readFilters(searchParams, allowCompanySelection);
     if (filters.toolId) {
       const options = await metricsApi.getDashboardFilterOptions({ authorization, companyId });
       if (!options.tools.some((tool) => tool.id === filters.toolId)) {
         throw new DashboardRequestError('A ferramenta informada não pertence ao escopo autorizado.', 403);
       }
     }
-    const ranges = dashboardPeriodRanges(period, now());
+    let ranges;
+    try { ranges = dashboardPeriodRanges(period, now(), referenceMonth); }
+    catch (error) { throw new DashboardRequestError(error.message); }
     const [current, previous] = await Promise.all([
       metricsApi.getMetrics({ authorization, range: ranges.current, filters, companyId }),
       metricsApi.getMetrics({ authorization, range: ranges.previous, filters, companyId }),

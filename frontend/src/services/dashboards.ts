@@ -1,9 +1,10 @@
 import { ApiError, apiRequest } from './api';
 
-export type DashboardPeriod = 'BIMONTHLY' | 'QUARTERLY' | 'SEMESTERLY';
+export type DashboardPeriod = 'MONTHLY' | 'BIMONTHLY' | 'QUARTERLY' | 'SEMESTERLY';
 
 export interface DashboardFilters {
   period?: DashboardPeriod;
+  referenceMonth?: string;
   departmentId?: string;
   toolId?: string;
   companyId?: string;
@@ -50,7 +51,7 @@ export interface DashboardData {
   metrics: DashboardMetric[];
 }
 
-const allowedPeriods: DashboardPeriod[] = ['BIMONTHLY', 'QUARTERLY', 'SEMESTERLY'];
+const allowedPeriods: DashboardPeriod[] = ['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMESTERLY'];
 const allowedMetricIds = new Set(Array.from({ length: 10 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -144,6 +145,7 @@ export function parseDashboardData(payload: unknown): DashboardData {
 
 function queryString(filters: DashboardFilters = {}, includeCompany = false) {
   const params = new URLSearchParams({ period: filters.period ?? 'BIMONTHLY' });
+  if (filters.referenceMonth) params.set('referenceMonth', filters.referenceMonth);
   if (filters.departmentId) params.set('departmentId', filters.departmentId);
   if (filters.toolId) params.set('toolId', filters.toolId);
   if (includeCompany && filters.companyId) params.set('companyId', filters.companyId);
