@@ -38,7 +38,7 @@ export function dashboardFailure(error: unknown, possessive = false): DashboardF
 }
 
 export function useDashboardQuery(load: DashboardLoader, filters: DashboardFilters) {
-  const requestFilters = useMemo(() => ({ ...filters }), [filters.period, filters.departmentId, filters.toolId, filters.companyId]);
+  const requestFilters = useMemo(() => ({ ...filters }), [filters.period, filters.referenceMonth, filters.departmentId, filters.toolId, filters.companyId]);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
