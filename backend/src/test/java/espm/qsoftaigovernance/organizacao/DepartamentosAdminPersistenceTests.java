@@ -72,6 +72,7 @@ class DepartamentosAdminPersistenceTests {
         gerentes.promover(
                 empresaId(), new GerenciarGerenteUseCase.PromoverGerente(gerenteId(), true)
         );
+        jdbc.update("UPDATE employees SET job_role = ? WHERE employee_id = ?", "Nome antigo", gerenteId());
 
         var atualizado = departamentos.atualizar(
                 empresaId(), departamentoId(), new AdministrarDepartamentosUseCase.SalvarDepartamento(
@@ -94,6 +95,7 @@ class DepartamentosAdminPersistenceTests {
         assertThat(detalhe.membros()).singleElement().satisfies(membro -> {
             assertThat(membro.id()).isEqualTo(gerenteId());
             assertThat(membro.nome()).isEqualTo("Gerente Principal");
+            assertThat(membro.cargo()).isEqualTo("Gerente de Engenharia");
         });
 
         departamentos.alterarStatus(empresaId(), departamentoId(), false);
