@@ -21,7 +21,7 @@ export const roleLabel: Record<UserRole, string> = {
 };
 
 export const dashboardPathByRole: Record<UserRole, string> = {
-  ADMIN: '/admin/dashboard',
+  ADMIN: '/admin/inicio',
   MANAGER: '/gestor/dashboard',
   COLLABORATOR: '/colaborador/dashboard',
 };

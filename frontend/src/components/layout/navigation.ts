@@ -57,9 +57,9 @@ export const adminNavigationSections: AdminNavigationSection[] = [
     id: 'analytics',
     label: 'Análises',
     description: 'Indicadores e desempenho',
-    defaultTo: '/admin/dashboard',
+    defaultTo: '/admin/inicio',
     items: [
-      { label: 'Página inicial', icon: LayoutDashboard, to: '/admin/dashboard' },
+      { label: 'Página inicial', icon: LayoutDashboard, to: '/admin/inicio' },
       { label: 'Métricas', icon: ChartNoAxesCombined, to: '/admin/metricas' },
       { label: 'Recomendações', icon: Lightbulb, disabled: true },
       { label: 'Alertas FinOps', icon: TriangleAlert, to: '/admin/alertas-finops' },

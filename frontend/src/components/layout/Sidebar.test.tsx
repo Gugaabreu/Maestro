@@ -12,7 +12,7 @@ function SidebarHarness() {
     <MemoryRouter>
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>Abrir navegação</button>
       <Sidebar
-        items={[{ label: 'Visão geral', icon: LayoutDashboard, to: '/admin/dashboard' }]}
+        items={[{ label: 'Visão geral', icon: LayoutDashboard, to: '/admin/inicio' }]}
         isMobileOpen={open}
         onClose={() => setOpen(false)}
       />
@@ -26,7 +26,7 @@ function NavigationHarness() {
     <>
       <Sidebar
         items={[
-          { label: 'Visão geral', icon: LayoutDashboard, to: '/admin/dashboard' },
+          { label: 'Visão geral', icon: LayoutDashboard, to: '/admin/inicio' },
           { label: 'Pessoas e acessos', icon: LayoutDashboard, to: '/admin/pessoas' },
           { label: 'Em breve', icon: LayoutDashboard, disabled: true },
         ]}
@@ -65,6 +65,6 @@ describe('Sidebar mobile', () => {
     expect(screen.getByText('Em breve')).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.click(dashboardLink);
-    expect(screen.getByTestId('current-path')).toHaveTextContent('/admin/dashboard');
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/admin/inicio');
   });
 });
