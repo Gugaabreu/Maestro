@@ -60,7 +60,7 @@ export const adminNavigationSections: AdminNavigationSection[] = [
     defaultTo: '/admin/dashboard',
     items: [
       { label: 'Página inicial', icon: LayoutDashboard, to: '/admin/dashboard' },
-      { label: 'Métricas', icon: ChartNoAxesCombined, disabled: true },
+      { label: 'Métricas', icon: ChartNoAxesCombined, to: '/admin/metricas' },
       { label: 'Recomendações', icon: Lightbulb, disabled: true },
       { label: 'Alertas FinOps', icon: TriangleAlert, to: '/admin/alertas-finops' },
     ],
