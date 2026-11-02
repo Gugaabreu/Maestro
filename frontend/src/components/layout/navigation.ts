@@ -59,12 +59,10 @@ export const adminNavigationSections: AdminNavigationSection[] = [
     description: 'Indicadores e desempenho',
     defaultTo: '/admin/dashboard',
     items: [
-      { label: 'Visão geral', icon: LayoutDashboard, to: '/admin/dashboard' },
-      { label: 'Uso e adoção', icon: ChartNoAxesCombined, disabled: true },
-      { label: 'Produtividade', icon: Gauge, disabled: true },
-      { label: 'Custos e ROI', icon: BarChart3, disabled: true },
+      { label: 'Página inicial', icon: LayoutDashboard, to: '/admin/dashboard' },
+      { label: 'Métricas', icon: ChartNoAxesCombined, disabled: true },
+      { label: 'Recomendações', icon: Lightbulb, disabled: true },
       { label: 'Alertas FinOps', icon: TriangleAlert, to: '/admin/alertas-finops' },
-      { label: 'Riscos e conformidade', icon: TriangleAlert, disabled: true },
     ],
   },
 ];
