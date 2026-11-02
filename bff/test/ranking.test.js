@@ -60,6 +60,13 @@ test('admin da empresa precisa indicar departamento e recebe o ranking daquele r
   assert.deepEqual(recorded[0].range, { inicio: '2026-04-01T00:00:00', fim: '2026-10-01T00:00:00' });
 });
 
+test('ranking acompanha o mês escolhido no dashboard', async () => {
+  recorded.length = 0;
+  const response = await request(handler(), 'GET', '/api/bff/ranking/company-admin?period=MONTHLY&referenceMonth=2026-07&departmentId=DEP-7');
+  assert.equal(response.status, 200);
+  assert.deepEqual(recorded[0].range, { inicio: '2026-07-01T00:00:00', fim: '2026-08-01T00:00:00' });
+});
+
 test('BFF protege filtros, autenticação e configuração de pesos', async () => {
   const app = handler();
   assert.equal((await request(app, 'GET', '/api/bff/ranking/manager')).status, 200);

@@ -4,6 +4,7 @@ export type DashboardPeriod = 'MONTHLY' | 'BIMONTHLY' | 'QUARTERLY' | 'SEMESTERL
 
 export interface DashboardFilters {
   period?: DashboardPeriod;
+  referenceMonth?: string;
   departmentId?: string;
   toolId?: string;
   companyId?: string;
@@ -144,6 +145,7 @@ export function parseDashboardData(payload: unknown): DashboardData {
 
 function queryString(filters: DashboardFilters = {}, includeCompany = false) {
   const params = new URLSearchParams({ period: filters.period ?? 'BIMONTHLY' });
+  if (filters.referenceMonth) params.set('referenceMonth', filters.referenceMonth);
   if (filters.departmentId) params.set('departmentId', filters.departmentId);
   if (filters.toolId) params.set('toolId', filters.toolId);
   if (includeCompany && filters.companyId) params.set('companyId', filters.companyId);

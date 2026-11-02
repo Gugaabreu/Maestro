@@ -20,7 +20,7 @@ export default defineConfig({
       },
       // Requisições /api que não pertencem ao BFF seguem para o backend local.
       '/api': { 
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8081',
         changeOrigin: true,
       },
     },

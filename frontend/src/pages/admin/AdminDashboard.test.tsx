@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as people from '../../services/people';
@@ -76,6 +76,13 @@ describe('AdminDashboard', () => {
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
     expect(dashboards.getAdminDashboard).toHaveBeenCalledWith({ period: 'MONTHLY' }, expect.any(AbortSignal));
     expect(await screen.findByRole('heading', { name: 'Ranking de colaboradores' })).toBeInTheDocument();
-    expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith('MONTHLY', 'DEP-1', expect.any(AbortSignal));
+    expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith('MONTHLY', 'DEP-1', expect.any(AbortSignal), undefined);
+    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-07' } });
+    await waitFor(() => expect(dashboards.getAdminDashboard).toHaveBeenCalledWith(
+      { period: 'MONTHLY', referenceMonth: '2026-07' }, expect.any(AbortSignal),
+    ));
+    await waitFor(() => expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith(
+      'MONTHLY', 'DEP-1', expect.any(AbortSignal), '2026-07',
+    ));
   });
 });
