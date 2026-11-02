@@ -30,6 +30,7 @@ export function AppShell({ children, user }: AppShellProps) {
   const adminSection = user.role === 'ADMIN' ? adminSectionForPath(location.pathname) : null;
   const items = (adminSection?.items ?? navigationByRole[user.role]).filter((item) =>
     (item.to !== '/admin/alertas-finops' || user.accessRole === 'TENANT_ADMIN')
+    && (item.to !== '/admin/metricas' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/empresas' || user.accessRole === 'PLATFORM_ADMIN')
     && (item.to !== '/admin/importacoes' || user.accessRole !== 'PLATFORM_ADMIN'),
   );
@@ -58,7 +59,7 @@ export function AppShell({ children, user }: AppShellProps) {
   }
 
   return (
-    <div className="flex h-screen h-dvh w-full overflow-hidden bg-[#F8FAFC]">
+    <div className="flex h-screen h-dvh w-full overflow-hidden bg-[rgb(242,242,241)]">
       <Sidebar
         items={items}
         sectionTitle={adminSection?.label}
@@ -76,7 +77,7 @@ export function AppShell({ children, user }: AppShellProps) {
           activeSectionId={adminSection?.id}
           onSectionChange={(section) => navigate(section.defaultTo)}
         />
-        <main className="flex-1 overflow-y-auto bg-[#F8FAFC] p-5 sm:p-7 lg:p-8">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-[rgb(242,242,241)] p-5 sm:p-7 lg:p-8">{children}</main>
       </div>
     </div>
   );
