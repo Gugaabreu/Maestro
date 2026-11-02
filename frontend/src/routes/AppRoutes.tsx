@@ -34,7 +34,7 @@ export function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/dashboard" element={<DashboardRedirect />} />
       <Route
-        path="/admin/dashboard"
+        path="/admin/inicio"
         element={<RoleRoute allowedRoles={['ADMIN']}><AdminDashboard /></RoleRoute>}
       />
       <Route path="/admin/metricas" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><AdminMetricsPage /></RoleRoute>} />
