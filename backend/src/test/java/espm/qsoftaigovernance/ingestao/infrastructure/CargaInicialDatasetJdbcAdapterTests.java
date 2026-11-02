@@ -341,6 +341,7 @@ class CargaInicialDatasetJdbcAdapterTests {
             if (metodo.getName().equals("queryForObject")) {
                 var tipo = (Class<?>) invocacao.getArgument(1);
                 if (tipo == Integer.class) return 1;
+                if (tipo == String.class) return "CARGO-TESTE";
                 var sql = (String) invocacao.getArgument(0);
                 return sql.contains("approved_ai_tool_id FROM") ? 1L : 0L;
             }

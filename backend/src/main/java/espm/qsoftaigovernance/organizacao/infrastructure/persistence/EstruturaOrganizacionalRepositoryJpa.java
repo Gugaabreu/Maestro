@@ -203,9 +203,7 @@ public class EstruturaOrganizacionalRepositoryJpa implements EstruturaOrganizaci
 
     private static Colaborador mapear(ColaboradorJpaEntity colaborador) {
         var empresa = mapear(colaborador.getEmpresa());
-        var cargo = colaborador.getCargoReferencia() == null
-                ? new Cargo(null, colaborador.getCargo(), empresa)
-                : mapear(colaborador.getCargoReferencia());
+        var cargo = colaborador.getCargoReferencia() == null ? null : mapear(colaborador.getCargoReferencia());
         return new Colaborador(
                 colaborador.getId(), empresa, mapear(colaborador.getDepartamento()), cargo,
                 colaborador.getSenioridade(), colaborador.getDataContratacao(),

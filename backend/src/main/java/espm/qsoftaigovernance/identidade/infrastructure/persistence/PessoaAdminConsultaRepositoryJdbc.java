@@ -22,7 +22,7 @@ public class PessoaAdminConsultaRepositoryJdbc implements PessoaAdminConsultaRep
             "nome", "u.full_name",
             "perfil", "u.access_role",
             "departamento", "d.department_name",
-            "cargo", "COALESCE(j.job_role_name, e.job_role)",
+            "cargo", "j.job_role_name",
             "status", "u.active"
     );
 
@@ -54,7 +54,7 @@ public class PessoaAdminConsultaRepositoryJdbc implements PessoaAdminConsultaRep
         var sql = """
                 SELECT u.user_id, u.company_id, c.company_name, u.full_name, u.email_normalized,
                        u.access_role, d.department_id, d.department_name,
-                       j.job_role_id, COALESCE(j.job_role_name, e.job_role) AS job_role_name,
+                       j.job_role_id, j.job_role_name AS job_role_name,
                        e.seniority, e.hire_date, e.cost_center, u.active
                 """ + base + " ORDER BY " + coluna + (filtro.crescente() ? " ASC" : " DESC")
                 + ", u.user_id ASC LIMIT :limite OFFSET :deslocamento";
@@ -108,7 +108,7 @@ public class PessoaAdminConsultaRepositoryJdbc implements PessoaAdminConsultaRep
                 .toList();
         adicionarLista(where, parametros, "perfis", "u.access_role", perfis);
         adicionarLista(where, parametros, "departamentos", "d.department_id", filtro.departamentos());
-        adicionarLista(where, parametros, "cargos", "COALESCE(j.job_role_id, e.job_role)", filtro.cargos());
+        adicionarLista(where, parametros, "cargos", "j.job_role_id", filtro.cargos());
         if (filtro.ativo() != null) {
             where.append(" AND u.active = :ativo ");
             parametros.put("ativo", filtro.ativo());

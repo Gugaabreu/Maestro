@@ -68,6 +68,7 @@ class PessoasAdminPersistenceTests {
                 usuarioId(), empresaId(), departamentoId(), cargoId(), "Pleno", LocalDate.of(2025, 2, 3),
                 "CC-ENG", "Ana Souza", email(), "senha-temporaria-segura", PapelAcesso.TENANT_ADMIN, true
         ));
+        jdbc.update("UPDATE employees SET job_role = ? WHERE employee_id = ?", "Nome antigo", usuarioId());
 
         var resultado = pessoas.listar(new ConsultarPessoasAdminUseCase.Filtro(
                 "ana", List.of(PapelAcesso.TENANT_ADMIN), List.of(departamentoId()), List.of(cargoId()),
