@@ -24,7 +24,7 @@ export function createGetRanking(metricsApi, { now = () => new Date(), allowDepa
   return async function getRanking({ searchParams, authorization }) {
     authorizedRequest(authorization);
     for (const key of searchParams.keys()) {
-      if (!['period', ...(allowDepartment ? ['departmentId'] : [])].includes(key)) {
+      if (!['period', 'referenceMonth', ...(allowDepartment ? ['departmentId'] : [])].includes(key)) {
         throw new RankingRequestError(`Filtro não permitido: ${key}.`);
       }
     }
@@ -34,7 +34,9 @@ export function createGetRanking(metricsApi, { now = () => new Date(), allowDepa
     if (allowDepartment && (!departmentId?.trim() || departmentId.length > 64)) {
       throw new RankingRequestError('Selecione um departamento válido para consultar o ranking.');
     }
-    const ranges = dashboardPeriodRanges(period, now());
+    let ranges;
+    try { ranges = dashboardPeriodRanges(period, now(), single(searchParams, 'referenceMonth')); }
+    catch (error) { throw new RankingRequestError(error.message); }
     return metricsApi.getRanking({ authorization, range: ranges.current, departmentId });
   };
 }

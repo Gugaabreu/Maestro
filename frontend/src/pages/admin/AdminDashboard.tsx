@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Building2, LoaderCircle } from 'lucide-react';
 import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
-import { DepartmentRankingPanel } from '../../components/analytics/DepartmentRankingPanel';
+import { AdminHomeOverview } from '../../components/analytics/AdminHomeOverview';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure } from '../../hooks/useDashboardQuery';
 import {
@@ -150,40 +150,14 @@ function PlatformAdminDashboard() {
 
 export function AdminDashboard() {
   const user = useAuthStore((state) => state.user);
-  const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
-  const [departmentId, setDepartmentId] = useState('');
-  const authorizedDepartments = useAuthorizedDepartments(undefined, Boolean(user && user.accessRole !== 'PLATFORM_ADMIN'));
-  const load = useCallback(
-    (filters: DashboardFilters, signal?: AbortSignal) => getAdminDashboard(filters, signal),
-    [],
-  );
+  const [period, setPeriod] = useState<DashboardPeriod>('MONTHLY');
 
   if (!user) return null;
   if (user.accessRole === 'PLATFORM_ADMIN') return <PlatformAdminDashboard />;
 
   return (
     <AppShell user={user}>
-      <ScopedDashboard
-        eyebrow="Indicadores da empresa"
-        title="Visão geral"
-        description="Acompanhe o uso de inteligência artificial nos departamentos da sua empresa."
-        scopeLabel="Somente sua empresa"
-        load={load}
-        loadFilterOptions={getAdminDashboardFilterOptions}
-        departmentOptions={authorizedDepartments.departments}
-        departmentOptionsError={authorizedDepartments.error}
-        selectedDepartmentId={departmentId}
-        onDepartmentChange={setDepartmentId}
-        selectedPeriod={period}
-        onPeriodChange={setPeriod}
-        exportContext={{
-          view: 'Dashboard administrativo da empresa',
-          scope: 'Empresa do usuário autenticado',
-          companyId: user.company?.id,
-          companyName: user.company?.name,
-        }}
-      />
-      <DepartmentRankingPanel mode="company-admin" period={period} departmentId={departmentId} />
+      <AdminHomeOverview period={period} onPeriodChange={setPeriod} />
     </AppShell>
   );
 }

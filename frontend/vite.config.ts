@@ -15,12 +15,12 @@ export default defineConfig({
     proxy: {
       // A rota mais específica encaminha dashboards pelo BFF independente.
       '/api/bff': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:3001',
         changeOrigin: true,
       },
       // Requisições /api que não pertencem ao BFF seguem para o backend local.
       '/api': { 
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8081',
         changeOrigin: true,
       },
     },

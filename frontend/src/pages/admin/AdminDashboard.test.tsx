@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as people from '../../services/people';
 import * as ranking from '../../services/ranking';
+import * as departments from '../../services/departments';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { useAuthStore } from '../../store/authStore';
 import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
@@ -14,12 +15,14 @@ vi.mock('../../components/layout/AppShell', () => ({
 vi.mock('../../services/dashboards');
 vi.mock('../../services/people');
 vi.mock('../../services/ranking');
+vi.mock('../../services/departments');
 
 describe('AdminDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     usePlatformCompanyStore.getState().clearCompany();
     vi.mocked(dashboards.getAdminDashboardFilterOptions).mockResolvedValue({ tools: [] });
+    vi.mocked(departments.listDepartments).mockResolvedValue({ itens: [{ id: 'DEP-1', nome: 'Produto', empresaId: 'COMP-1', empresaNome: 'Empresa', gerenteId: null, gerenteNome: null, gerenteEmail: null, colaboradoresAtivos: 3, ativo: true }], total: 1, pagina: 0, tamanho: 100, totalPaginas: 1 });
     vi.mocked(dashboards.getPlatformAdminDashboardFilterOptions).mockResolvedValue({ tools: [] });
   });
 
@@ -49,8 +52,7 @@ describe('AdminDashboard', () => {
   });
 
   it('consulta o dashboard da própria empresa para o tenant admin', async () => {
-    const dashboard = dashboardFixture({ metrics: dashboardFixture().metrics.map((metric) => metric.metricId === 'MET-01'
-      ? { ...metric, atual: { ...metric.atual!, valor: 20 } } : metric) });
+    const dashboard = dashboardFixture();
     vi.mocked(dashboards.getAdminDashboard).mockResolvedValue(dashboard);
     vi.mocked(people.getPeopleCatalogs).mockResolvedValue({
       empresas: [{ id: 'COMP-1', nome: 'Empresa', empresaId: 'COMP-1' }],
@@ -69,10 +71,18 @@ describe('AdminDashboard', () => {
 
     render(<AdminDashboard />);
 
-    expect(await screen.findByText(/20 chamadas/)).toBeInTheDocument();
-    expect(dashboards.getAdminDashboard).toHaveBeenCalledWith({ period: 'BIMONTHLY' }, expect.any(AbortSignal));
-    expect(await screen.findByRole('heading', { name: 'Ranking do departamento' })).toBeInTheDocument();
-    fireEvent.change(await screen.findByLabelText('Departamento'), { target: { value: 'DEP-1' } });
-    expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith('BIMONTHLY', 'DEP-1', expect.any(AbortSignal));
+    expect(await screen.findByText('75%')).toBeInTheDocument();
+    expect(screen.getByText('Adoção de IA')).toBeInTheDocument();
+    expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
+    expect(dashboards.getAdminDashboard).toHaveBeenCalledWith({ period: 'MONTHLY' }, expect.any(AbortSignal));
+    expect(await screen.findByRole('heading', { name: 'Ranking de colaboradores' })).toBeInTheDocument();
+    expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith('MONTHLY', 'DEP-1', expect.any(AbortSignal), undefined);
+    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-07' } });
+    await waitFor(() => expect(dashboards.getAdminDashboard).toHaveBeenCalledWith(
+      { period: 'MONTHLY', referenceMonth: '2026-07' }, expect.any(AbortSignal),
+    ));
+    await waitFor(() => expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith(
+      'MONTHLY', 'DEP-1', expect.any(AbortSignal), '2026-07',
+    ));
   });
 });
