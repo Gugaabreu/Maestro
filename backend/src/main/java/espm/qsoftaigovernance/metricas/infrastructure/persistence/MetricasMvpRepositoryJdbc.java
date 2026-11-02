@@ -27,7 +27,7 @@ public class MetricasMvpRepositoryJdbc implements MetricasMvpRepository {
                        COALESCE(SUM(CASE WHEN %s THEN u.request_count ELSE 0 END), 0) com_status,
                        COALESCE(SUM(u.input_tokens), 0) entrada, COALESCE(SUM(u.output_tokens), 0) saida,
                        COALESCE(SUM(CASE WHEN %s THEN u.request_count ELSE 0 END), 0) com_tokens,
-                       COUNT(DISTINCT CASE WHEN e.active THEN u.employee_id END) ativos_com_uso
+                       COUNT(DISTINCT CASE WHEN e.active AND u.request_count > 0 THEN u.employee_id END) ativos_com_uso
                 FROM ai_usage_logs u JOIN employees e ON e.company_id = u.company_id AND e.employee_id = u.employee_id
                 WHERE u.company_id = :empresaId AND u.occurred_at >= :inicio AND u.occurred_at < :fim
                 """.formatted(RegrasMetricasUsoSql.STATUS_SUCESSO, RegrasMetricasUsoSql.STATUS_PRESENTE,

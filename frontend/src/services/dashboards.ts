@@ -1,6 +1,6 @@
 import { ApiError, apiRequest } from './api';
 
-export type DashboardPeriod = 'BIMONTHLY' | 'QUARTERLY' | 'SEMESTERLY';
+export type DashboardPeriod = 'MONTHLY' | 'BIMONTHLY' | 'QUARTERLY' | 'SEMESTERLY';
 
 export interface DashboardFilters {
   period?: DashboardPeriod;
@@ -50,7 +50,7 @@ export interface DashboardData {
   metrics: DashboardMetric[];
 }
 
-const allowedPeriods: DashboardPeriod[] = ['BIMONTHLY', 'QUARTERLY', 'SEMESTERLY'];
+const allowedPeriods: DashboardPeriod[] = ['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMESTERLY'];
 const allowedMetricIds = new Set(Array.from({ length: 10 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
 
 function isRecord(value: unknown): value is Record<string, unknown> {
