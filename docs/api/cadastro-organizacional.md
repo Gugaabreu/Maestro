@@ -2,15 +2,18 @@
 
 ## Objetivo e acesso
 
-Esta API administra empresas, departamentos, cargos e usuários corporativos. Todas
-as rotas deste documento exigem um access token com o papel `PLATFORM_ADMIN`:
+Esta API administra empresas, departamentos, cargos e usuários corporativos. As
+rotas exigem um access token com o papel `PLATFORM_ADMIN`, com uma exceção: um
+`TENANT_ADMIN` pode cadastrar, consultar e atualizar cargos exclusivamente na empresa
+indicada pelo claim `company_id` do próprio token:
 
 ```http
 Authorization: Bearer <access-token>
 ```
 
-Uma requisição sem token recebe HTTP 401. Um usuário autenticado com outro papel
-recebe HTTP 403. As respostas de sucesso usam JSON e `Cache-Control: no-store`.
+Uma requisição sem token recebe HTTP 401. Um usuário autenticado sem o papel exigido
+recebe HTTP 403. O `TENANT_ADMIN` também recebe HTTP 403 ao tentar acessar cargos de
+outra empresa. As respostas de sucesso usam JSON e `Cache-Control: no-store`.
 
 ## Endpoints
 
@@ -18,12 +21,29 @@ recebe HTTP 403. As respostas de sucesso usam JSON e `Cache-Control: no-store`.
 | --- | --- | --- | --- |
 | Empresa | `POST /api/v1/empresas` | `GET /api/v1/empresas/{empresaId}` | `PUT /api/v1/empresas/{empresaId}` |
 | Departamento | `POST /api/v1/empresas/{empresaId}/departamentos` | `GET /api/v1/empresas/{empresaId}/departamentos/{departamentoId}` | `PUT /api/v1/empresas/{empresaId}/departamentos/{departamentoId}` |
-| Cargo | `POST /api/v1/empresas/{empresaId}/cargos` | `GET /api/v1/empresas/{empresaId}/cargos/{cargoId}` | `PUT /api/v1/empresas/{empresaId}/cargos/{cargoId}` |
+| Cargo¹ | `POST /api/v1/empresas/{empresaId}/cargos` | `GET /api/v1/empresas/{empresaId}/cargos/{cargoId}` | `PUT /api/v1/empresas/{empresaId}/cargos/{cargoId}` |
 | Usuário | `POST /api/v1/empresas/{empresaId}/usuarios` | `GET /api/v1/empresas/{empresaId}/usuarios/{usuarioId}` | `PUT /api/v1/empresas/{empresaId}/usuarios/{usuarioId}` |
+
+¹ As rotas de cargo aceitam `PLATFORM_ADMIN` em qualquer empresa e `TENANT_ADMIN`
+somente na empresa autenticada. As demais rotas desta tabela exigem `PLATFORM_ADMIN`.
 
 Os cadastros retornam HTTP 201. Consultas e atualizações retornam HTTP 200.
 As operações `POST` são estritamente de criação: um identificador já existente
 retorna HTTP 409 e não altera o registro original. Alterações devem utilizar `PUT`.
+
+### Rotas de apoio do BFF
+
+O frontend administrativo encaminha a criação e a edição de cargos pelas seguintes
+rotas do BFF:
+
+| Operação | Rota do BFF | Destino no backend |
+| --- | --- | --- |
+| Cadastrar cargo | `POST /api/bff/admin/companies/{empresaId}/job-roles` | `POST /api/v1/empresas/{empresaId}/cargos` |
+| Atualizar cargo | `PUT /api/bff/admin/companies/{empresaId}/job-roles/{cargoId}` | `PUT /api/v1/empresas/{empresaId}/cargos/{cargoId}` |
+
+O BFF encaminha o Bearer token e preserva o status HTTP devolvido pelo backend. Ele não
+substitui a validação de autorização: o backend continua responsável por conferir o
+papel e o `company_id` do token.
 
 ## Empresa
 
@@ -173,16 +193,14 @@ Os erros usam `application/problem+json` e uma propriedade `codigo`.
 | --- | --- |
 | 400 | Campo obrigatório ausente, formato inválido ou limite excedido. |
 | 401 | Token ausente, expirado ou inválido. |
-| 403 | Papel diferente de `PLATFORM_ADMIN`. |
+| 403 | Papel sem permissão ou `TENANT_ADMIN` tentando acessar cargos de outra empresa. |
 | 404 | Empresa, departamento, cargo ou usuário não encontrado no escopo informado. |
 | 409 | Identificador, nome de departamento/cargo na empresa ou e-mail de usuário duplicado. |
 
 ## Persistência e compatibilidade
 
 A migration `V10__create_job_roles.sql` cria a tabela normalizada `job_roles` e o vínculo
-opcional `employees.job_role_id`. O campo textual legado `employees.job_role` foi
-preservado e continua preenchido. Assim, consultas e cargas antigas que ainda dependem
-dele não precisam ser alteradas imediatamente.
+inicialmente opcional `employees.job_role_id`.
 
 A migration `V11__enforce_case_insensitive_organizational_names.sql` adiciona as colunas
 técnicas `department_name_normalized` e `job_role_name_normalized`. Elas preservam os
@@ -198,6 +216,17 @@ do Java para o recorte das bordas. Cargas SQL diretas devem preencher ambas as c
 de nome de maneira consistente com a expressão da respectiva base.
 As colunas técnicas normalizadas comportam até 600 caracteres, pois a conversão
 Unicode pode expandir um nome original válido de até 150 caracteres.
+
+A migration Java `V29__vincular_cargos_existentes` cria ou reutiliza os cargos de cada
+empresa e vincula todos os colaboradores que ainda possuem apenas o texto legado. A
+`V30__permitir_transicao_cargos.sql` permite que novos fluxos deixem de escrever o campo
+textual durante a transição.
+
+Por fim, `V31__normalizar_cargos_colaboradores.sql` torna `employees.job_role_id`
+obrigatório e remove `employees.job_role`. A restrição é aplicada antes da remoção da
+coluna; portanto, a migration falha e preserva a estrutura anterior se existir algum
+colaborador sem cargo vinculado. No estado atual do schema, consultas e cargas devem usar
+o relacionamento com `job_roles`, e não o antigo texto armazenado em `employees`.
 
 ## Teste automatizado
 
