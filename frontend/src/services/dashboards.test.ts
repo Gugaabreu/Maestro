@@ -62,7 +62,7 @@ describe('serviços de dashboard via BFF', () => {
     await expect(parser?.(Response.json({ tools: [{ id: 'TOOL-1', name: 'Ferramenta', provider: 'Fornecedor' }] })))
       .resolves.toEqual({ tools: [{ id: 'TOOL-1', name: 'Ferramenta', provider: 'Fornecedor' }] });
     await expect(parser?.(Response.json({ tools: [{ id: 'TOOL-1' }] })))
-      .rejects.toThrow('opções de filtro inválidas');
+      .rejects.toThrow('Não foi possível concluir a operação');
   });
 
   it('valida os indicadores reais e preserva zero, cobertura e versões da fórmula', () => {
@@ -74,6 +74,6 @@ describe('serviços de dashboard via BFF', () => {
     expect(parseDashboardData({ ...validDashboard, metrics: [{ ...validDashboard.metrics[0], atual: { ...metric, prompt: 'segredo' } }] }).metrics[0].atual)
       .not.toHaveProperty('prompt');
     expect(() => parseDashboardData({ ...validDashboard, metrics: [{ ...validDashboard.metrics[0], metricId: 'MET-99' }] }))
-      .toThrow('contrato de dashboard inválido');
+      .toThrow('Não foi possível concluir a operação');
   });
 });

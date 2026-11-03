@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.governanca;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.governanca.application.ConsultarConsumoIaUseCase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,10 +75,10 @@ abstract class ConsumoIaEndpointContract {
                     ) VALUES (?, ?, 'Engenharia', 'engenharia')
                     """, id("D" + grupo), id("C" + grupo));
             jdbcTemplate.update("""
-                    INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                    INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                            hire_date, cost_center, active)
-                    VALUES (?, ?, ?, 'Desenvolvedor', 'Pleno', DATE '2026-01-01', NULL, TRUE)
-                    """, id("E" + grupo), id("C" + grupo), id("D" + grupo));
+                    VALUES (?, ?, ?, ?, 'Pleno', DATE '2026-01-01', NULL, TRUE)
+                    """, id("E" + grupo), id("C" + grupo), id("D" + grupo), paraEmpresa(jdbcTemplate, id("C" + grupo)));
             jdbcTemplate.update("""
                     INSERT INTO projects (project_id, company_id, project_name, project_type, start_date, status)
                     VALUES (?, ?, 'Projeto HTTP', 'Software', DATE '2026-01-01', 'Ativo')
@@ -114,6 +116,7 @@ abstract class ConsumoIaEndpointContract {
             jdbcTemplate.update("DELETE FROM ai_tools WHERE ai_tool_id = ?", id("T" + grupo));
             jdbcTemplate.update("DELETE FROM projects WHERE project_id = ?", id("P" + grupo));
             jdbcTemplate.update("DELETE FROM employees WHERE employee_id = ?", id("E" + grupo));
+            jdbcTemplate.update("DELETE FROM job_roles WHERE company_id = ?", id("C" + grupo));
             jdbcTemplate.update("DELETE FROM departments WHERE department_id = ?", id("D" + grupo));
             jdbcTemplate.update("DELETE FROM companies WHERE company_id = ?", id("C" + grupo));
         }

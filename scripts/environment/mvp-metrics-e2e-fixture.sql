@@ -15,15 +15,22 @@ INSERT INTO departments (department_id, company_id, department_name, department_
     ('E2E-INC-DEP', 'E2E-INCOMPLETE', 'Laboratório Incompleto', 'laboratório incompleto'),
     ('E2E-OTHER-DEP', 'E2E-OTHER', 'Departamento Externo', 'departamento externo');
 
+INSERT INTO job_roles (job_role_id, company_id, job_role_name, job_role_name_normalized) VALUES
+    ('E2E-ROLE-ADMIN', 'E2E-DEMO', 'Administrador', 'administrador'),
+    ('E2E-ROLE-MANAGER', 'E2E-DEMO', 'Gerente', 'gerente'),
+    ('E2E-ROLE-ANALYST', 'E2E-DEMO', 'Analista', 'analista'),
+    ('E2E-INC-ROLE', 'E2E-INCOMPLETE', 'Analista', 'analista'),
+    ('E2E-OTHER-ROLE', 'E2E-OTHER', 'Analista', 'analista');
+
 INSERT INTO employees (
-    employee_id, company_id, department_id, job_role, seniority, hire_date, cost_center, active
+    employee_id, company_id, department_id, job_role_id, seniority, hire_date, cost_center, active
 ) VALUES
-    ('E2E-TENANT-ADMIN', 'E2E-DEMO', 'E2E-DEMO-OTHER', 'Administrador', 'Sênior', DATE '2025-01-01', 'CC-E2E-OTHER', TRUE),
-    ('E2E-MANAGER', 'E2E-DEMO', 'E2E-DEMO-MANAGED', 'Gerente', 'Sênior', DATE '2025-01-01', 'CC-E2E-MANAGED', TRUE),
-    ('E2E-COLLABORATOR', 'E2E-DEMO', 'E2E-DEMO-MANAGED', 'Analista', 'Pleno', DATE '2025-01-01', 'CC-E2E-MANAGED', TRUE),
-    ('E2E-OTHER-EMPLOYEE', 'E2E-DEMO', 'E2E-DEMO-OTHER', 'Analista', 'Júnior', DATE '2025-01-01', 'CC-E2E-OTHER', TRUE),
-    ('E2E-INC-EMPLOYEE', 'E2E-INCOMPLETE', 'E2E-INC-DEP', 'Analista', 'Pleno', DATE '2025-01-01', 'CC-E2E-INC', TRUE),
-    ('E2E-EXTERNAL-EMPLOYEE', 'E2E-OTHER', 'E2E-OTHER-DEP', 'Analista', 'Pleno', DATE '2025-01-01', 'CC-E2E-EXTERNAL', TRUE);
+    ('E2E-TENANT-ADMIN', 'E2E-DEMO', 'E2E-DEMO-OTHER', 'E2E-ROLE-ADMIN', 'Sênior', DATE '2025-01-01', 'CC-E2E-OTHER', TRUE),
+    ('E2E-MANAGER', 'E2E-DEMO', 'E2E-DEMO-MANAGED', 'E2E-ROLE-MANAGER', 'Sênior', DATE '2025-01-01', 'CC-E2E-MANAGED', TRUE),
+    ('E2E-COLLABORATOR', 'E2E-DEMO', 'E2E-DEMO-MANAGED', 'E2E-ROLE-ANALYST', 'Pleno', DATE '2025-01-01', 'CC-E2E-MANAGED', TRUE),
+    ('E2E-OTHER-EMPLOYEE', 'E2E-DEMO', 'E2E-DEMO-OTHER', 'E2E-ROLE-ANALYST', 'Júnior', DATE '2025-01-01', 'CC-E2E-OTHER', TRUE),
+    ('E2E-INC-EMPLOYEE', 'E2E-INCOMPLETE', 'E2E-INC-DEP', 'E2E-INC-ROLE', 'Pleno', DATE '2025-01-01', 'CC-E2E-INC', TRUE),
+    ('E2E-EXTERNAL-EMPLOYEE', 'E2E-OTHER', 'E2E-OTHER-DEP', 'E2E-OTHER-ROLE', 'Pleno', DATE '2025-01-01', 'CC-E2E-EXTERNAL', TRUE);
 
 INSERT INTO auth_users (
     user_id, company_id, email_normalized, password_hash, active, access_role, full_name

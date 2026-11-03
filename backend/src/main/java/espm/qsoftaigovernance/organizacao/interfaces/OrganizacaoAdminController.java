@@ -1,6 +1,7 @@
 package espm.qsoftaigovernance.organizacao.interfaces;
 
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase;
+import espm.qsoftaigovernance.organizacao.application.EscopoAdministracaoOrganizacionalUseCase;
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Cargo;
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Departamento;
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Empresa;
@@ -30,9 +31,11 @@ import java.util.List;
 public class OrganizacaoAdminController {
 
     private final EstruturaOrganizacionalUseCase estrutura;
+    private final EscopoAdministracaoOrganizacionalUseCase escopo;
 
-    public OrganizacaoAdminController(EstruturaOrganizacionalUseCase estrutura) {
+    public OrganizacaoAdminController(EstruturaOrganizacionalUseCase estrutura, EscopoAdministracaoOrganizacionalUseCase escopo) {
         this.estrutura = estrutura;
+        this.escopo = escopo;
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -106,6 +109,7 @@ public class OrganizacaoAdminController {
     public ResponseEntity<Cargo> cadastrarCargo(
             @PathVariable String empresaId, @Valid @RequestBody RecursoNomeRequest request
     ) {
+        escopo.exigirEmpresa(empresaId);
         var cargo = estrutura.cadastrarCargo(
                 empresaId, new EstruturaOrganizacionalUseCase.CargoEntrada(request.id(), request.nome())
         );
@@ -114,6 +118,7 @@ public class OrganizacaoAdminController {
 
     @GetMapping(value = "/{empresaId}/cargos/{cargoId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Cargo> consultarCargo(@PathVariable String empresaId, @PathVariable String cargoId) {
+        escopo.exigirEmpresa(empresaId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(estrutura.consultarCargo(empresaId, cargoId)
                         .orElseThrow(() -> new RecursoOrganizacionalNaoEncontradoException("Cargo")));
@@ -124,6 +129,7 @@ public class OrganizacaoAdminController {
     public ResponseEntity<Cargo> atualizarCargo(
             @PathVariable String empresaId, @PathVariable String cargoId, @Valid @RequestBody NomeRequest request
     ) {
+        escopo.exigirEmpresa(empresaId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(estrutura.atualizarCargo(
                         empresaId, cargoId, new EstruturaOrganizacionalUseCase.NomeAlteracao(request.nome())

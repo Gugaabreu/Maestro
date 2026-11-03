@@ -124,7 +124,7 @@ describe('LoginForm', () => {
     preencherEEnviarLogin();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'A resposta de autenticação não contém os tokens esperados.',
+      'Não foi possível entrar. Tente novamente.',
     );
     expect(useAuthStore.getState().token).toBeNull();
   });
@@ -142,7 +142,7 @@ describe('LoginForm', () => {
     preencherEEnviarLogin();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'O perfil retornado pelo servidor ainda não é suportado.',
+      'Não foi possível entrar. Tente novamente.',
     );
     expect(useAuthStore.getState().token).toBeNull();
   });

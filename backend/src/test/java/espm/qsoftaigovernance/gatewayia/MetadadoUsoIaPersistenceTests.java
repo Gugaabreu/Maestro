@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.gatewayia;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException;
 import espm.qsoftaigovernance.gatewayia.application.internal.GerarRespostaIaService;
@@ -68,10 +70,10 @@ class MetadadoUsoIaPersistenceTests {
                 """, TENANT);
         jdbcTemplate.update("""
                 INSERT INTO employees (
-                    employee_id, company_id, department_id, job_role, seniority,
+                    employee_id, company_id, department_id, job_role_id, seniority,
                     hire_date, cost_center, active
-                ) VALUES (?, ?, 'META-D01', 'Desenvolvedor', 'Pleno', DATE '2026-01-01', 'CC-META', TRUE)
-                """, USUARIO, TENANT);
+                ) VALUES (?, ?, 'META-D01', ?, 'Pleno', DATE '2026-01-01', 'CC-META', TRUE)
+                """, USUARIO, TENANT, paraEmpresa(jdbcTemplate, TENANT));
         jdbcTemplate.update("""
                 INSERT INTO auth_users (
                     user_id, company_id, email_normalized, password_hash, active, access_role

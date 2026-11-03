@@ -15,9 +15,9 @@ describe('RankingWeightsSettings', () => {
 
   it('carrega e salva os pesos Likert definidos pelo Admin da Empresa', async () => {
     render(<RankingWeightsSettings />);
-    const met03 = await screen.findByLabelText('Peso MET-03 · Tokens por chamada');
+    const met03 = await screen.findByLabelText('Peso Tokens por chamada');
     fireEvent.change(met03, { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Peso MET-04 · Taxa de sucesso'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Peso Taxa de sucesso'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar pesos' }));
 
     await waitFor(() => expect(ranking.saveRankingWeights).toHaveBeenCalledWith({ met03: 1, met04: 5, met09: 3 }));
@@ -30,7 +30,7 @@ describe('RankingWeightsSettings', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Sua conta não tem permissão');
     expect(screen.getByRole('button', { name: 'Salvar pesos' })).toBeDisabled();
-    expect(screen.getByLabelText('Peso MET-03 · Tokens por chamada')).toBeDisabled();
+    expect(screen.getByLabelText('Peso Tokens por chamada')).toBeDisabled();
     expect(ranking.saveRankingWeights).not.toHaveBeenCalled();
   });
 

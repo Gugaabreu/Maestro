@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.gatewayia;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.gatewayia.application.*;
 import espm.qsoftaigovernance.gatewayia.application.PoliticasIaUseCase.*;
 import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa.CategoriaRisco;
@@ -34,7 +36,7 @@ class PoliticasIaJdbcServiceTests {
         jdbc.update("INSERT INTO companies VALUES ('POL-C', 'Politicas', 'TI', 'Pequena', 1)");
         jdbc.update("INSERT INTO companies VALUES ('POL-OUTRA', 'Outra', 'TI', 'Pequena', 0)");
         jdbc.update("INSERT INTO departments (department_id, company_id, department_name, department_name_normalized) VALUES ('POL-D', 'POL-C', 'TI', 'ti')");
-        jdbc.update("INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority, hire_date, cost_center, active) VALUES ('POL-E', 'POL-C', 'POL-D', 'Dev', 'Pleno', DATE '2026-01-01', 'CC', true)");
+        jdbc.update("INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority, hire_date, cost_center, active) VALUES ('POL-E', 'POL-C', 'POL-D', ?, 'Pleno', DATE '2026-01-01', 'CC', true)", paraEmpresa(jdbc, "POL-C"));
         jdbc.update("INSERT INTO auth_users (user_id,company_id,email_normalized,password_hash,active,access_role) VALUES ('POL-E','POL-C','policy@example.com','test-only',true,'COLLABORATOR')");
         jdbc.update("INSERT INTO ai_tools VALUES ('POL-T', 'Politicas tool', 'openai', 'Assistente', 'Corporativa')");
         jdbc.update("INSERT INTO ai_models VALUES ('POL-M', 'POL-T', 'modelo-policy', 'GPT', 1, 1)");

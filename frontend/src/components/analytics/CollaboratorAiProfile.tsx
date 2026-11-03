@@ -66,7 +66,7 @@ function formatValue(snapshot: MetricSnapshot) {
 function describeMetric(metric: DashboardMetric | undefined, definition: ProfileDefinition) {
   const current = metric?.atual ?? null;
   if (!current) {
-    return { label: 'Dado ausente', detail: 'A API não retornou este indicador para o período.', icon: CircleAlert };
+    return { label: 'Dado ausente', detail: 'Este indicador não está disponível para o período.', icon: CircleAlert };
   }
   if (!isConclusive(current)) {
     return current.cobertura.total === 0
@@ -74,7 +74,7 @@ function describeMetric(metric: DashboardMetric | undefined, definition: Profile
       : { label: 'Resultado inconclusivo', detail: current.cobertura.observacao ?? 'A cobertura não permite concluir o indicador.', icon: CircleAlert };
   }
   if (current.valor === 0) {
-    return { label: definition.zeroText, detail: 'Zero confirmado pela API como valor válido.', icon: ArrowRight };
+    return { label: definition.zeroText, detail: 'Zero registrado como valor válido.', icon: ArrowRight };
   }
 
   const previous = metric?.anterior ?? null;

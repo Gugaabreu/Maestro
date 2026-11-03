@@ -266,7 +266,7 @@ class CadastroOrganizacionalIntegridadeTests {
                 cargoId(2), "Pessoa QA", "pessoa qa"
         )).isOne();
         assertThat(contar(
-                "SELECT COUNT(*) FROM employees WHERE employee_id = ? AND job_role = ?",
+                "SELECT COUNT(*) FROM employees e JOIN job_roles j ON j.job_role_id = e.job_role_id AND j.company_id = e.company_id WHERE e.employee_id = ? AND j.job_role_name = ?",
                 usuarioId(1), "Pessoa QA"
         )).isOne();
     }

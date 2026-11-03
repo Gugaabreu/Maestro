@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.metricas;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
 import org.junit.jupiter.api.Test;
@@ -113,10 +115,10 @@ class MetricasSegurancaPostgreSqlIT {
 
     private void inserirFuncionario(String id, String empresa, String departamento) {
         jdbc.update("""
-                INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                        hire_date, cost_center, active)
-                VALUES (?, ?, ?, 'Analista', 'Pleno', DATE '2026-01-01', 'CC', TRUE)
-                """, id, empresa, departamento);
+                VALUES (?, ?, ?, ?, 'Pleno', DATE '2026-01-01', 'CC', TRUE)
+                """, id, empresa, departamento, paraEmpresa(jdbc, empresa));
     }
 
     private void inserirUso(String id, String empresa, String funcionario, String departamento,

@@ -99,7 +99,7 @@ describe('ScopedDashboard', () => {
     const withoutSecurityMetric = dashboardFixture({ metrics: dashboard.metrics.filter((metric) => metric.metricId !== 'MET-10') });
     const load = vi.fn().mockResolvedValue(withoutSecurityMetric);
     renderDashboard(load);
-    expect(await screen.findByText('Indicador não retornado pela API')).toBeInTheDocument();
+    expect(await screen.findByText('Indicador indisponível neste período')).toBeInTheDocument();
     expect(screen.getByText('Regra: Sinalizar quando o indicador for maior que zero.')).toBeInTheDocument();
     expect(screen.getByText('Cobertura indisponível')).toBeInTheDocument();
   });

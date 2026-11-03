@@ -58,12 +58,13 @@ class MeuPerfilPersistenceTests {
 
     @Test
     void consultaAtualizaApresentacaoETrocaSenhaComDadosPersistidos() {
-        jdbc.update("UPDATE employees SET job_role = ? WHERE employee_id = ?", "Nome antigo", usuarioId());
+        jdbc.update("UPDATE job_roles SET job_role_name = ?, job_role_name_normalized = ? WHERE job_role_id = ?",
+                "Analista Atualizada", "analista atualizada", cargoId());
         var inicial = perfil.consultar(usuarioId());
         assertThat(inicial.nomeCompleto()).isEqualTo("Nome Oficial");
         assertThat(inicial.empresaNome()).isEqualTo("Empresa Perfil");
         assertThat(inicial.departamentoNome()).isEqualTo("Produto");
-        assertThat(inicial.cargo()).isEqualTo("Analista");
+        assertThat(inicial.cargo()).isEqualTo("Analista Atualizada");
         assertThat(inicial.senioridade()).isEqualTo("Pleno");
         assertThat(inicial.centroCusto()).isEqualTo("CC-PROD");
 

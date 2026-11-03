@@ -107,11 +107,7 @@ public class EstruturaOrganizacionalRepositoryJpa implements EstruturaOrganizaci
         var cargo = cargos.findByIdAndEmpresa_Id(id, empresaId)
                 .orElseThrow(() -> naoEncontrado("Cargo"));
         cargo.atualizarNome(nome);
-        return persistir(() -> {
-            var atualizado = cargos.saveAndFlush(cargo);
-            colaboradores.atualizarNomeCargoLegado(empresaId, id, nome);
-            return mapear(atualizado);
-        });
+        return persistir(() -> mapear(cargos.saveAndFlush(cargo)));
     }
 
     @Override

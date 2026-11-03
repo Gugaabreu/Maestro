@@ -32,7 +32,7 @@ describe('dashboard insights', () => {
     const unavailable = { ...fixture, metrics: fixture.metrics.filter((metric) => metric.metricId !== 'MET-10') };
     const inconclusive = { ...fixture, metrics: fixture.metrics.map((metric) => metric.metricId === 'MET-10'
       ? { ...metric, atual: { ...metric.atual!, valor: null, status: 'INCONCLUSIVO' as const } } : metric) };
-    expect(deriveDashboardRiskSignals(unavailable)[2]).toMatchObject({ state: 'unknown', result: 'Indicador não retornado pela API' });
+    expect(deriveDashboardRiskSignals(unavailable)[2]).toMatchObject({ state: 'unknown', result: 'Indicador indisponível neste período' });
     expect(deriveDashboardRiskSignals(inconclusive)[2]).toMatchObject({ state: 'unknown', result: 'Resultado inconclusivo neste período' });
   });
 
@@ -40,7 +40,7 @@ describe('dashboard insights', () => {
     const fixture = dashboardFixture();
     const invalid = { ...fixture, metrics: fixture.metrics.map((metric) => metric.metricId === 'MET-09'
       ? { ...metric, atual: { ...metric.atual!, valor: -1 } } : metric) };
-    expect(deriveDashboardRiskSignals(invalid)[1]).toMatchObject({ state: 'unknown', result: 'Valor inválido retornado pela API' });
+    expect(deriveDashboardRiskSignals(invalid)[1]).toMatchObject({ state: 'unknown', result: 'Não foi possível apresentar este valor' });
   });
 
   it('reports percentage metric changes in percentage points without labeling them as risk', () => {

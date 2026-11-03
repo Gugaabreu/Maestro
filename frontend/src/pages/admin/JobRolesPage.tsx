@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Search, X } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { useModalFocus } from '../../hooks/useModalFocus';
+import { ApiError } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 import { getPeopleCatalogs, type CatalogOption } from '../../services/people';
@@ -24,7 +25,7 @@ export function JobRolesPage() {
     setLoading(true);
     getPeopleCatalogs(controller.signal, companyId).then(result => {
       if (!controller.signal.aborted) setRoles(result.cargos.filter(c => c.empresaId === companyId));
-    }).catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Não foi possível carregar os cargos.'); })
+    }).catch(e => { if (!controller.signal.aborted) setError(e instanceof ApiError ? e.message : 'Não foi possível carregar os cargos.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [companyId, reload]);
@@ -48,7 +49,7 @@ function RoleEditor({ companyId, role, close, saved }: { companyId: string; role
     e.preventDefault(); if (saving || !name.trim()) return;
     setSaving(true); setError('');
     try { await saveJobRole(companyId, name.trim(), role?.id); saved(); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Não foi possível salvar o cargo.'); }
+    catch (caught) { setError(caught instanceof ApiError ? caught.message : 'Não foi possível salvar o cargo.'); }
     finally { setSaving(false); }
   }
   return <div className="fixed inset-0 z-50 flex justify-end bg-black/30"><div ref={ref} role="dialog" aria-modal="true" aria-labelledby="job-role-title" className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl"><div className="flex items-center justify-between"><h2 id="job-role-title" className="font-poppins text-xl font-semibold text-maestro-navy">{role ? 'Editar cargo' : 'Cadastrar cargo'}</h2><button disabled={saving} onClick={close} aria-label="Fechar"><X size={20}/></button></div><form onSubmit={submit} className="mt-8"><label className="block text-sm font-medium text-maestro-navy">Nome do cargo / função<input required maxLength={150} value={name} disabled={saving} onChange={e => setName(e.target.value)} className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3" placeholder="Ex.: Analista de dados"/></label>{error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}<div className="mt-6 flex justify-end gap-3"><button type="button" disabled={saving} onClick={close} className="rounded-lg border border-slate-300 px-4 py-3 text-sm">Cancelar</button><button disabled={saving || !name.trim()} className="rounded-lg bg-maestro-orange px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Salvando…' : 'Salvar cargo'}</button></div></form></div></div>;

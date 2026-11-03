@@ -64,9 +64,9 @@ export function LoginForm() {
       setError(
         caughtError instanceof ApiError && caughtError.status === 401
           ? 'E-mail ou senha inválidos.'
-          : caughtError instanceof Error
+          : caughtError instanceof ApiError
             ? caughtError.message
-            : 'Ocorreu um erro inesperado ao entrar.',
+            : 'Não foi possível entrar. Tente novamente.',
       );
     } finally {
       setIsSubmitting(false);

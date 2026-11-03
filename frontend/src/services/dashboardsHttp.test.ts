@@ -32,14 +32,14 @@ describe('integração HTTP dos dashboards', () => {
   it('rejeita resposta de sucesso incompatível com o contrato', async () => {
     fetchMock.mockResolvedValue(Response.json({ ...dashboardApiResponse(), metrics: [{ metricId: 'MET-99' }] }));
     await expect(getManagerDashboard({ period: 'QUARTERLY' })).rejects.toMatchObject({
-      name: 'ApiError', status: 502, message: 'A API retornou um contrato de dashboard inválido.',
+      name: 'ApiError', status: 502, message: 'Não foi possível concluir a operação. Tente novamente.',
     } satisfies Partial<ApiError>);
   });
 
   it('preserva a negação 403 para a interface limpar o painel sem expor dados anteriores', async () => {
     fetchMock.mockResolvedValue(Response.json({ message: 'Acesso negado.' }, { status: 403 }));
     await expect(getManagerDashboard({ period: 'QUARTERLY' })).rejects.toMatchObject({
-      name: 'ApiError', status: 403, message: 'Acesso negado.',
+      name: 'ApiError', status: 403, message: 'Você não tem permissão para realizar esta ação.',
     } satisfies Partial<ApiError>);
   });
 });
