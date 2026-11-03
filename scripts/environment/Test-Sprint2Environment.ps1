@@ -139,8 +139,13 @@ try {
         'exec', '-T', 'postgres', 'sh', '-ec', $migrationCommand
     )
     $appliedMigrations = [int](($migrationOutput -join '').Trim())
-    $expectedMigrations = (Get-ChildItem -LiteralPath (Join-Path $repositoryRoot 'backend/src/main/resources/db/migration') `
-        -Filter 'V*__*.sql').Count
+    $sqlMigrations = @(Get-ChildItem `
+        -LiteralPath (Join-Path $repositoryRoot 'backend/src/main/resources/db/migration') `
+        -Filter 'V*__*.sql')
+    $javaMigrations = @(Get-ChildItem `
+        -LiteralPath (Join-Path $repositoryRoot 'backend/src/main/java/db/migration') `
+        -Filter 'V*__*.java')
+    $expectedMigrations = $sqlMigrations.Count + $javaMigrations.Count
     if ($appliedMigrations -ne $expectedMigrations) {
         throw "Flyway aplicou $appliedMigrations de $expectedMigrations migrations versionadas."
     }
