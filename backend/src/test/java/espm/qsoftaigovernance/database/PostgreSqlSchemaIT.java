@@ -143,7 +143,6 @@ class PostgreSqlSchemaIT {
                   AND is_nullable = 'YES'
                   AND (table_name, column_name) IN (
                       ('employees', 'cost_center'),
-                      ('employees', 'job_role_id'),
                       ('ai_usage_logs', 'latency_ms'),
                       ('ai_usage_logs', 'cost_center'),
                       ('pull_requests', 'review_count')
@@ -163,7 +162,17 @@ class PostgreSqlSchemaIT {
                 "fk_ai_governance_alerts_user", "fk_ai_governance_alerts_policy"
         );
         assertThat(migrationsAplicadas).isEqualTo(22);
-        assertThat(colunasOpcionais).isEqualTo(5);
+        assertThat(colunasOpcionais).isEqualTo(4);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'employees'
+                  AND column_name = 'job_role_id' AND is_nullable = 'NO'
+                """, Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'employees'
+                  AND column_name = 'job_role'
+                """, Integer.class)).isZero();
 
         var colunasAlertasV22 = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.columns
@@ -737,6 +746,67 @@ class PostgreSqlSchemaIT {
         } finally {
             removerSchemaLegado(schema);
         }
+    }
+
+    @Test
+    void v31PreservaVinculoEImpedeColaboradorSemCargo() {
+        var schema = "cargo_v31_" + UUID.randomUUID().toString().replace("-", "");
+        try {
+            migrarSchemaLegado(schema, "30");
+            var jdbc = jdbcLegado(schema);
+            criarColaboradorParaV31(jdbc, true);
+
+            migrarSchemaLegado(schema, "31");
+
+            assertThat(jdbc.queryForObject("""
+                    SELECT j.job_role_name FROM employees e JOIN job_roles j
+                      ON j.company_id = e.company_id AND j.job_role_id = e.job_role_id
+                    WHERE e.employee_id = 'E-V31'
+                    """, String.class)).isEqualTo("Analista");
+            assertThatThrownBy(() -> jdbc.update(
+                    "UPDATE employees SET job_role_id = NULL WHERE employee_id = 'E-V31'"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            removerSchemaLegado(schema);
+        }
+    }
+
+    @Test
+    void v31BloqueiaRemocaoQuandoExisteColaboradorSemCargo() {
+        var schema = "cargo_v31_" + UUID.randomUUID().toString().replace("-", "");
+        try {
+            migrarSchemaLegado(schema, "30");
+            var jdbc = jdbcLegado(schema);
+            criarColaboradorParaV31(jdbc, false);
+
+            assertThatThrownBy(() -> migrarSchemaLegado(schema, "31"))
+                    .isInstanceOf(FlywayException.class);
+            assertThat(jdbc.queryForObject(
+                    "SELECT job_role FROM employees WHERE employee_id = 'E-V31'", String.class))
+                    .isEqualTo("Analista legado");
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM flyway_schema_history WHERE version = '31' AND success = TRUE
+                    """, Integer.class)).isZero();
+        } finally {
+            removerSchemaLegado(schema);
+        }
+    }
+
+    private void criarColaboradorParaV31(JdbcTemplate jdbc, boolean comCargo) {
+        jdbc.update("INSERT INTO companies VALUES ('C-V31', 'Empresa V31', 'Tecnologia', 'Pequena', 1)");
+        jdbc.update("""
+                INSERT INTO departments (department_id, company_id, department_name, department_name_normalized)
+                VALUES ('D-V31', 'C-V31', 'Dados', 'dados')
+                """);
+        jdbc.update("""
+                INSERT INTO job_roles (job_role_id, company_id, job_role_name, job_role_name_normalized)
+                VALUES ('R-V31', 'C-V31', 'Analista', 'analista')
+                """);
+        jdbc.update("""
+                INSERT INTO employees (employee_id, company_id, department_id, job_role, job_role_id,
+                                       seniority, hire_date, active)
+                VALUES ('E-V31', 'C-V31', 'D-V31', 'Analista legado', ?, 'Pleno', CURRENT_DATE, TRUE)
+                """, comCargo ? "R-V31" : null);
     }
 
     private JdbcTemplate jdbcLegado(String schema) {

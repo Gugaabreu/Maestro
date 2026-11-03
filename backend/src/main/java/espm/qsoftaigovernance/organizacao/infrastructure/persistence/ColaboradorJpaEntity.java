@@ -33,8 +33,8 @@ public class ColaboradorJpaEntity {
     @JoinColumn(name = "department_id", nullable = false)
     private DepartamentoJpaEntity departamento;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "job_role_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "job_role_id", nullable = false)
     private CargoJpaEntity cargoReferencia;
 
     @Column(name = "seniority", nullable = false, length = 50)
