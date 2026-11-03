@@ -78,7 +78,7 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
 
     const isAdminOrganizationRoute = ['/api/bff/admin/people', '/api/bff/admin/departments']
       .some((prefix) => requestUrl.pathname === prefix || requestUrl.pathname.startsWith(`${prefix}/`))
-      || /^\/api\/bff\/admin\/companies\/[^/]+\/managers(?:\/[^/]+)?$/.test(requestUrl.pathname);
+      || /^\/api\/bff\/admin\/companies\/[^/]+\/(?:managers|job-roles)(?:\/[^/]+)?$/.test(requestUrl.pathname);
     if (isAdminOrganizationRoute) {
       try {
         const body = ['POST', 'PUT', 'PATCH'].includes(request.method) ? await readJsonBody(request) : undefined;

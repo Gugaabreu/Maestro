@@ -24,7 +24,7 @@ public class GerenciaOrganizacionalRepositoryJdbc implements GerenciaOrganizacio
     private static final String DETALHE_BASE = """
             SELECT empresa.company_id, empresa.company_name, empresa.industry, empresa.company_size,
                    empresa.employee_count, departamento.department_id, departamento.department_name,
-                   funcionario.employee_id, funcionario.job_role_id, funcionario.job_role,
+                   funcionario.employee_id, funcionario.job_role_id,
                    funcionario.seniority, funcionario.hire_date, funcionario.cost_center, funcionario.active,
                    cargo.job_role_name AS referenced_job_role_name,
                    CASE WHEN principal.manager_id IS NULL THEN FALSE ELSE TRUE END AS primary_manager
@@ -214,8 +214,7 @@ public class GerenciaOrganizacionalRepositoryJdbc implements GerenciaOrganizacio
                 resultado.getString("department_id"), resultado.getString("department_name"), empresa
         );
         var cargoId = resultado.getString("job_role_id");
-        var cargoNome = cargoId == null
-                ? resultado.getString("job_role") : resultado.getString("referenced_job_role_name");
+        var cargoNome = resultado.getString("referenced_job_role_name");
         var cargo = new Cargo(cargoId, cargoNome, empresa);
         return new Colaborador(
                 resultado.getString("employee_id"), empresa, departamento, cargo,

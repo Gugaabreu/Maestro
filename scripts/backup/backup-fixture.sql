@@ -8,12 +8,17 @@ VALUES
     ('BKP-DEPT-A', 'BKP-COMPANY-A', 'Engineering', 'engineering'),
     ('BKP-DEPT-B', 'BKP-COMPANY-B', 'Operations', 'operations');
 
+INSERT INTO job_roles (job_role_id, company_id, job_role_name, job_role_name_normalized)
+VALUES
+    ('BKP-ROLE-A', 'BKP-COMPANY-A', 'Developer', 'developer'),
+    ('BKP-ROLE-B', 'BKP-COMPANY-B', 'Analyst', 'analyst');
+
 INSERT INTO employees (
-    employee_id, company_id, department_id, job_role, seniority, hire_date, cost_center, active
+    employee_id, company_id, department_id, job_role_id, seniority, hire_date, cost_center, active
 )
 VALUES
-    ('BKP-USER-A', 'BKP-COMPANY-A', 'BKP-DEPT-A', 'Developer', 'senior', DATE '2024-01-10', 'CC-A', TRUE),
-    ('BKP-USER-B', 'BKP-COMPANY-B', 'BKP-DEPT-B', 'Analyst', 'mid', DATE '2024-02-10', 'CC-B', TRUE);
+    ('BKP-USER-A', 'BKP-COMPANY-A', 'BKP-DEPT-A', 'BKP-ROLE-A', 'senior', DATE '2024-01-10', 'CC-A', TRUE),
+    ('BKP-USER-B', 'BKP-COMPANY-B', 'BKP-DEPT-B', 'BKP-ROLE-B', 'mid', DATE '2024-02-10', 'CC-B', TRUE);
 
 INSERT INTO projects (project_id, company_id, project_name, project_type, start_date, status)
 VALUES

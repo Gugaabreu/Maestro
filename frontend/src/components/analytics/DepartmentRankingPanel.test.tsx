@@ -99,7 +99,7 @@ describe('DepartmentRankingPanel', () => {
 
     render(<DepartmentRankingPanel mode="manager" period="BIMONTHLY" />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o ranking: Contrato inválido');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o ranking: Ocorreu um erro inesperado.');
     expect(screen.queryByText('Selecione um departamento para ver o ranking.')).not.toBeInTheDocument();
   });
 
@@ -107,7 +107,7 @@ describe('DepartmentRankingPanel', () => {
     vi.mocked(listDepartments).mockRejectedValue(new Error('Falha ao consultar departamentos'));
     render(<DepartmentRankingPanel mode="company-admin" period="BIMONTHLY" />);
 
-    expect(await screen.findByText(/Não foi possível carregar os departamentos: Falha ao consultar departamentos/)).toBeInTheDocument();
+    expect(await screen.findByText(/Não foi possível carregar os departamentos: Ocorreu um erro inesperado/)).toBeInTheDocument();
     expect(screen.queryByText('Selecione um departamento para ver o ranking.')).not.toBeInTheDocument();
   });
 });

@@ -20,7 +20,7 @@ public class MeuPerfilRepositoryJdbc implements MeuPerfilRepository {
             SELECT u.user_id, u.full_name, u.preferred_name, u.avatar_data_url,
                    u.email_normalized, u.company_id, c.company_name,
                    e.department_id, d.department_name,
-                   COALESCE(j.job_role_name, e.job_role) AS job_role,
+                   j.job_role_name AS job_role,
                    e.seniority, e.hire_date, e.cost_center,
                    COALESCE(NULLIF(m.preferred_name, ''), m.full_name) AS manager_name,
                    u.access_role, u.active, u.password_hash,

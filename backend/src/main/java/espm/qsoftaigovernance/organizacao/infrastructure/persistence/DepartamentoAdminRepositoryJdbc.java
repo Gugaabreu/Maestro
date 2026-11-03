@@ -147,7 +147,7 @@ public class DepartamentoAdminRepositoryJdbc implements DepartamentoAdminReposit
         var departamento = buscarResumo(empresaId, id);
         var membros = jdbc.sql("""
                 SELECT e.employee_id, COALESCE(NULLIF(u.full_name, ''), e.employee_id),
-                       u.email_normalized, COALESCE(j.job_role_name, e.job_role), e.seniority, e.active
+                       u.email_normalized, j.job_role_name, e.seniority, e.active
                 FROM employees e
                 LEFT JOIN auth_users u ON u.user_id = e.employee_id AND u.company_id = e.company_id
                 LEFT JOIN job_roles j ON j.job_role_id = e.job_role_id AND j.company_id = e.company_id

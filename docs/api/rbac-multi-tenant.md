@@ -12,7 +12,8 @@ as exceções públicas já documentadas.
 
 | Operação | `PLATFORM_ADMIN` | `TENANT_ADMIN` | `COLLABORATOR` | `MANAGER` |
 | --- | --- | --- | --- | --- |
-| Manter empresas, departamentos, cargos e usuários | Permitido | Negado | Negado | Negado |
+| Manter empresas | Permitido | Negado | Negado | Negado |
+| Manter departamentos, cargos e usuários | Permitido | Permitido, somente na empresa autenticada | Negado | Negado |
 | Promover, consultar, listar e transferir gerentes | Permitido | Negado | Negado | Negado |
 | Importação e consumo geral do próprio tenant | Negado | Negado | Permitido | Negado |
 | Listar e consultar funcionários do departamento gerenciado | Negado | Negado | Negado | Permitido |
@@ -24,6 +25,11 @@ execução do caso de uso. Uma empresa diferente do claim `company_id` também r
 `403`. Para um `MANAGER`, departamento ou funcionário fora de seu escopo retorna `404`,
 evitando revelar a existência de recursos de outra área. Leituras retornam
 `Cache-Control: no-store`.
+
+Nas rotas administrativas, `PLATFORM_ADMIN` possui escopo global. `TENANT_ADMIN` pode
+manter pessoas, departamentos e cargos somente na empresa do claim `company_id`. A API
+revalida esse escopo no backend e não confia no identificador de empresa enviado pelo
+navegador. Cadastro e alteração de empresas continuam exclusivos de `PLATFORM_ADMIN`.
 
 ## Consulta de métricas
 
@@ -136,7 +142,8 @@ A partir de `backend`:
 ```
 
 `RbacMultiTenantEndpointTests` cobre promoção, campo principal obrigatório, troca
-automática de principal, listagem e detalhe, acesso de três perfis, negação de mutações,
+automática de principal, listagem e detalhe, acesso dos diferentes perfis, negação de
+mutações, administração de cargos pelo `TENANT_ADMIN` apenas no próprio tenant,
 tentativas cross-tenant/cross-department, token emitido antes da promoção, revogação de
 refresh, desativação administrativa, auditoria, transferência e leitura de consumo.
 `RbacMultiTenantPostgreSqlIT` valida a migration V12, as restrições de gerente

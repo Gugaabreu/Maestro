@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.governanca;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.governanca.application.ConsultarConsumoIaUseCase;
 import espm.qsoftaigovernance.governanca.application.ConsumoIaDuplicadoException;
 import espm.qsoftaigovernance.governanca.application.RegistrarConsumoIaCommand;
@@ -58,13 +60,13 @@ class ConsumoIaPersistenceTests {
                 """);
         jdbcTemplate.update("""
                 INSERT INTO employees (
-                    employee_id, company_id, department_id, job_role, seniority,
+                    employee_id, company_id, department_id, job_role_id, seniority,
                     hire_date, cost_center, active
                 ) VALUES (
-                    'T31-E01', 'T31-C01', 'T31-D01', 'Pessoa Desenvolvedora', 'Pleno',
+                    'T31-E01', 'T31-C01', 'T31-D01', ?, 'Pleno',
                     DATE '2026-01-01', 'CC-T31', TRUE
                 )
-                """);
+                """, paraEmpresa(jdbcTemplate, "T31-C01"));
         jdbcTemplate.update("""
                 INSERT INTO ai_tools (
                     ai_tool_id, tool_name, provider, tool_category, licensing_type

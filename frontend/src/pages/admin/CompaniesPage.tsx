@@ -13,7 +13,7 @@ const blankCompany: SaveCompanyRequest = { nome: '', setor: '', porte: '', quant
 const fieldClass = 'mt-1.5 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-maestro-navy outline-none focus:border-maestro-teal focus:ring-2 focus:ring-maestro-teal/15';
 
 function errorText(error: unknown) {
-  return error instanceof ApiError || error instanceof Error
+  return error instanceof ApiError
     ? error.message
     : 'Não foi possível concluir a operação.';
 }

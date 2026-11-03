@@ -22,7 +22,7 @@ function metricDirection(direction: 'MAIOR_MELHOR' | 'MENOR_MELHOR') {
 }
 
 function message(error: unknown) {
-  return error instanceof ApiError || error instanceof Error ? error.message : 'Ocorreu um erro inesperado.';
+  return error instanceof ApiError ? error.message : 'Ocorreu um erro inesperado.';
 }
 
 async function listAllActiveDepartments(signal: AbortSignal) {

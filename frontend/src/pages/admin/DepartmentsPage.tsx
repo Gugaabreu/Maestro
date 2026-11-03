@@ -24,7 +24,7 @@ const emptyForm: SaveDepartmentRequest = {
 };
 
 function errorMessage(error: unknown, fallback: string) {
-  return error instanceof ApiError || error instanceof Error ? error.message : fallback;
+  return error instanceof ApiError ? error.message : fallback;
 }
 
 export function DepartmentsPage() {

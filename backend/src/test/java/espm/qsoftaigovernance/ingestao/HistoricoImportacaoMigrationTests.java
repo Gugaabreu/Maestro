@@ -92,6 +92,21 @@ class HistoricoImportacaoMigrationTests {
 
             Flyway.configure().dataSource(fonte)
                     .locations("classpath:db/migration")
+                    .placeholders(Map.of("name_casefold_collation", ""))
+                    .target(MigrationVersion.fromVersion("29")).load().migrate();
+
+            var cargoMigrado = new JdbcTemplate(fonte).queryForMap("""
+                    SELECT e.job_role AS cargo_original, e.job_role_id, j.job_role_name AS cargo_cadastrado
+                    FROM employees e
+                    JOIN job_roles j ON j.job_role_id = e.job_role_id AND j.company_id = e.company_id
+                    WHERE e.employee_id = 'USR-HIST' AND e.company_id = 'EMP-HIST'
+                    """);
+            assertThat(cargoMigrado.get("cargo_original")).isEqualTo("Analista");
+            assertThat(cargoMigrado.get("job_role_id")).isNotNull();
+            assertThat(cargoMigrado.get("cargo_cadastrado")).isEqualTo("Analista");
+
+            Flyway.configure().dataSource(fonte)
+                    .locations("classpath:db/migration")
                     .placeholders(Map.of("name_casefold_collation", "")).load().migrate();
 
             try (var conexao = fonte.getConnection(); var consulta = conexao.prepareStatement("""

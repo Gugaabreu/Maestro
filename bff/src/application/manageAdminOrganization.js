@@ -51,6 +51,8 @@ export function createManageAdminOrganization(organizationApi) {
 
 function resolveEndpoint(pathname, method) {
   const routes = [
+    { resource: 'jobRoles', pattern: /^\/api\/bff\/admin\/companies\/([^/]+)\/job-roles$/, methods: ['POST'], build: (companyId) => `/api/v1/empresas/${safeId(companyId)}/cargos` },
+    { resource: 'jobRoles', pattern: /^\/api\/bff\/admin\/companies\/([^/]+)\/job-roles\/([^/]+)$/, methods: ['PUT'], build: (companyId, id) => `/api/v1/empresas/${safeId(companyId)}/cargos/${safeId(id)}` },
     { resource: 'people', pattern: /^\/api\/bff\/admin\/people$/, methods: ['GET', 'POST'], path: '/api/v1/admin/pessoas' },
     { resource: 'people', pattern: /^\/api\/bff\/admin\/people\/catalogs$/, methods: ['GET'], path: '/api/v1/admin/pessoas/catalogos' },
     { resource: 'people', pattern: /^\/api\/bff\/admin\/people\/([^/]+)\/([^/]+)$/, methods: ['PUT'], build: (a, b) => `/api/v1/admin/pessoas/${safeId(a)}/${safeId(b)}` },

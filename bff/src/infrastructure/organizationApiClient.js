@@ -100,5 +100,5 @@ export function createOrganizationApiClient({
 
 function isAllowedAdminPath(path) {
   return /^\/api\/v1\/admin\/(?:pessoas(?:\/(?:catalogos|[^/]{1,64}\/[^/]{1,64}(?:\/(?:status|senha))?)?)?|departamentos(?:\/(?:catalogos|[^/]{1,64}\/[^/]{1,64}(?:\/status)?)?)?)$/.test(path)
-    || /^\/api\/v1\/empresas\/[^/]{1,64}\/gerentes(?:\/[^/]{1,64})?$/.test(path);
+    || /^\/api\/v1\/empresas\/[^/]{1,64}\/(?:gerentes|cargos)(?:\/[^/]{1,64})?$/.test(path);
 }

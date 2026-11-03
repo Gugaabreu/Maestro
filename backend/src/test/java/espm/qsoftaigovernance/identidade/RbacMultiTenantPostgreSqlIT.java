@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.identidade;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.identidade.application.PapelAcesso;
 import espm.qsoftaigovernance.identidade.application.spi.TokenProvider;
 import org.junit.jupiter.api.AfterEach;
@@ -51,6 +53,7 @@ class RbacMultiTenantPostgreSqlIT {
         jdbc.update("DELETE FROM department_managers WHERE company_id LIKE ?", prefixo + "%");
         jdbc.update("DELETE FROM auth_users WHERE company_id LIKE ?", prefixo + "%");
         jdbc.update("DELETE FROM employees WHERE company_id LIKE ?", prefixo + "%");
+        jdbc.update("DELETE FROM job_roles WHERE company_id LIKE ?", prefixo + "%");
         jdbc.update("DELETE FROM departments WHERE company_id LIKE ?", prefixo + "%");
         jdbc.update("DELETE FROM companies WHERE company_id LIKE ?", prefixo + "%");
     }
@@ -67,10 +70,10 @@ class RbacMultiTenantPostgreSqlIT {
                 """, id("D"), id("C"));
         for (var gerente : new String[]{"M1", "M2"}) {
             jdbc.update("""
-                    INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                    INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                            hire_date, cost_center, active)
-                    VALUES (?, ?, ?, 'Gerente', 'Sênior', DATE '2026-01-01', 'CC-1', TRUE)
-                    """, id(gerente), id("C"), id("D"));
+                    VALUES (?, ?, ?, ?, 'Sênior', DATE '2026-01-01', 'CC-1', TRUE)
+                    """, id(gerente), id("C"), id("D"), paraEmpresa(jdbc, id("C")));
             jdbc.update("""
                     INSERT INTO auth_users (
                         user_id, company_id, email_normalized, password_hash, active, access_role
@@ -133,10 +136,10 @@ class RbacMultiTenantPostgreSqlIT {
                 """, id(grupo + "-D"), id(grupo + "-C"), "Departamento " + grupo,
                 ("departamento " + grupo).toLowerCase());
         jdbc.update("""
-                INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                        hire_date, cost_center, active)
-                VALUES (?, ?, ?, 'Gerente', 'Sênior', DATE '2026-01-01', 'CC-1', TRUE)
-                """, id(grupo + "-M"), id(grupo + "-C"), id(grupo + "-D"));
+                VALUES (?, ?, ?, ?, 'Sênior', DATE '2026-01-01', 'CC-1', TRUE)
+                """, id(grupo + "-M"), id(grupo + "-C"), id(grupo + "-D"), paraEmpresa(jdbc, id(grupo + "-C")));
         jdbc.update("""
                 INSERT INTO auth_users (
                     user_id, company_id, email_normalized, password_hash, active, access_role

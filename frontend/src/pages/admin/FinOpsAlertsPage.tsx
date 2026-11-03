@@ -5,6 +5,7 @@ import {
 import { useEffect, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
 import { useModalFocus } from '../../hooks/useModalFocus';
+import { ApiError } from '../../services/api';
 import {
   getAlert, listAlerts, resolveAlert, type AlertCategory, type AlertPage,
   type AlertSeverity, type AlertStatus, type FinOpsAlert,
@@ -48,7 +49,7 @@ function AlertDetail({ alertId, onClose, onResolved }: {
     setLoading(true);
     getAlert(alertId, controller.signal).then(setAlert).catch((caught) => {
       if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-        setError(caught instanceof Error ? caught.message : 'Não foi possível carregar o alerta.');
+        setError(caught instanceof ApiError ? caught.message : 'Não foi possível carregar o alerta.');
       }
     }).finally(() => setLoading(false));
     return () => controller.abort();
@@ -61,7 +62,7 @@ function AlertDetail({ alertId, onClose, onResolved }: {
       setAlert(await resolveAlert(alertId));
       onResolved();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível resolver o alerta.');
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível resolver o alerta.');
     } finally {
       setSaving(false);
     }
@@ -127,7 +128,7 @@ export function FinOpsAlertsPage() {
       periodoInicio: periodStart || undefined, periodoFim: periodEnd || undefined,
       pagina: page, tamanho: 20,
     }, controller.signal).then(setData).catch((caught) => {
-      if (!(caught instanceof DOMException && caught.name === 'AbortError')) setError(caught instanceof Error ? caught.message : 'Não foi possível carregar os alertas.');
+      if (!(caught instanceof DOMException && caught.name === 'AbortError')) setError(caught instanceof ApiError ? caught.message : 'Não foi possível carregar os alertas.');
     }).finally(() => setLoading(false));
     return () => controller.abort();
   }, [status, category, severity, periodStart, periodEnd, page, reload]);

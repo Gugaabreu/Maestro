@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.governanca;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.governanca.application.ConsultarConsumoIaUseCase;
 import espm.qsoftaigovernance.governanca.application.ConsumoIaDuplicadoException;
 import espm.qsoftaigovernance.governanca.application.RegistrarConsumoIaCommand;
@@ -67,10 +69,10 @@ class ConsumoIaPostgreSqlIT {
                 """, departamentoId, empresaId, "Departamento " + sufixo, "Departamento " + sufixo);
         jdbcTemplate.update("""
                 INSERT INTO employees (
-                    employee_id, company_id, department_id, job_role, seniority,
+                    employee_id, company_id, department_id, job_role_id, seniority,
                     hire_date, cost_center, active
-                ) VALUES (?, ?, ?, 'Pessoa Desenvolvedora', 'Pleno', DATE '2026-01-01', 'CC-PG', TRUE)
-                """, colaboradorId, empresaId, departamentoId);
+                ) VALUES (?, ?, ?, ?, 'Pleno', DATE '2026-01-01', 'CC-PG', TRUE)
+                """, colaboradorId, empresaId, departamentoId, paraEmpresa(jdbcTemplate, empresaId));
         jdbcTemplate.update("""
                 INSERT INTO ai_tools (
                     ai_tool_id, tool_name, provider, tool_category, licensing_type
