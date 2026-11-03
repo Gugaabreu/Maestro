@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.ingestao;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -85,10 +87,10 @@ class ImportacaoEndpointTests {
                     """,
                     id("D" + grupo), id("C" + grupo), "Engenharia " + grupo, "Engenharia " + grupo);
             jdbc.update("""
-                    INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                    INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                            hire_date, cost_center, active)
-                    VALUES (?, ?, ?, 'Desenvolvedor', 'Pleno', DATE '2026-01-01', 'CC-1', TRUE)
-                    """, id("E" + grupo), id("C" + grupo), id("D" + grupo));
+                    VALUES (?, ?, ?, ?, 'Pleno', DATE '2026-01-01', 'CC-1', TRUE)
+                    """, id("E" + grupo), id("C" + grupo), id("D" + grupo), paraEmpresa(jdbc, id("C" + grupo)));
             jdbc.update("""
                     INSERT INTO projects (project_id, company_id, project_name, project_type, start_date, status)
                     VALUES (?, ?, 'Projeto importação', 'Software', DATE '2026-01-01', 'Ativo')
@@ -106,10 +108,10 @@ class ImportacaoEndpointTests {
                     VALUES (?, ?, ?, ?, TRUE)
                     """, id("E" + grupo), id("C" + grupo), email(grupo), passwordEncoder.encode(SENHA));
             jdbc.update("""
-                    INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                    INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                            hire_date, cost_center, active)
-                    VALUES (?, ?, ?, 'Administrador', 'Sênior', DATE '2026-01-01', 'CC-1', TRUE)
-                    """, id("ADMIN-" + grupo), id("C" + grupo), id("D" + grupo));
+                    VALUES (?, ?, ?, ?, 'Sênior', DATE '2026-01-01', 'CC-1', TRUE)
+                    """, id("ADMIN-" + grupo), id("C" + grupo), id("D" + grupo), paraEmpresa(jdbc, id("C" + grupo)));
             jdbc.update("""
                     INSERT INTO auth_users (
                         user_id, company_id, email_normalized, password_hash, access_role, active
@@ -136,6 +138,7 @@ class ImportacaoEndpointTests {
             jdbc.update("DELETE FROM ai_tools WHERE ai_tool_id = ?", id("T" + grupo));
             jdbc.update("DELETE FROM projects WHERE project_id = ?", id("P" + grupo));
             jdbc.update("DELETE FROM employees WHERE company_id = ?", id("C" + grupo));
+            jdbc.update("DELETE FROM job_roles WHERE company_id = ?", id("C" + grupo));
             jdbc.update("DELETE FROM departments WHERE department_id = ?", id("D" + grupo));
             jdbc.update("DELETE FROM companies WHERE company_id = ?", id("C" + grupo));
         }

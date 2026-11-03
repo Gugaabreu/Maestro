@@ -107,11 +107,7 @@ public class EstruturaOrganizacionalRepositoryJpa implements EstruturaOrganizaci
         var cargo = cargos.findByIdAndEmpresa_Id(id, empresaId)
                 .orElseThrow(() -> naoEncontrado("Cargo"));
         cargo.atualizarNome(nome);
-        return persistir(() -> {
-            var atualizado = cargos.saveAndFlush(cargo);
-            colaboradores.atualizarNomeCargoLegado(empresaId, id, nome);
-            return mapear(atualizado);
-        });
+        return persistir(() -> mapear(cargos.saveAndFlush(cargo)));
     }
 
     @Override
@@ -203,9 +199,7 @@ public class EstruturaOrganizacionalRepositoryJpa implements EstruturaOrganizaci
 
     private static Colaborador mapear(ColaboradorJpaEntity colaborador) {
         var empresa = mapear(colaborador.getEmpresa());
-        var cargo = colaborador.getCargoReferencia() == null
-                ? new Cargo(null, colaborador.getCargo(), empresa)
-                : mapear(colaborador.getCargoReferencia());
+        var cargo = colaborador.getCargoReferencia() == null ? null : mapear(colaborador.getCargoReferencia());
         return new Colaborador(
                 colaborador.getId(), empresa, mapear(colaborador.getDepartamento()), cargo,
                 colaborador.getSenioridade(), colaborador.getDataContratacao(),

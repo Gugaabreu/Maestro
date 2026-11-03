@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.governanca;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.governanca.application.AvaliarAlertasFinOpsUseCase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,6 +84,7 @@ class AlertasFinOpsEndpointTests {
             jdbc.update("DELETE FROM refresh_tokens WHERE user_id = ?", id(grupo + "-ADMIN"));
             jdbc.update("DELETE FROM auth_users WHERE user_id = ?", id(grupo + "-ADMIN"));
             jdbc.update("DELETE FROM employees WHERE employee_id = ?", id(grupo + "-ADMIN"));
+            jdbc.update("DELETE FROM job_roles WHERE company_id = ?", empresa);
             jdbc.update("DELETE FROM departments WHERE department_id = ?", id(grupo + "-D"));
             jdbc.update("DELETE FROM companies WHERE company_id = ?", empresa);
         }
@@ -179,10 +182,10 @@ class AlertasFinOpsEndpointTests {
                 VALUES (?, ?, 'Financeiro', 'financeiro')
                 """, id(grupo + "-D"), id(grupo + "-C"));
         jdbc.update("""
-                INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                        hire_date, cost_center, active)
-                VALUES (?, ?, ?, 'Administrador', 'Senior', DATE '2025-01-01', 'CC-FIN', TRUE)
-                """, id(grupo + "-ADMIN"), id(grupo + "-C"), id(grupo + "-D"));
+                VALUES (?, ?, ?, ?, 'Senior', DATE '2025-01-01', 'CC-FIN', TRUE)
+                """, id(grupo + "-ADMIN"), id(grupo + "-C"), id(grupo + "-D"), paraEmpresa(jdbc, id(grupo + "-C")));
         jdbc.update("""
                 INSERT INTO auth_users
                     (user_id, company_id, email_normalized, password_hash, active, access_role, full_name)

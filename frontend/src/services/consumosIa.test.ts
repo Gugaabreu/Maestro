@@ -112,7 +112,7 @@ describe('consultarConsumosIa', () => {
         inicio: '2026-09-01T00:00:00',
         fim: '2026-09-02T00:00:00',
       })).rejects.toMatchObject({
-        message: 'A API retornou dados de consumo em formato incompatível.',
+        message: 'Não foi possível concluir a operação. Tente novamente.',
       });
     }
   });
@@ -138,7 +138,7 @@ describe('consultarConsumosIa', () => {
       inicio: '2026-09-01T00:00:00',
       fim: '2026-09-02T00:00:00',
     })).rejects.toMatchObject({
-      message: 'A API retornou dados de consumo em formato incompatível.',
+      message: 'Não foi possível concluir a operação. Tente novamente.',
     });
   });
 
@@ -230,7 +230,7 @@ describe('consultarConsumosIa', () => {
       inicio: '2026-09-01T00:00:00',
       fim: '2026-09-02T00:00:00',
     })).rejects.toMatchObject({
-      message: 'A API retornou dados de consumo em formato incompatível.',
+      message: 'Não foi possível concluir a operação. Tente novamente.',
     });
   });
 });

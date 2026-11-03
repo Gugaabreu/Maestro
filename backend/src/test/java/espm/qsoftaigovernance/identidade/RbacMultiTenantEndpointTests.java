@@ -72,6 +72,20 @@ class RbacMultiTenantEndpointTests {
     }
 
     @Test
+    void administradorDaEmpresaGerenciaCargosSomenteNoProprioEscopo() throws Exception {
+        jdbc.update("UPDATE auth_users SET access_role = 'TENANT_ADMIN' WHERE user_id = ? AND company_id = ?", id("A-E1"), id("A-C"));
+        var tenant = autenticar(email("A-E1"), SENHA);
+        var colaborador = autenticar(email("A-E2"), SENHA);
+        var cargo = json.createObjectNode().put("id", id("A-NOVO-CARGO")).put("nome", "Cargo Novo");
+        var atualizar = json.createObjectNode().put("nome", "Cargo Atualizado");
+        assertThat(enviar("POST", empresa("A") + "/cargos", cargo, tenant).statusCode()).isEqualTo(201);
+        assertThat(enviar("PUT", empresa("A") + "/cargos/" + id("A-NOVO-CARGO"), atualizar, tenant).statusCode()).isEqualTo(200);
+        assertThat(enviar("POST", empresa("B") + "/cargos", json.createObjectNode().put("id", id("B-NEGADO")).put("nome", "Negado"), tenant).statusCode()).isEqualTo(403);
+        assertThat(enviar("PUT", empresa("B") + "/cargos/" + id("B-CARGO"), atualizar, tenant).statusCode()).isEqualTo(403);
+        assertThat(enviar("POST", empresa("A") + "/cargos", json.createObjectNode().put("id", id("A-NEGADO")).put("nome", "Negado"), colaborador).statusCode()).isEqualTo(403);
+    }
+
+    @Test
     void promoveFuncionarioSemDuplicarCadastroETrocaPrincipalAutomaticamente() throws Exception {
         var semPrincipal = enviar("POST", gerentes("A"), json.createObjectNode()
                 .put("funcionarioId", id("A-E1")), tokenAdmin);

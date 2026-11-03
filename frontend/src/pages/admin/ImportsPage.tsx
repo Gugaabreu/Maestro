@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
+import { ApiError } from '../../services/api';
 import {
   getImportBatch, getImportPreview, getImportReport, listImportAttempts,
   type ImportAttempt, type ImportBatch, type ImportPreview, type ImportReport,
@@ -54,7 +55,7 @@ export function ImportsPage() {
       setReport(summary);
     }).catch((caught) => {
       if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-        setError(caught instanceof Error ? caught.message : 'Não foi possível consultar as importações.');
+        setError(caught instanceof ApiError ? caught.message : 'Não foi possível consultar as importações.');
       }
     }).finally(() => setLoading(false));
     return () => controller.abort();
@@ -73,7 +74,7 @@ export function ImportsPage() {
       ]);
       setSelected({ batch, preview });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível consultar o lote.');
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível consultar o lote.');
     } finally {
       setDetailLoading(false);
     }

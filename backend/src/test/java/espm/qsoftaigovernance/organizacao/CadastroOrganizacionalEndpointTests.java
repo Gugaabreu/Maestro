@@ -116,8 +116,8 @@ class CadastroOrganizacionalEndpointTests {
         );
 
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM employees WHERE employee_id = ? AND company_id = ? "
-                        + "AND department_id = ? AND job_role_id = ? AND job_role = ?",
+                "SELECT COUNT(*) FROM employees e JOIN job_roles j ON j.job_role_id = e.job_role_id AND j.company_id = e.company_id WHERE e.employee_id = ? AND e.company_id = ? "
+                        + "AND e.department_id = ? AND e.job_role_id = ? AND j.job_role_name = ?",
                 Integer.class, usuarioId(), empresaId(), departamentoId(), cargoId(), "Pessoa Desenvolvedora"
         )).isOne();
         var senhaHash = jdbcTemplate.queryForObject(
@@ -148,8 +148,8 @@ class CadastroOrganizacionalEndpointTests {
                 "Sênior", "CC-QA"
         );
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM employees WHERE employee_id = ? AND department_id = ? "
-                        + "AND job_role_id = ? AND job_role = ?",
+                "SELECT COUNT(*) FROM employees e JOIN job_roles j ON j.job_role_id = e.job_role_id AND j.company_id = e.company_id WHERE e.employee_id = ? AND e.department_id = ? "
+                        + "AND e.job_role_id = ? AND j.job_role_name = ?",
                 Integer.class, usuarioId(), departamentoAlternativoId(), cargoAlternativoId(), "Analista de QA"
         )).isOne();
         assertThat(jdbcTemplate.queryForObject(

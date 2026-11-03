@@ -33,11 +33,8 @@ public class ColaboradorJpaEntity {
     @JoinColumn(name = "department_id", nullable = false)
     private DepartamentoJpaEntity departamento;
 
-    @Column(name = "job_role", nullable = false, length = 150)
-    private String cargo;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "job_role_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "job_role_id", nullable = false)
     private CargoJpaEntity cargoReferencia;
 
     @Column(name = "seniority", nullable = false, length = 50)
@@ -59,26 +56,6 @@ public class ColaboradorJpaEntity {
             String id,
             EmpresaJpaEntity empresa,
             DepartamentoJpaEntity departamento,
-            String cargo,
-            String senioridade,
-            LocalDate dataContratacao,
-            String centroCusto,
-            boolean ativo
-    ) {
-        this.id = id;
-        this.empresa = empresa;
-        this.departamento = departamento;
-        this.cargo = cargo;
-        this.senioridade = senioridade;
-        this.dataContratacao = dataContratacao;
-        this.centroCusto = centroCusto;
-        this.ativo = ativo;
-    }
-
-    public ColaboradorJpaEntity(
-            String id,
-            EmpresaJpaEntity empresa,
-            DepartamentoJpaEntity departamento,
             CargoJpaEntity cargo,
             String senioridade,
             LocalDate dataContratacao,
@@ -89,7 +66,6 @@ public class ColaboradorJpaEntity {
         this.empresa = empresa;
         this.departamento = departamento;
         this.cargoReferencia = cargo;
-        this.cargo = cargo.getNome();
         this.senioridade = senioridade;
         this.dataContratacao = dataContratacao;
         this.centroCusto = centroCusto;
@@ -106,10 +82,6 @@ public class ColaboradorJpaEntity {
 
     public DepartamentoJpaEntity getDepartamento() {
         return departamento;
-    }
-
-    public String getCargo() {
-        return cargo;
     }
 
     public CargoJpaEntity getCargoReferencia() {
@@ -142,7 +114,6 @@ public class ColaboradorJpaEntity {
     ) {
         this.departamento = departamento;
         this.cargoReferencia = cargo;
-        this.cargo = cargo.getNome();
         this.senioridade = senioridade;
         this.dataContratacao = dataContratacao;
         this.centroCusto = centroCusto;

@@ -103,7 +103,7 @@ describe('CollaboratorDashboard', () => {
     expect(await screen.findByText('Nenhuma chamada registrada')).toBeInTheDocument();
     expect(screen.getByText('Sem dados no período')).toBeInTheDocument();
     expect(screen.getByText('Resultado inconclusivo')).toBeInTheDocument();
-    expect(screen.getByText('Zero confirmado pela API como valor válido.')).toBeInTheDocument();
+    expect(screen.getByText('Zero registrado como valor válido.')).toBeInTheDocument();
     expect(screen.queryByText('0%')).not.toBeInTheDocument();
   });
 
@@ -114,14 +114,14 @@ describe('CollaboratorDashboard', () => {
     vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(missingCurrent);
     render(<CollaboratorDashboard />);
     expect(await screen.findByText('Dado ausente')).toBeInTheDocument();
-    expect(screen.getByText('A API não retornou este indicador para o período.')).toBeInTheDocument();
+    expect(screen.getByText('Este indicador não está disponível para o período.')).toBeInTheDocument();
     expect(screen.queryByText(/499 tokens\/chamada/)).not.toBeInTheDocument();
   });
 
   it('mostra falha de carregamento e permite tentar novamente', async () => {
     vi.mocked(dashboardService.getCollaboratorDashboard).mockRejectedValueOnce(new Error('API indisponível')).mockResolvedValueOnce(dashboard);
     render(<CollaboratorDashboard />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('API indisponível');
+    expect(await screen.findByRole('alert')).toHaveTextContent('O serviço está indisponível. Tente novamente.');
     fireEvent.click(screen.getByRole('button', { name: /Tentar novamente/ }));
     expect(await screen.findByText(/284 chamadas/)).toBeInTheDocument();
   });

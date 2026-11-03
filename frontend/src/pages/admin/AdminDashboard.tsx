@@ -4,6 +4,7 @@ import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
 import { AdminHomeOverview } from '../../components/analytics/AdminHomeOverview';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure } from '../../hooks/useDashboardQuery';
+import { ApiError } from '../../services/api';
 import {
   getAdminDashboard, getAdminDashboardFilterOptions, getPlatformAdminDashboard,
   getPlatformAdminDashboardFilterOptions, type DashboardFilterOption, type DashboardFilters, type DashboardPeriod,
@@ -13,7 +14,7 @@ import { useAuthStore } from '../../store/authStore';
 import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'O serviço está indisponível.';
+  return error instanceof ApiError ? error.message : 'O serviço está indisponível.';
 }
 
 function useAuthorizedDepartments(companyId: string | undefined, enabled: boolean) {

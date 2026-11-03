@@ -8,6 +8,8 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Login } from '../pages/Login';
 import { Profile } from '../pages/Profile';
 import { AdminDashboard } from '../pages/admin/AdminDashboard';
+import { JobRolesPage } from '../pages/admin/JobRolesPage';
+import { RankingWeightsPage } from '../pages/admin/RankingWeightsPage';
 import { AdminMetricsPage } from '../pages/admin/AdminMetricsPage';
 import { DepartmentsPage } from '../pages/admin/DepartmentsPage';
 import { ImportsPage } from '../pages/admin/ImportsPage';
@@ -32,6 +34,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/admin/cargos" element={<RoleRoute allowedRoles={['ADMIN']}><JobRolesPage /></RoleRoute>} />
+      <Route path="/admin/pesos-ranking" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><RankingWeightsPage /></RoleRoute>} />
       <Route path="/dashboard" element={<DashboardRedirect />} />
       <Route
         path="/admin/inicio"

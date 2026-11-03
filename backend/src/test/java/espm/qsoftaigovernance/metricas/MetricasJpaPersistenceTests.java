@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
@@ -28,7 +29,7 @@ class MetricasJpaPersistenceTests {
     void preparar() {
         jdbc.update("INSERT INTO companies VALUES ('MET-C', 'Metricas', 'TI', 'Pequena', 1)");
         jdbc.update("INSERT INTO departments (department_id, company_id, department_name, department_name_normalized) VALUES ('MET-D', 'MET-C', 'TI', 'ti')");
-        jdbc.update("INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority, hire_date, cost_center, active) VALUES ('MET-E', 'MET-C', 'MET-D', 'Dev', 'Pleno', ?, 'CC', true)", DIA);
+        jdbc.update("INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority, hire_date, cost_center, active) VALUES ('MET-E', 'MET-C', 'MET-D', ?, 'Pleno', ?, 'CC', true)", paraEmpresa(jdbc, "MET-C"), DIA);
         jdbc.update("INSERT INTO projects VALUES ('MET-P', 'MET-C', 'Maestro', 'Software', ?, 'ATIVO')", DIA);
     }
 
