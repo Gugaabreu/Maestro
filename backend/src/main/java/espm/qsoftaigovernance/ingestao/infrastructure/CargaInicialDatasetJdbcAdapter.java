@@ -3,7 +3,7 @@ package espm.qsoftaigovernance.ingestao.infrastructure;
 import espm.qsoftaigovernance.ingestao.application.CargaInicialDatasetUseCase.Arquivo;
 import espm.qsoftaigovernance.ingestao.application.NormalizadorBaseTratada;
 import espm.qsoftaigovernance.ingestao.application.spi.CargaInicialDatasetPort;
-import espm.qsoftaigovernance.organizacao.domain.NormalizacaoNomeOrganizacional;
+import espm.qsoftaigovernance.organizacao.application.NormalizarNomeOrganizacional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Repository;
@@ -165,7 +165,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
                 var valores = new ArrayList<>(mapear(tipo, registro, empresa));
                 if ("EMPLOYEES".equals(tipo)) {
                     var nome = registro.texto("job_role");
-                    var normalizado = NormalizacaoNomeOrganizacional.normalizar(nome);
+                    var normalizado = NormalizarNomeOrganizacional.normalizar(nome);
                     if (normalizado.isEmpty()) throw new CargaInicialException("Cargo vazio na linha " + registro.linha());
                     valores.add(cargos.computeIfAbsent(normalizado, chave -> obterOuCriarCargo(empresa, nome, chave)));
                 }
@@ -210,7 +210,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
                 INSERT INTO job_roles (job_role_id, company_id, job_role_name, job_role_name_normalized)
                 VALUES (?, ?, ?, ?) ON CONFLICT (company_id, job_role_name_normalized) DO NOTHING
                 """, UUID.randomUUID().toString(), empresa,
-                NormalizacaoNomeOrganizacional.removerEspacosDeBorda(nome), normalizado);
+                NormalizarNomeOrganizacional.removerEspacosDeBorda(nome), normalizado);
         return jdbc.queryForObject("SELECT job_role_id FROM job_roles WHERE company_id = ? AND job_role_name_normalized = ?",
                 String.class, empresa, normalizado);
     }
