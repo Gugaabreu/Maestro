@@ -417,7 +417,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
 
     private static List<Object> mapearColaborador(CsvStreamingReader.Registro r, String empresa) {
         bool(r, "usa_ia");
-        return lista(r.texto("employee_id"), empresa, r.texto("department_id"), r.texto("job_role"),
+        return lista(r.texto("employee_id"), empresa, r.texto("department_id"),
                 r.texto("seniority"), data(r, "hire_date"),
                 NormalizadorBaseTratada.normalizarCentroCusto(r.opcional("cost_center")), bool(r, "active"));
     }
@@ -602,7 +602,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
                 cols("department_id", "company_id", "department_name", "department_name_normalized"), cols("department_id"),
                 cols("department_id", "company_id", "department_name"), "SELECT COUNT(*) FROM departments WHERE company_id = ?");
         adicionar(mapa, "EMPLOYEES", "employees.csv", "employees",
-                cols("employee_id", "company_id", "department_id", "job_role", "seniority", "hire_date", "cost_center", "active", "job_role_id"),
+                cols("employee_id", "company_id", "department_id", "seniority", "hire_date", "cost_center", "active", "job_role_id"),
                 cols("employee_id"), cols("employee_id", "company_id", "department_id", "job_role", "seniority", "hire_date", "cost_center", "active", "usa_ia"),
                 "SELECT COUNT(*) FROM employees WHERE company_id = ?");
         adicionar(mapa, "PROJECTS", "projects.csv", "projects",

@@ -20,7 +20,7 @@ function storedRefreshToken() {
 
 export function establishSession(payload: TokenResponse) {
   if (!payload.accessToken?.trim() || !payload.refreshToken?.trim()) {
-    throw new Error('A resposta de autenticação não contém os tokens esperados.');
+    throw new Error('Não foi possível entrar. Tente novamente.');
   }
   const accessToken = payload.accessToken.trim();
   const user = userFromAccessToken(accessToken);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRequestHandler } from '../src/server.js';
+import { createOrganizationApiClient } from '../src/infrastructure/organizationApiClient.js';
 
 async function request(handler, method, url, { authorization, body } = {}) {
   const response = { status: null, headers: null, body: null };
@@ -19,6 +20,24 @@ async function request(handler, method, url, { authorization, body } = {}) {
   );
   return response;
 }
+
+test('encaminha cadastro e edição de cargos pelo cliente organizacional', async () => {
+  const calls = [];
+  const organizationApi = createOrganizationApiClient({
+    baseUrl: 'http://backend.local',
+    fetchImplementation: async (url, options) => {
+      calls.push({ path: url.pathname, ...options });
+      return Response.json({ id: 'CAR-1', nome: 'Analista' }, { status: 200 });
+    },
+  });
+  const handler = createRequestHandler({ organizationApi });
+  for (const [method, path] of [['POST', '/api/bff/admin/companies/EMP-1/job-roles'], ['PUT', '/api/bff/admin/companies/EMP-1/job-roles/CAR-1']]) {
+    const response = await request(handler, method, path, { authorization: 'Bearer teste', body: { nome: 'Analista' } });
+    assert.equal(response.status, 200);
+  }
+  assert.deepEqual(calls.map(call => call.path), ['/api/v1/empresas/EMP-1/cargos', '/api/v1/empresas/EMP-1/cargos/CAR-1']);
+  await assert.rejects(organizationApi.requestAdmin({ path: '/api/v1/empresas/EMP-1/segredos', method: 'GET', authorization: 'Bearer teste' }));
+});
 
 test('encaminha listagem de empresas com o bearer token recebido', async () => {
   const calls = [];

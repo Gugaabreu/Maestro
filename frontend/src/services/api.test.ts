@@ -83,7 +83,7 @@ describe('apiRequest', () => {
     }));
 
     await expect(apiRequest('/api/protegido')).rejects.toMatchObject({
-      message: 'Sessão inválida.',
+      message: 'Sua sessão expirou ou as credenciais são inválidas.',
       status: 401,
     });
   });
@@ -92,9 +92,17 @@ describe('apiRequest', () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
     await expect(apiRequest('/api/teste')).rejects.toMatchObject({
-      message: 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
+      message: 'Não foi possível conectar. Verifique sua conexão e tente novamente.',
       status: 0,
     });
+  });
+
+  it.each([400, 503])('não expõe detalhes técnicos retornados com status %s', async (status) => {
+    fetchMock.mockResolvedValue(Response.json({ message: 'Falha no BFF: SQL interno' }, { status }));
+    const error = await apiRequest<never>('/api/teste').catch((caught: unknown) => caught as ApiError);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.message).not.toMatch(/BFF|SQL/i);
+    expect(error.details).toEqual({ message: 'Falha no BFF: SQL interno' });
   });
 
   it.each([204, 205])('retorna null para a resposta sem conteúdo %s', async (status) => {
@@ -107,7 +115,7 @@ describe('apiRequest', () => {
     fetchMock.mockResolvedValue(new Response('resposta inválida', { status: 200 }));
 
     await expect(apiRequest('/api/teste')).rejects.toMatchObject({
-      message: 'A resposta do servidor não contém JSON válido.',
+      message: 'Não foi possível carregar as informações. Tente novamente.',
       status: 200,
     });
   });

@@ -9,6 +9,8 @@ import { refreshSession } from './session';
 
 const apiBaseUrl = import.meta.env.VITE_API_URL ?? '';
 const traceIdHeader = 'X-Trace-Id';
+const technicalMessage = /\b(?:api|bff|backend|frontend|sql|json|http|jwt|token|stack|exception)\b|contrato incompat[ií]vel|formato incompat[ií]vel/i;
+const genericError = 'Não foi possível concluir a operação. Tente novamente.';
 
 function createTraceId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -20,22 +22,12 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly details?: unknown,
   ) {
-    super(message);
+    super(status >= 500 || technicalMessage.test(message) ? genericError : message);
     this.name = 'ApiError';
   }
 }
 
-function getErrorMessage(status: number, payload: unknown) {
-  if (payload && typeof payload === 'object') {
-    if ('detail' in payload && typeof payload.detail === 'string') {
-      return payload.detail;
-    }
-
-    if ('message' in payload && typeof payload.message === 'string') {
-      return payload.message;
-    }
-  }
-
+function getErrorMessage(status: number) {
   switch (status) {
     case 400:
       return 'Os dados informados são inválidos.';
@@ -51,7 +43,7 @@ function getErrorMessage(status: number, payload: unknown) {
       return 'Não foi possível processar os dados informados.';
     case 500:
     case 503:
-      return 'O servidor está indisponível. Tente novamente mais tarde.';
+      return 'O serviço está indisponível. Tente novamente mais tarde.';
     default:
       return 'Não foi possível concluir a requisição.';
   }
@@ -110,7 +102,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     }
 
     throw new ApiError(
-      'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
+      'Não foi possível conectar. Verifique sua conexão e tente novamente.',
       0,
       caughtError,
     );
@@ -130,7 +122,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
         // tratar resposta incompatível como falha controlada.
         if (error instanceof ApiError) throw error;
         throw new ApiError(
-          'A resposta do servidor não contém JSON válido.',
+          'Não foi possível carregar as informações. Tente novamente.',
           response.status,
           error,
         );
@@ -149,14 +141,14 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
         retryOnUnauthorized: false,
       });
     } catch {
-      throw new ApiError(getErrorMessage(response.status, payload), response.status, payload);
+      throw new ApiError(getErrorMessage(response.status), response.status, payload);
     }
   }
 
   if (!response.ok) {
     // Centralizar esta conversão faz todos os serviços tratarem erros da mesma
     // maneira e permite ao componente consultar o status em `ApiError`.
-    throw new ApiError(getErrorMessage(response.status, payload), response.status, payload);
+    throw new ApiError(getErrorMessage(response.status), response.status, payload);
   }
 
   return payload as T;

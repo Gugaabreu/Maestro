@@ -102,7 +102,7 @@ describe('FinOpsAlertsPage', () => {
       .mockResolvedValueOnce({ ...page, itens: [], totalElementos: 0n });
     render(<FinOpsAlertsPage />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao consultar alertas.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os alertas.');
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(await screen.findByText('Nenhum alerta ativo encontrado')).toBeInTheDocument();
   });

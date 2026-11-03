@@ -42,15 +42,15 @@ describe('serviço de ranking via BFF', () => {
   });
 
   it('rejeita métricas ausentes, direção inválida e colaborador inconsistente', () => {
-    expect(() => parseRankingData({ ...validRanking, metricas: [] })).toThrow('contrato de ranking inválido');
+    expect(() => parseRankingData({ ...validRanking, metricas: [] })).toThrow('Não foi possível concluir a operação');
     expect(() => parseRankingData({
       ...validRanking,
       metricas: validRanking.metricas.map((metric) => metric.metricId === 'MET-04' ? { ...metric, direcao: 'QUALQUER' } : metric),
-    })).toThrow('contrato de ranking inválido');
+    })).toThrow('Não foi possível concluir a operação');
     expect(() => parseRankingData({
       ...validRanking,
       colaboradores: [{ ...validRanking.colaboradores[1], estadoDados: 'ELEGIVEL' }],
-    })).toThrow('contrato de ranking inválido');
+    })).toThrow('Não foi possível concluir a operação');
   });
 
   it('também valida o contrato retornado pela configuração de pesos', async () => {

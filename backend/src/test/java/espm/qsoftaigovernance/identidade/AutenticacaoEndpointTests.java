@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.identidade;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,10 +88,10 @@ class AutenticacaoEndpointTests {
                 ) VALUES (?, ?, 'Engenharia', 'engenharia')
                 """, departamentoId(), empresaId());
         jdbcTemplate.update("""
-                INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                        hire_date, cost_center, active)
-                VALUES (?, ?, ?, 'Desenvolvedor', 'Pleno', DATE '2026-01-01', NULL, TRUE)
-                """, usuarioId(), empresaId(), departamentoId());
+                VALUES (?, ?, ?, ?, 'Pleno', DATE '2026-01-01', NULL, TRUE)
+                """, usuarioId(), empresaId(), departamentoId(), paraEmpresa(jdbcTemplate, empresaId()));
         jdbcTemplate.update("""
                 INSERT INTO auth_users (user_id, company_id, email_normalized, password_hash, active)
                 VALUES (?, ?, ?, ?, TRUE)
@@ -108,6 +110,7 @@ class AutenticacaoEndpointTests {
         jdbcTemplate.update("DELETE FROM department_managers WHERE manager_id = ?", usuarioId());
         jdbcTemplate.update("DELETE FROM auth_users WHERE user_id = ?", usuarioId());
         jdbcTemplate.update("DELETE FROM employees WHERE employee_id = ?", usuarioId());
+        jdbcTemplate.update("DELETE FROM job_roles WHERE company_id = ?", empresaId());
         jdbcTemplate.update("DELETE FROM departments WHERE department_id = ?", outroDepartamentoId());
         jdbcTemplate.update("DELETE FROM departments WHERE department_id = ?", departamentoId());
         jdbcTemplate.update("DELETE FROM companies WHERE company_id = ?", empresaId());

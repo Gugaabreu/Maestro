@@ -77,7 +77,7 @@ function MetricCard({ metric, data, showTrend }: { metric: DashboardMetric; data
       )}
       {current && !currentValueIsValid && (
         <p className="mt-2 text-xs text-amber-700">
-          {current.cobertura.total === 0 ? 'Sem registros válidos suficientes neste período.' : 'A API não conseguiu concluir este indicador.'}
+          {current.cobertura.total === 0 ? 'Sem registros válidos suficientes neste período.' : 'Não foi possível concluir este indicador.'}
           {current.cobertura.observacao ? ` ${current.cobertura.observacao}` : ''}
         </p>
       )}
@@ -99,7 +99,7 @@ export function DashboardMetricGrid({ data, metricIds, showTrends = false }: { d
   if (metrics.length === 0) {
     return (
       <div role="status" className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-        A API não retornou indicadores para este escopo e período.
+        Não há indicadores disponíveis para este escopo e período.
       </div>
     );
   }

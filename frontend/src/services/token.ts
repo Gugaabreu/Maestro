@@ -11,7 +11,7 @@ interface AccessTokenClaims {
 
 function decodeJwtClaims(token: string): AccessTokenClaims {
   const encodedPayload = token.split('.')[1];
-  if (!encodedPayload) throw new Error('O token de acesso retornado é inválido.');
+  if (!encodedPayload) throw new Error('Não foi possível entrar. Tente novamente.');
 
   try {
     const base64 = encodedPayload.replace(/-/g, '+').replace(/_/g, '/')
@@ -22,7 +22,7 @@ function decodeJwtClaims(token: string): AccessTokenClaims {
     );
     return JSON.parse(json) as AccessTokenClaims;
   } catch {
-    throw new Error('O token de acesso retornado é inválido.');
+    throw new Error('Não foi possível entrar. Tente novamente.');
   }
 }
 
@@ -34,10 +34,10 @@ export function userFromAccessToken(token: string): AuthenticatedUser {
     : [];
 
   if (typeof claims.sub !== 'string' || !claims.sub.trim()) {
-    throw new Error('O token de acesso não identifica o usuário.');
+    throw new Error('Não foi possível entrar. Tente novamente.');
   }
   if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()) {
-    throw new Error('O token de acesso retornado está expirado ou não possui expiração.');
+    throw new Error('Sua sessão expirou. Entre novamente.');
   }
 
   const isPlatformAdmin = roles.includes('PLATFORM_ADMIN');
@@ -45,12 +45,12 @@ export function userFromAccessToken(token: string): AuthenticatedUser {
   const isManager = roles.includes('MANAGER');
   const isCollaborator = roles.includes('COLLABORATOR') || roles.includes('TENANT_USER');
   if (!isPlatformAdmin && !isTenantAdmin && !isManager && !isCollaborator) {
-    throw new Error('O perfil retornado pelo servidor ainda não é suportado.');
+    throw new Error('Não foi possível entrar com este perfil.');
   }
 
   const companyId = typeof claims.company_id === 'string' ? claims.company_id.trim() : '';
   if (!isPlatformAdmin && !companyId) {
-    throw new Error('O token de acesso não identifica a empresa do usuário.');
+    throw new Error('Não foi possível identificar sua empresa. Entre em contato com o administrador.');
   }
   const claimName = typeof claims.name === 'string'
     ? claims.name.trim()

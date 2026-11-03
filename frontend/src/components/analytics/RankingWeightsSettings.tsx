@@ -15,7 +15,7 @@ function errorMessage(error: unknown) {
     if (error.status === 403) return 'Sua conta não tem permissão para consultar ou alterar os pesos. Confirme se está usando o perfil Admin da Empresa.';
     return error.message;
   }
-  return error instanceof Error ? error.message : 'Não foi possível concluir a operação de pesos.';
+  return 'Não foi possível concluir a operação de pesos.';
 }
 
 export function RankingWeightsSettings() {

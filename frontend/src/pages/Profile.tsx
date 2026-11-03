@@ -14,7 +14,7 @@ import { useAuthStore } from '../store/authStore';
 import { getInitials, roleLabel } from '../types/auth';
 
 function message(error: unknown, fallback: string) {
-  return error instanceof ApiError || error instanceof Error ? error.message : fallback;
+  return error instanceof ApiError ? error.message : fallback;
 }
 
 function formatDate(value: string | null, withTime = false) {

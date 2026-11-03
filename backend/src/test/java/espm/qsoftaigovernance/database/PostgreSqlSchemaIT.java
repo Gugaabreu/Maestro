@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.database;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import jakarta.persistence.EntityManagerFactory;
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase;
 import espm.qsoftaigovernance.ingestao.infrastructure.HistoricoImportacaoJdbcService;
@@ -250,12 +252,14 @@ class PostgreSqlSchemaIT {
                 ) VALUES ('T21-B-D01', 'T21-B', 'Engenharia', 'engenharia')
                 """);
 
+        var cargoId = paraEmpresa(jdbcTemplate, "T21-A");
+
         assertThatThrownBy(() -> jdbcTemplate.update("""
                 INSERT INTO employees (
                     employee_id,
                     company_id,
                     department_id,
-                    job_role,
+                    job_role_id,
                     seniority,
                     hire_date,
                     cost_center,
@@ -264,13 +268,13 @@ class PostgreSqlSchemaIT {
                     'T21-A-E01',
                     'T21-A',
                     'T21-B-D01',
-                    'Pessoa Desenvolvedora',
+                    ?,
                     'Pleno',
                     DATE '2026-01-01',
                     'CC-T21-A',
                     TRUE
                 )
-                """))
+                """, cargoId))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

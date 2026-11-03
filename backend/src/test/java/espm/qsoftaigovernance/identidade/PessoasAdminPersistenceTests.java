@@ -68,7 +68,8 @@ class PessoasAdminPersistenceTests {
                 usuarioId(), empresaId(), departamentoId(), cargoId(), "Pleno", LocalDate.of(2025, 2, 3),
                 "CC-ENG", "Ana Souza", email(), "senha-temporaria-segura", PapelAcesso.TENANT_ADMIN, true
         ));
-        jdbc.update("UPDATE employees SET job_role = ? WHERE employee_id = ?", "Nome antigo", usuarioId());
+        jdbc.update("UPDATE job_roles SET job_role_name = ?, job_role_name_normalized = ? WHERE job_role_id = ?",
+                "Desenvolvedora Atualizada", "desenvolvedora atualizada", cargoId());
 
         var resultado = pessoas.listar(new ConsultarPessoasAdminUseCase.Filtro(
                 "ana", List.of(PapelAcesso.TENANT_ADMIN), List.of(departamentoId()), List.of(cargoId()),
@@ -81,7 +82,7 @@ class PessoasAdminPersistenceTests {
             assertThat(pessoa.email()).isEqualTo(email());
             assertThat(pessoa.empresaNome()).isEqualTo("Empresa Pessoas");
             assertThat(pessoa.departamentoNome()).isEqualTo("Engenharia");
-            assertThat(pessoa.cargoNome()).isEqualTo("Desenvolvedora Backend");
+            assertThat(pessoa.cargoNome()).isEqualTo("Desenvolvedora Atualizada");
             assertThat(pessoa.perfil()).isEqualTo(PapelAcesso.TENANT_ADMIN);
             assertThat(pessoa.ativo()).isTrue();
         });

@@ -197,7 +197,7 @@ export function PeopleAccessPage() {
     const controller = new AbortController();
     getPeopleCatalogs(controller.signal, platformCompanyId).then(setCatalogs).catch((caught) => {
       if (controller.signal.aborted) return;
-      setError(caught instanceof Error ? caught.message : 'Não foi possível carregar os filtros.');
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível carregar os filtros.');
     });
     return () => controller.abort();
   }, [platformCompanyId, platformNeedsCompany]);
@@ -242,7 +242,7 @@ export function PeopleAccessPage() {
         setTotalPagesFromApi(response.totalPaginas);
       }).catch((caught) => {
         if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-          setError(caught instanceof Error ? caught.message : 'Não foi possível carregar as pessoas.');
+          setError(caught instanceof ApiError ? caught.message : 'Não foi possível carregar as pessoas.');
         }
       }).finally(() => setIsLoading(false));
     }, 250);
@@ -384,7 +384,7 @@ export function PeopleAccessPage() {
       setOpenMenuId(null);
       setReloadKey((value) => value + 1);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível alterar o status.');
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível alterar o status.');
     } finally {
       setIsSaving(false);
     }
@@ -399,7 +399,7 @@ export function PeopleAccessPage() {
       setOpenMenuId(null);
       setSelectedPerson(person);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível redefinir a senha.');
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível redefinir a senha.');
     } finally {
       setIsSaving(false);
     }

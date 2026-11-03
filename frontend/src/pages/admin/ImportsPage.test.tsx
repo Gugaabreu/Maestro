@@ -46,7 +46,7 @@ describe('ImportsPage', () => {
   it('não informa reconciliação quando o relatório não pôde ser carregado', async () => {
     vi.mocked(imports.getImportReport).mockRejectedValue(new Error('Relatório indisponível'));
     render(<MemoryRouter><ImportsPage /></MemoryRouter>);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Relatório indisponível');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível consultar as importações.');
     expect(screen.queryByText(/Relatório reconciliado/)).not.toBeInTheDocument();
   });
 });

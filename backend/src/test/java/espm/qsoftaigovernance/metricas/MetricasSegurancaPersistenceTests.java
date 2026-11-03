@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.metricas;
 
+import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
+
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
@@ -383,10 +385,10 @@ class MetricasSegurancaPersistenceTests {
 
     private void inserirFuncionario(String id, String empresaId, String departamentoId) {
         jdbc.update("""
-                INSERT INTO employees (employee_id, company_id, department_id, job_role, seniority,
+                INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority,
                                        hire_date, cost_center, active)
-                VALUES (?, ?, ?, 'Analista', 'Pleno', DATE '2026-01-01', 'CC', true)
-                """, id, empresaId, departamentoId);
+                VALUES (?, ?, ?, ?, 'Pleno', DATE '2026-01-01', 'CC', true)
+                """, id, empresaId, departamentoId, paraEmpresa(jdbc, empresaId));
     }
 
     private void inserirUso(String id, String empresaId, String funcionarioId, String departamentoId, int chamadas) {

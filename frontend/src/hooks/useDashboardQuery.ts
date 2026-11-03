@@ -32,7 +32,7 @@ export function dashboardFailure(error: unknown, possessive = false): DashboardF
   }
   return {
     title: 'Não foi possível carregar o painel',
-    message: error instanceof Error ? error.message : 'O serviço está indisponível. Tente novamente.',
+    message: error instanceof ApiError ? error.message : 'O serviço está indisponível. Tente novamente.',
     retry: true,
   };
 }

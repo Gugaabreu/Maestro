@@ -44,12 +44,12 @@ function coverageText(snapshot: MetricSnapshot | null) {
 function assessThreshold(metric: DashboardMetric | undefined, metricId: DashboardRiskSignal['metricId'], title: string, rule: string): DashboardRiskSignal {
   const snapshot = metric?.atual ?? null;
   if (!snapshot || snapshot.status !== 'CONCLUSIVO' || snapshot.valor === null) {
-    const reason = snapshot ? 'Resultado inconclusivo neste período' : 'Indicador não retornado pela API';
+    const reason = snapshot ? 'Resultado inconclusivo neste período' : 'Indicador indisponível neste período';
     return { metricId, title, rule, state: 'unknown', result: reason, coverage: coverageText(snapshot) };
   }
 
   if (snapshot.valor < 0) {
-    return { metricId, title, rule, state: 'unknown', result: 'Valor inválido retornado pela API', coverage: coverageText(snapshot) };
+    return { metricId, title, rule, state: 'unknown', result: 'Não foi possível apresentar este valor', coverage: coverageText(snapshot) };
   }
 
   if (metricId === 'MET-07') {
