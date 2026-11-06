@@ -1,6 +1,7 @@
 package espm.qsoftaigovernance.governanca.application.internal;
 
 import espm.qsoftaigovernance.governanca.application.AvaliacaoUtilidadeInelegivelException;
+import espm.qsoftaigovernance.governanca.application.AvaliacaoUtilidadeInvalidaException;
 import espm.qsoftaigovernance.governanca.application.AvaliacaoUtilidadeNaoEncontradaException;
 import espm.qsoftaigovernance.governanca.application.spi.AvaliacaoUtilidadeRepository;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
@@ -13,10 +14,41 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class RegistrarUtilidadeConsumoIaServiceTests {
     private static final Clock RELOGIO = Clock.fixed(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);
+
+    @Test
+    void rejeitaIdentificadoresDeUsoInvalidosAntesDeConsultarEscopoOuRepositorio() {
+        var repository = mock(AvaliacaoUtilidadeRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        var service = new RegistrarUtilidadeConsumoIaService(repository, escopo, RELOGIO);
+
+        assertThatThrownBy(() -> service.registrar(null, 3))
+                .isInstanceOf(AvaliacaoUtilidadeInvalidaException.class);
+        assertThatThrownBy(() -> service.registrar(" ", 3))
+                .isInstanceOf(AvaliacaoUtilidadeInvalidaException.class);
+        assertThatThrownBy(() -> service.registrar("U".repeat(65), 3))
+                .isInstanceOf(AvaliacaoUtilidadeInvalidaException.class);
+
+        verifyNoInteractions(repository, escopo);
+    }
+
+    @Test
+    void rejeitaNotasForaDaEscalaAntesDeConsultarEscopoOuRepositorio() {
+        var repository = mock(AvaliacaoUtilidadeRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        var service = new RegistrarUtilidadeConsumoIaService(repository, escopo, RELOGIO);
+
+        assertThatThrownBy(() -> service.registrar("U-1", 0))
+                .isInstanceOf(AvaliacaoUtilidadeInvalidaException.class);
+        assertThatThrownBy(() -> service.registrar("U-1", 6))
+                .isInstanceOf(AvaliacaoUtilidadeInvalidaException.class);
+
+        verifyNoInteractions(repository, escopo);
+    }
 
     @Test
     void usaSomenteEmpresaEColaboradorDerivadosDoToken() {
