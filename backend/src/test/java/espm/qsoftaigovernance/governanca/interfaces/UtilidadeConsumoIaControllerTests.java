@@ -8,10 +8,12 @@ import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoExceptio
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDateTime;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -29,7 +31,10 @@ class UtilidadeConsumoIaControllerTests {
 
     @BeforeEach
     void preparar() {
+        var jsonBuilder = JsonMapper.builder();
+        new ConsumoIaJsonConfiguration().rejeitarCoercoesPerigosas().customize(jsonBuilder);
         http = MockMvcBuilders.standaloneSetup(new UtilidadeConsumoIaController(useCase))
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(jsonBuilder.build()))
                 .setControllerAdvice(new UtilidadeConsumoIaExceptionHandler(), new HttpExceptionHandler()).build();
     }
 
