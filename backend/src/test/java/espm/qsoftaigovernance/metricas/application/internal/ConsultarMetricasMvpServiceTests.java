@@ -101,6 +101,7 @@ class ConsultarMetricasMvpServiceTests {
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
                 10, 10, 10, new BigDecimal("100"), new BigDecimal("50"), 10, 1, 1,
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
+        when(repositorio.resumirUtilidade(any(), any())).thenReturn(utilidadeVazia());
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
         var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
@@ -120,6 +121,7 @@ class ConsultarMetricasMvpServiceTests {
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
                 0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0,
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
+        when(repositorio.resumirUtilidade(any(), any())).thenReturn(utilidadeVazia());
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
         var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
@@ -144,6 +146,7 @@ class ConsultarMetricasMvpServiceTests {
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
                 1, 1, 1, BigDecimal.ONE, BigDecimal.ONE, 1, 1, 1, 1, 0,
                 BigDecimal.ONE, BigDecimal.ZERO, 1, BigDecimal.ONE));
+        when(repositorio.resumirUtilidade(any(), any())).thenReturn(utilidadeVazia());
         when(seguranca.consultar(any(), any())).thenAnswer(invocacao -> seguranca(invocacao.getArgument(1)));
 
         for (var consulta : List.of(mensal, porDepartamento, inicioComHorario, fimComHorario, fimForaDoMes)) {
@@ -164,6 +167,7 @@ class ConsultarMetricasMvpServiceTests {
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
                 0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 1, 1,
                 BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
+        when(repositorio.resumirUtilidade(any(), any())).thenReturn(utilidadeVazia());
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
         var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
@@ -185,6 +189,7 @@ class ConsultarMetricasMvpServiceTests {
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
                 10, 8, 8, new BigDecimal("100"), new BigDecimal("50"), 9, 1, 1,
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO));
+        when(repositorio.resumirUtilidade(any(), any())).thenReturn(utilidadeVazia());
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
         var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
@@ -207,6 +212,7 @@ class ConsultarMetricasMvpServiceTests {
                 10, 10, 10, new BigDecimal("100"), new BigDecimal("50"), 10, 1, 1,
                 1, 1, new BigDecimal("20"), BigDecimal.ZERO, 1, new BigDecimal("100")
         ));
+        when(repositorio.resumirUtilidade(any(), any())).thenReturn(utilidadeVazia());
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
         var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
@@ -316,7 +322,6 @@ class ConsultarMetricasMvpServiceTests {
                 .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(
                         consulta.funcionarioId(), consulta.departamentoId()
                 ));
-        when(repositorio.resumirUtilidade(any(), any())).thenReturn(utilidadeVazia());
         return new ConsultarMetricasMvpService(
                 repositorio, seguranca, escopo, mock(AuditarConsultaPrivilegiadaUseCase.class)
         );
