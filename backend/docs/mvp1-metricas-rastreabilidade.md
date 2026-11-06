@@ -2,7 +2,7 @@
 
 ## Propósito, escopo e legenda de evidências
 
-Este documento é a referência técnica e funcional das métricas `MET-01` a `MET-10` do MVP 1. Ele descreve o comportamento que está implementado no backend, sem transformar limitações de fonte em funcionalidades concluídas.
+Este documento é a referência técnica e funcional das métricas `MET-01` a `MET-11` do MVP 1. Ele descreve o comportamento que está implementado no backend, sem transformar limitações de fonte em funcionalidades concluídas.
 
 | Marca | Significado |
 |---|---|
@@ -11,7 +11,7 @@ Este documento é a referência técnica e funcional das métricas `MET-01` a `M
 | **Informação ausente** | Dado ou decisão não existente no contrato atual; o resultado é inconclusivo ou não é oferecido. |
 
 Versões vigentes: o documento OpenAPI de métricas está em `1.0-rc2`; a resposta agregada
-das métricas retorna `formulaVersion` `1.0-rc6`; as regras específicas de segurança
+das métricas retorna `formulaVersion` `1.0-rc7`; as regras específicas de segurança
 MET-09/MET-10 estão em `1.0-rc2`; o ranking usa `ranking-v2-zscore-1`.
 
 ## Contrato de consulta
@@ -25,7 +25,7 @@ MET-09/MET-10 estão em `1.0-rc2`; o ranking usa `ranking-v2-zscore-1`.
 
 Contrato OpenAPI: [`metricas-v1.yaml`](../src/main/resources/static/openapi/metricas-v1.yaml). Implementação HTTP: [`MetricasController`](../src/main/java/espm/qsoftaigovernance/metricas/interfaces/MetricasController.java). Cálculo central: [`ConsultarMetricasMvpService`](../src/main/java/espm/qsoftaigovernance/metricas/application/internal/ConsultarMetricasMvpService.java).
 
-## Catálogo MET-01 a MET-10
+## Catálogo MET-01 a MET-11
 
 | ID | Indicador e fórmula vigente | Fonte definitiva | Exemplo reproduzível | Estado e limitação | Teste principal |
 |---|---|---|---|---|---|
@@ -39,6 +39,9 @@ Contrato OpenAPI: [`metricas-v1.yaml`](../src/main/resources/static/openapi/metr
 | MET-08 | Custo sem modelo = `SUM(custo USD sem model_id) / MET-05 * 100` | `ai_billing` | 2 USD sem modelo em custo total 20 resultam em `10%`. | Inconclusiva se não houver custo USD positivo ou se MET-05 estiver inconclusiva. | `ConsultarMetricasMvpServiceTests` |
 | MET-09 | Uso fora da política = `chamadas não permitidas / chamadas classificadas * 100` | `ai_usage_logs`, `approved_ai_tools`, `approved_ai_tool_departments` | 2 chamadas negadas em 10 classificadas resultam em `20%`. | Confirmada pela regra `APPROVAL_COMPANY_TOOL_DATE_DEPARTMENT_DENY_BY_DEFAULT`; ausência de aprovação é negação por padrão. | `MetricasSegurancaPersistenceTests` |
 | MET-10 | Eventos de segurança por 10 mil chamadas = `COUNT(DISTINCT event_id) / chamadas * 10.000` | `security_events`, `ai_usage_logs` | 2 eventos distintos em 1.000 chamadas resultam em `20 EVENTOS_POR_10000_CHAMADAS`. | Inconclusiva sem chamadas ou em recorte departamental quando houver eventos sem departamento. Um `event_id` é evento, não incidente. | `MetricasSegurancaPersistenceTests` |
+| MET-11 | Utilidade percebida dos registros de uso = `SUM(nota) / registros avaliados` | `ai_usage_logs`, `ai_usage_feedback` | Notas 5, 4, 4 e 2 resultam em média `3,75`. | Escala 1–5, uma avaliação imutável por `usage_id`. Elegíveis: sucesso técnico e `request_count > 0`. Conclusiva com 10 avaliações e 20% de cobertura em empresa/departamento, ou 5 e 20% no colaborador. Ausência e amostra insuficiente retornam valor nulo. | `ConsultarMetricasMvpServiceTests` |
+
+MET-11 usa `ai_usage_logs.occurred_at` para o período e `rated_at` somente para auditoria. Cada registro avaliado pesa 1: `request_count`, tokens, custo e latência não ponderam a nota. A cobertura é `registros elegíveis avaliados / total de registros elegíveis * 100`. O cliente/conector precisa conhecer o `usage_id`. MET-08 permanece ativa com seu significado financeiro, e MET-11 não participa do ranking nesta versão.
 
 As agregações de MET-01 a MET-08 são implementadas por [`MetricasMvpRepositoryJdbc`](../src/main/java/espm/qsoftaigovernance/metricas/infrastructure/persistence/MetricasMvpRepositoryJdbc.java). MET-09 e MET-10 são calculadas por [`ConsultarMetricasSegurancaService`](../src/main/java/espm/qsoftaigovernance/metricas/application/internal/ConsultarMetricasSegurancaService.java) com dados de [`MetricasSegurancaRepositoryJdbc`](../src/main/java/espm/qsoftaigovernance/metricas/infrastructure/persistence/MetricasSegurancaRepositoryJdbc.java).
 
