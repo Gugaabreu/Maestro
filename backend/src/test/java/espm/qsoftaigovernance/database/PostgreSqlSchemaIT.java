@@ -112,7 +112,8 @@ class PostgreSqlSchemaIT {
                   AND table_type = 'BASE TABLE'
                   AND table_name IN ('companies', 'departments', 'job_roles', 'employees', 'auth_users',
                       'import_batches', 'import_file_idempotency', 'import_attempt_history',
-                      'authorized_ai_models', 'ai_governance_policies', 'ai_governance_alerts')
+                      'authorized_ai_models', 'ai_governance_policies', 'ai_governance_alerts',
+                      'ai_usage_feedback')
                 """, (resultado, linha) -> resultado.getString(1));
 
         var chavesEstrangeirasObrigatorias = jdbcTemplate.query("""
@@ -124,7 +125,8 @@ class PostgreSqlSchemaIT {
                       'fk_employees_job_role', 'fk_auth_users_employee',
                       'fk_authorized_ai_models_company', 'fk_authorized_ai_models_model',
                       'fk_ai_governance_policies_company', 'fk_ai_governance_policies_model',
-                      'fk_ai_governance_alerts_user', 'fk_ai_governance_alerts_policy')
+                      'fk_ai_governance_alerts_user', 'fk_ai_governance_alerts_policy',
+                      'fk_ai_usage_feedback_usage')
                 """, (resultado, linha) -> resultado.getString(1));
 
         var migrationsAplicadas = jdbcTemplate.queryForObject("""
@@ -148,21 +150,25 @@ class PostgreSqlSchemaIT {
                       ('pull_requests', 'review_count')
                   )
                 """, Integer.class);
+        var migrationMet11 = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32' AND success = TRUE
+                """, Integer.class);
 
         assertThat(tabelasObrigatorias).containsExactlyInAnyOrder(
                 "companies", "departments", "job_roles", "employees", "auth_users",
                 "import_batches", "import_file_idempotency", "import_attempt_history",
-                "authorized_ai_models", "ai_governance_policies", "ai_governance_alerts"
+                "authorized_ai_models", "ai_governance_policies", "ai_governance_alerts", "ai_usage_feedback"
         );
         assertThat(chavesEstrangeirasObrigatorias).containsExactlyInAnyOrder(
                 "fk_employees_company", "fk_employees_department",
                 "fk_employees_job_role", "fk_auth_users_employee",
                 "fk_authorized_ai_models_company", "fk_authorized_ai_models_model",
                 "fk_ai_governance_policies_company", "fk_ai_governance_policies_model",
-                "fk_ai_governance_alerts_user", "fk_ai_governance_alerts_policy"
+                "fk_ai_governance_alerts_user", "fk_ai_governance_alerts_policy", "fk_ai_usage_feedback_usage"
         );
         assertThat(migrationsAplicadas).isEqualTo(22);
         assertThat(colunasOpcionais).isEqualTo(4);
+        assertThat(migrationMet11).isOne();
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.columns
                 WHERE table_schema = 'public' AND table_name = 'employees'
