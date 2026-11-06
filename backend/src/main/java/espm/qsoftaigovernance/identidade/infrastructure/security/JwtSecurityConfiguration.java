@@ -102,6 +102,8 @@ public class JwtSecurityConfiguration {
                                 PapelAcesso.COLLABORATOR.name(),
                                 PapelAcesso.TENANT_USER.name()
                         )
+                        .requestMatchers(HttpMethod.POST, "/api/v1/consumos-ia/*/utilidade")
+                        .hasRole(PapelAcesso.COLLABORATOR.name())
                         .requestMatchers("/api/v1/importacoes/**", "/api/v1/consumos-ia/**")
                         .hasAnyRole(
                                 PapelAcesso.COLLABORATOR.name(),

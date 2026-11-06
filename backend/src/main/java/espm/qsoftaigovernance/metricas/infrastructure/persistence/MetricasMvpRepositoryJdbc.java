@@ -56,6 +56,24 @@ public class MetricasMvpRepositoryJdbc implements MetricasMvpRepository {
                 decimal(billing, "custo_usd"), decimal(billing, "sem_modelo"), numeroLongo(orcamento, "total"), decimal(orcamento, "valor"));
     }
 
+    @Override
+    public ResumoUtilidade resumirUtilidade(String empresaId, ConsultaMetricasSeguranca consulta) {
+        var parametros = new MapSqlParameterSource().addValue("empresaId", empresaId)
+                .addValue("inicio", consulta.inicioInclusivo()).addValue("fim", consulta.fimExclusivo());
+        var resultado = jdbc.queryForMap("""
+                SELECT COUNT(*) elegiveis,
+                       COUNT(f.usage_id) avaliados,
+                       COALESCE(SUM(f.usefulness_score), 0) soma_notas
+                FROM ai_usage_logs u
+                LEFT JOIN ai_usage_feedback f ON f.usage_id = u.usage_id
+                WHERE u.company_id = :empresaId
+                  AND u.occurred_at >= :inicio AND u.occurred_at < :fim
+                  AND u.request_count > 0 AND %s
+                """.formatted(RegrasMetricasUsoSql.STATUS_SUCESSO) + filtroUso(consulta, parametros), parametros);
+        return new ResumoUtilidade(numeroLongo(resultado, "elegiveis"), numeroLongo(resultado, "avaliados"),
+                decimal(resultado, "soma_notas"));
+    }
+
     private static Resumo resumoSemCustos(java.util.Map<String, Object> uso, long ativos) {
         return new Resumo(numeroLongo(uso, "chamadas"), numeroLongo(uso, "sucesso"), numeroLongo(uso, "com_status"),
                 decimal(uso, "entrada"), decimal(uso, "saida"), numeroLongo(uso, "com_tokens"),

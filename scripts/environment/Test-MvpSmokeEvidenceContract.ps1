@@ -5,7 +5,7 @@ $validator = Join-Path $PSScriptRoot 'Test-MvpSmokeEvidence.ps1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) "mvp-evidence-$([guid]::NewGuid().ToString('N')).json"
 
 try {
-    $metrics = 1..10 | ForEach-Object {
+    $metrics = 1..11 | ForEach-Object {
         [ordered]@{
             metricId = 'MET-{0:D2}' -f $_; value = $_; unit = 'TEST'; status = 'CONCLUSIVO'
             coverage = [ordered]@{ total = 1; comDadosObrigatorios = 1; percentual = 100; completa = $true }
@@ -39,13 +39,13 @@ try {
     if (-not $rejected) { throw 'O validador aceitou SUCCESS com reconciliacao pendente.' }
 
     $evidence.status = 'BLOCKED'
-    $evidence.scenarios.platformAdminDemo.obtained[9].metricId = 'MET-99'
+    $evidence.scenarios.platformAdminDemo.obtained[10].metricId = 'MET-99'
     $evidence | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $temporary -Encoding utf8NoBOM
     $rejected = $false
     try { & $validator -EvidencePath $temporary | Out-Null } catch { $rejected = $true }
-    if (-not $rejected) { throw 'O validador aceitou identificador de metrica fora de MET-01 a MET-10.' }
+    if (-not $rejected) { throw 'O validador aceitou identificador de metrica fora de MET-01 a MET-11.' }
 
-    $evidence.scenarios.platformAdminDemo.obtained[9].metricId = 'MET-10'
+    $evidence.scenarios.platformAdminDemo.obtained[10].metricId = 'MET-11'
     $evidence.scenarios.platformAdminDemo.obtained[0].status = 'CONCLUSIVO'
     $evidence.scenarios.platformAdminDemo.obtained[0].value = $null
     $evidence | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $temporary -Encoding utf8NoBOM

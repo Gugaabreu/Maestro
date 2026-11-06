@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: MAESTRO Metrics API
-  version: 1.0-rc2
+  version: 1.0-rc7
   description: |
-    Authenticated query for MET-01 through MET-10. The default period is the
+    Authenticated query for MET-01 through MET-11. The default period is the
     last complete calendar month. MET-05 through MET-08 require a complete
     monthly period and USD billing. They are inconclusive for a department
     or collaborator scope because the billing source has no reliable dimension
@@ -11,6 +11,36 @@ info:
     receive their assigned department, tenant administrators receive their own
     company, and platform administrator access is audited.
 paths:
+  /api/v1/consumos-ia/{usageId}/utilidade:
+    post:
+      summary: Register the authenticated collaborator's usefulness rating
+      description: |
+        Creates one immutable Likert rating (1-5) for an eligible successful usage record.
+        The tenant and collaborator are derived from the bearer token. A record outside that
+        scope is reported as not found. request_count never multiplies the rating.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: usageId
+          required: true
+          schema: { type: string, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UtilidadeRequest' }
+      responses:
+        '201':
+          description: Rating created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UtilidadeResponse' }
+        '400': { description: Missing, non-integer or out-of-range rating. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Authenticated profile cannot rate usage. }
+        '404': { description: Usage not found in the authenticated collaborator and tenant scope. }
+        '409': { description: Usage was already rated. }
+        '422': { description: Usage exists but is not technically successful or has no effective request. }
   /api/v1/empresas/{empresaId}/metricas:
     get:
       summary: Query metrics for an authorized tenant
@@ -67,12 +97,12 @@ components:
       type: object
       required: [formulaVersion, periodo, metricas]
       properties:
-        formulaVersion: { type: string, example: '1.0-rc6' }
+        formulaVersion: { type: string, example: '1.0-rc7' }
         periodo: { $ref: '#/components/schemas/Periodo' }
         metricas:
           type: array
-          minItems: 10
-          maxItems: 10
+          minItems: 11
+          maxItems: 11
           items: { $ref: '#/components/schemas/Metrica' }
     Periodo:
       type: object
@@ -84,7 +114,7 @@ components:
       type: object
       required: [metricId, unidade, status, cobertura]
       properties:
-        metricId: { type: string, pattern: '^MET-(0[1-9]|10)$' }
+        metricId: { type: string, pattern: '^MET-(0[1-9]|1[01])$' }
         valor:
           type: [number, 'null']
         unidade: { type: string, example: percentual }
@@ -108,3 +138,16 @@ components:
         status: { type: integer }
         detail: { type: string }
         codigo: { type: string }
+    UtilidadeRequest:
+      type: object
+      additionalProperties: false
+      required: [nota]
+      properties:
+        nota: { type: integer, minimum: 1, maximum: 5 }
+    UtilidadeResponse:
+      type: object
+      required: [usageId, nota, avaliadoEm]
+      properties:
+        usageId: { type: string, maxLength: 64 }
+        nota: { type: integer, minimum: 1, maximum: 5 }
+        avaliadoEm: { type: string, format: date-time }

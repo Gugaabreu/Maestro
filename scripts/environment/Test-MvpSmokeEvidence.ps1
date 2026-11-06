@@ -15,7 +15,7 @@ if ($evidence.status -notin @('SUCCESS', 'BLOCKED', 'FAILED') -or [string]::IsNu
 }
 
 $dashboardNames = @('platformAdminDemo', 'tenantAdminDashboard', 'managerDashboard', 'collaboratorDashboard', 'incompleteDataDashboard')
-$expectedMetricIds = @(1..10 | ForEach-Object { 'MET-{0:D2}' -f $_ })
+$expectedMetricIds = @(1..11 | ForEach-Object { 'MET-{0:D2}' -f $_ })
 $pending = 0
 foreach ($name in $dashboardNames) {
     $scenario = $evidence.scenarios.$name
@@ -23,16 +23,16 @@ foreach ($name in $dashboardNames) {
     $expectedIsDescription = $scenario.expected -is [string] -and `
         -not [string]::IsNullOrWhiteSpace([string]$scenario.expected)
     $expectedIsReconciledSet = $scenario.expected -isnot [string] -and `
-        $expectedItems.Count -eq 10
+        $expectedItems.Count -eq 11
     if ($null -eq $scenario -or [string]::IsNullOrWhiteSpace($scenario.user) `
         -or [string]::IsNullOrWhiteSpace($scenario.profile) -or $null -eq $scenario.period `
         -or $null -eq $scenario.filters -or (-not $expectedIsDescription -and -not $expectedIsReconciledSet) `
-        -or (@($scenario.obtained)).Count -ne 10) {
-        throw "O cenario $name nao contem perfil, periodo, filtros, esperado e dez resultados obtidos."
+        -or (@($scenario.obtained)).Count -ne 11) {
+        throw "O cenario $name nao contem perfil, periodo, filtros, esperado e onze resultados obtidos."
     }
     $ids = @($scenario.obtained | ForEach-Object { $_.metricId } | Sort-Object -Unique)
-    if ($ids.Count -ne 10 -or (Compare-Object $ids $expectedMetricIds)) {
-        throw "O cenario $name deve conter exatamente MET-01 a MET-10, sem ausencias ou duplicidades."
+    if ($ids.Count -ne 11 -or (Compare-Object $ids $expectedMetricIds)) {
+        throw "O cenario $name deve conter exatamente MET-01 a MET-11, sem ausencias ou duplicidades."
     }
     foreach ($metric in @($scenario.obtained)) {
         $absent = $metric.status -eq 'AUSENTE'
@@ -54,10 +54,10 @@ foreach ($name in $dashboardNames) {
     if ($scenario.reconciliation -eq 'MATCHED_S3_8') {
         $comparisons = @($scenario.comparisons)
         $comparisonIds = @($comparisons | ForEach-Object { $_.metricId } | Sort-Object -Unique)
-        if ($comparisons.Count -ne 10 -or $comparisonIds.Count -ne 10 `
+        if ($comparisons.Count -ne 11 -or $comparisonIds.Count -ne 11 `
             -or (Compare-Object $comparisonIds $expectedMetricIds) `
             -or @($comparisons | Where-Object { $_.matched -ne $true -or $null -eq $_.expected -or $null -eq $_.obtained }).Count -gt 0) {
-            throw "O cenario $name declarou MATCHED_S3_8 sem dez comparacoes aprovadas."
+            throw "O cenario $name declarou MATCHED_S3_8 sem onze comparacoes aprovadas."
         }
     }
     if ($scenario.reconciliation -like 'PENDING_*') { $pending++ }

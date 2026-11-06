@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 
 class ConsultarMetricasMvpServiceTests {
     @Test
-    void calculaAsDezMetricasComMesmaEmpresaEPeriodo() {
+    void calculaAsOnzeMetricasComMesmaEmpresaEPeriodo() {
         var repositorio = mock(MetricasMvpRepository.class);
         var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
         var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
@@ -35,14 +35,16 @@ class ConsultarMetricasMvpServiceTests {
         when(repositorio.resumir(any(), any())).thenReturn(new MetricasMvpRepository.Resumo(
                 100, 90, 100, new BigDecimal("1000"), new BigDecimal("500"), 100, 10, 20,
                 1, 1, new BigDecimal("50"), new BigDecimal("10"), 1, new BigDecimal("100")));
+        when(repositorio.resumirUtilidade(any(), any()))
+                .thenReturn(new MetricasMvpRepository.ResumoUtilidade(50, 15, new BigDecimal("60")));
         when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
 
         var resultado = service(repositorio, seguranca, consulta).consultar("EMP", consulta);
 
-        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc6");
-        assertThat(resultado.metricas()).hasSize(10);
+        assertThat(resultado.formulaVersion()).isEqualTo("1.0-rc7");
+        assertThat(resultado.metricas()).hasSize(11);
         assertThat(resultado.metricas()).extracting(item -> item.metricId()).containsExactly(
-                "MET-01", "MET-02", "MET-03", "MET-04", "MET-05", "MET-06", "MET-07", "MET-08", "MET-09", "MET-10");
+                "MET-01", "MET-02", "MET-03", "MET-04", "MET-05", "MET-06", "MET-07", "MET-08", "MET-09", "MET-10", "MET-11");
         assertThat(resultado.metricas().get(0).valor()).isEqualByComparingTo("100");
         assertThat(resultado.metricas().get(1).valor()).isEqualByComparingTo("50.00000000");
         assertThat(resultado.metricas().get(2).valor()).isEqualByComparingTo("15.00000000");
@@ -51,6 +53,43 @@ class ConsultarMetricasMvpServiceTests {
         assertThat(resultado.metricas().get(5).valor()).isEqualByComparingTo("0.50000000");
         assertThat(resultado.metricas().get(6).valor()).isEqualByComparingTo("50.00000000");
         assertThat(resultado.metricas().get(7).valor()).isEqualByComparingTo("20.00000000");
+        assertThat(resultado.metricas().get(10).valor()).isEqualByComparingTo("4.00000000");
+        assertThat(resultado.metricas().get(10).cobertura().percentual()).isEqualByComparingTo("30.00000000");
+    }
+
+    @Test
+    void exigeCincoAvaliacoesNoEscopoIndividualENaoPonderaPorQuantidadeDeChamadas() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var consulta = new ConsultaMetricasSeguranca(LocalDateTime.of(2026, 7, 1, 0, 0),
+                LocalDateTime.of(2026, 8, 1, 0, 0), null, null, "USER-1");
+        when(repositorio.resumir(any(), any())).thenReturn(resumoVazio());
+        when(repositorio.resumirUtilidade(any(), any()))
+                .thenReturn(new MetricasMvpRepository.ResumoUtilidade(20, 5, new BigDecimal("19")));
+        when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
+
+        var met11 = service(repositorio, seguranca, consulta).consultar("EMP", consulta).metricas().get(10);
+
+        assertThat(met11.valor()).isEqualByComparingTo("3.80000000");
+        assertThat(met11.estado()).isEqualTo(
+                espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Estado.CONCLUSIVO);
+        assertThat(met11.cobertura().completa()).isTrue();
+    }
+
+    @Test
+    void mantemMet11InconclusivaSemAmostraOuCoberturaSuficiente() {
+        var repositorio = mock(MetricasMvpRepository.class);
+        var seguranca = mock(ConsultarMetricasSegurancaUseCase.class);
+        var consulta = consultaMensal();
+        when(repositorio.resumir(any(), any())).thenReturn(resumoVazio());
+        when(seguranca.consultar(any(), any())).thenReturn(seguranca(consulta));
+        when(repositorio.resumirUtilidade(any(), any()))
+                .thenReturn(new MetricasMvpRepository.ResumoUtilidade(100, 9, new BigDecimal("45")));
+
+        var met11 = service(repositorio, seguranca, consulta).consultar("EMP", consulta).metricas().get(10);
+        assertThat(met11.valor()).isNull();
+        assertThat(met11.cobertura().percentual()).isEqualByComparingTo("9.00000000");
+        assertThat(met11.cobertura().completa()).isFalse();
     }
 
     @Test
@@ -194,6 +233,7 @@ class ConsultarMetricasMvpServiceTests {
         when(escopo.exigirConsultaMetricas("EMP", "DEP-FORJADO"))
                 .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas("USER-1", null, "DEP-1", null));
         when(repositorio.resumir(eq("EMP"), any())).thenReturn(resumoVazio());
+        when(repositorio.resumirUtilidade(eq("EMP"), any())).thenReturn(utilidadeVazia());
         when(seguranca.consultar(eq("EMP"), any())).thenAnswer(invocacao -> seguranca(invocacao.getArgument(1)));
 
         new ConsultarMetricasMvpService(repositorio, seguranca, escopo, auditoria)
@@ -232,6 +272,7 @@ class ConsultarMetricasMvpServiceTests {
         when(escopo.exigirConsultaMetricas("EMP", null))
                 .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, "PLATFORM-1"));
         when(repositorio.resumir(eq("EMP"), any())).thenReturn(resumoVazio());
+        when(repositorio.resumirUtilidade(eq("EMP"), any())).thenReturn(utilidadeVazia());
         when(seguranca.consultar(eq("EMP"), any())).thenAnswer(invocacao -> seguranca(invocacao.getArgument(1)));
 
         var service = new ConsultarMetricasMvpService(repositorio, seguranca, escopo, auditoria);
@@ -261,6 +302,10 @@ class ConsultarMetricasMvpServiceTests {
                 0, 0, 0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO);
     }
 
+    private static MetricasMvpRepository.ResumoUtilidade utilidadeVazia() {
+        return new MetricasMvpRepository.ResumoUtilidade(0, 0, BigDecimal.ZERO);
+    }
+
     private static ConsultarMetricasMvpService service(
             MetricasMvpRepository repositorio,
             ConsultarMetricasSegurancaUseCase seguranca,
@@ -271,6 +316,7 @@ class ConsultarMetricasMvpServiceTests {
                 .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(
                         consulta.funcionarioId(), consulta.departamentoId()
                 ));
+        when(repositorio.resumirUtilidade(any(), any())).thenReturn(utilidadeVazia());
         return new ConsultarMetricasMvpService(
                 repositorio, seguranca, escopo, mock(AuditarConsultaPrivilegiadaUseCase.class)
         );
