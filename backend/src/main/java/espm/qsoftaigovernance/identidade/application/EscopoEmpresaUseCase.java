@@ -49,6 +49,11 @@ public interface EscopoEmpresaUseCase {
         throw new AcessoEmpresaNegadoException();
     }
 
+    /** Identidade derivada do JWT para avaliar exclusivamente o próprio registro de uso. */
+    default ContextoAvaliacaoUtilidade exigirAvaliacaoUtilidade() {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     default void exigirGerencia(String empresaId, String departamentoId) {
         throw new AcessoEmpresaNegadoException();
     }
@@ -58,6 +63,8 @@ public interface EscopoEmpresaUseCase {
     }
 
     record ContextoAlertas(String usuarioId, String departamentoId) { }
+
+    record ContextoAvaliacaoUtilidade(String empresaId, String colaboradorId) { }
 
     record ContextoMetricas(
             String funcionarioId,

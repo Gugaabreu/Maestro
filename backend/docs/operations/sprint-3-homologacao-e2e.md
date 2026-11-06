@@ -6,7 +6,7 @@ Este registro consolida a homologação da S3.9 sem expor credenciais, tokens, e
 
 | Fonte | Uso na homologação |
 | --- | --- |
-| SUI-359 — relatório RC8 e pacote de reconciliação | Referência independente de valores, contagens, fontes e limitações das MET-01 a MET-10 |
+| SUI-359 — relatório RC8 e pacote de reconciliação | Referência independente de valores, contagens, fontes e limitações das MET-01 a MET-11 |
 | `docs/mvp1-metricas-rastreabilidade.md` | Fórmulas, fontes, unidades, limitações e versões vigentes |
 | `metricas-v1.yaml` | Contrato HTTP, período, filtros, estados e respostas de erro |
 | `AutenticacaoEndpointTests` | Fluxo HTTP autenticado e escopos dos quatro perfis |
@@ -26,11 +26,11 @@ Os aliases representam usuários efêmeros criados pelos testes. Nenhuma credenc
 
 | Cenário | Perfil/alias | Período e filtros | Esperado | Obtido automatizado | Evidência |
 | --- | --- | --- | --- | --- | --- |
-| Consulta completa | `COLLABORATOR-A` | mensal explícito, sem filtro forjado | HTTP 200; MET-01 a MET-10, versão e metadados; escopo próprio imposto | Aprovado; outro departamento/empresa retorna 403 | `AutenticacaoEndpointTests.metricasAplicamEscopoDoColaboradorEAuditamAdministradorDaPlataforma` |
+| Consulta completa | `COLLABORATOR-A` | mensal explícito, sem filtro forjado | HTTP 200; MET-01 a MET-11, versão e metadados; escopo próprio imposto | Aprovado; outro departamento/empresa retorna 403 | `AutenticacaoEndpointTests.metricasAplicamEscopoDoColaboradorEAuditamAdministradorDaPlataforma` |
 | Departamento autorizado | `MANAGER-A` | mensal; próprio e divergente | próprio 200; divergente 403 | Aprovado | `AutenticacaoEndpointTests.metricasAplicamEscopoRealDoGestorEDoAdministradorDaEmpresa` |
 | Empresa própria | `TENANT_ADMIN-A` | mensal; empresa própria e outra | próprio 200; outra 403 | Aprovado | `AutenticacaoEndpointTests.metricasAplicamEscopoRealDoGestorEDoAdministradorDaEmpresa` |
 | Fluxo privilegiado | `PLATFORM_ADMIN-A` | mensal; empresa alvo | consulta permitida e auditada; inexistente negada e auditada | Aprovado | `AutenticacaoEndpointTests.metricasAplicamEscopoDoColaboradorEAuditamAdministradorDaPlataforma` |
-| Período padrão | usuário autenticado | sem `inicio`/`fim` | último mês completo, 10 métricas, versão `1.0-rc6`, sem conteúdo sensível | Aprovado | `MetricasControllerTests.consultaComPeriodoPadraoRetornaSomenteResumoSeguroDasMetricasDisponiveis` |
+| Período padrão | usuário autenticado | sem `inicio`/`fim` | último mês completo, 11 métricas, versão `1.0-rc7`, sem conteúdo sensível | Aprovado | `MetricasControllerTests.consultaComPeriodoPadraoRetornaSomenteResumoSeguroDasMetricasDisponiveis` |
 | Intervalo/filtro inválido | usuário autenticado | data parcial, ordem inválida, identificador vazio ou longo | HTTP 400; nenhuma consulta indevida | Aprovado | `MetricasControllerTests` |
 | Tentativa cross-user | `COLLABORATOR-A` | `funcionarioId` forjado | HTTP 403 antes do cálculo | Aprovado | `MetricasControllerTests.rejeitaSelecaoDeOutroFuncionarioAntesDeConsultarMetricas` |
 | Zero válido | dados controlados | denominador existente e valor zero | `CONCLUSIVO`, `valor = 0` | Aprovado | `ConsultarMetricasMvpServiceTests.mantemCustoTotalValidoENaoFabricaRazoesComDenominadoresFinanceirosNulos` |
