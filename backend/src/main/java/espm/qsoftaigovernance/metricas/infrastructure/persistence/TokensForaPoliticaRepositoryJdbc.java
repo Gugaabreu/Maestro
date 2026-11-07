@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.metricas.infrastructure.persistence;
 
+import espm.qsoftaigovernance.metricas.application.spi.TokensForaPoliticaRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -7,11 +8,12 @@ import java.time.LocalDateTime;
 
 /** Usa exatamente a classificação de política compartilhada com a MET-09. */
 @Repository
-public class TokensForaPoliticaRepositoryJdbc {
+public class TokensForaPoliticaRepositoryJdbc implements TokensForaPoliticaRepository {
     private final JdbcClient jdbc;
 
     public TokensForaPoliticaRepositoryJdbc(JdbcClient jdbc) { this.jdbc = jdbc; }
 
+    @Override
     public Resumo mensal(String empresaId, LocalDateTime inicio, LocalDateTime fim,
                          String departamentoId, String ferramentaId) {
         var sql = """
@@ -44,7 +46,4 @@ public class TokensForaPoliticaRepositoryJdbc {
                         rs.getLong("chamadas_fora"), rs.getLong("tokens_fora"),
                         rs.getLong("chamadas_fora_sem_tokens"))).single();
     }
-
-    public record Resumo(long chamadas, long chamadasCobertas, long chamadasFora,
-                         long tokensFora, long chamadasForaSemTokens) { }
 }
