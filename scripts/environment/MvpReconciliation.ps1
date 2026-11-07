@@ -7,7 +7,7 @@ function Compare-MvpReconciliationScenario {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Obtained
     )
 
-    if ($null -eq $Expected -or $null -eq $Expected.metrics -or (@($Expected.metrics)).Count -ne 10) {
+    if ($null -eq $Expected -or $null -eq $Expected.metrics -or (@($Expected.metrics)).Count -ne 11) {
         throw "O baseline S3.8 nao possui dez metricas para o cenario $Name."
     }
     if ($Expected.period.selected -ne $Obtained.period.selected `
@@ -27,9 +27,9 @@ function Compare-MvpReconciliationScenario {
     }
 
     $expectedIds = @($Expected.metrics | ForEach-Object { $_.metricId } | Sort-Object -Unique)
-    $requiredIds = @(1..10 | ForEach-Object { 'MET-{0:D2}' -f $_ })
-    if ($expectedIds.Count -ne 10 -or (Compare-Object $expectedIds $requiredIds)) {
-        throw "O baseline S3.8 do cenario $Name deve conter exatamente MET-01 a MET-10."
+    $requiredIds = @(1..11 | ForEach-Object { 'MET-{0:D2}' -f $_ })
+    if ($expectedIds.Count -ne 11 -or (Compare-Object $expectedIds $requiredIds)) {
+        throw "O baseline S3.8 do cenario $Name deve conter exatamente MET-01 a MET-11."
     }
 
     $comparisons = @()

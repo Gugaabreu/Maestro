@@ -148,6 +148,22 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     @Override
+    public ContextoAvaliacaoUtilidade exigirAvaliacaoUtilidade() {
+        var jwt = token();
+        var empresaId = jwt.getClaimAsString("company_id");
+        var papeis = jwt.getClaimAsStringList("roles");
+        var autorizado = empresaId != null
+                && possuiPapel(papeis, PapelAcesso.COLLABORATOR)
+                && usuarios.consultar(empresaId, jwt.getSubject())
+                .filter(usuario -> usuario.ativo() && usuario.perfil() == PapelAcesso.COLLABORATOR)
+                .isPresent();
+        if (!autorizado) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "usage-feedback-scope");
+        }
+        return new ContextoAvaliacaoUtilidade(empresaId, jwt.getSubject());
+    }
+
+    @Override
     public ContextoMetricas exigirConsultaMetricas(String empresaId, String departamentoSolicitado) {
         var contexto = exigirConsultaMetricas(empresaId);
         if (departamentoSolicitado == null) return contexto;

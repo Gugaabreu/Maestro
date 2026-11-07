@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 
 function New-Metrics([double]$FirstValue = 10) {
     @(
-        1..10 | ForEach-Object {
+        1..11 | ForEach-Object {
             if ($_ -eq 2) {
                 [pscustomobject]@{ metricId = 'MET-02'; value = $null; unit = 'PERCENTUAL'; status = 'INCONCLUSIVO'; tolerance = 0 }
             } elseif ($_ -eq 3) {
