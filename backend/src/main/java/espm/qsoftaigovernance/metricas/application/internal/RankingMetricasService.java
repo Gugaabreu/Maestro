@@ -76,6 +76,21 @@ public class RankingMetricasService implements RankingMetricasUseCase {
                 pesosEfetivos, quantidadePosicoes(classificacao.elegiveis().size()), classificacao.colaboradores());
     }
 
+    @Override
+    public boolean colaboradorEstaNoTop(String empresaId, String funcionarioId, ConsultaRanking consulta) {
+        validarConsulta(consulta);
+        var contexto = escopo.exigirAvaliacaoUtilidade();
+        if (!contexto.empresaId().equals(empresaId) || !contexto.colaboradorId().equals(funcionarioId)) {
+            throw new AcessoEmpresaNegadoException();
+        }
+        var departamento = metricas.departamentoDoColaborador(empresaId, funcionarioId);
+        if (departamento.isEmpty()) return false;
+        var consultaPessoal = new ConsultaRanking(consulta.inicioInclusivo(), consulta.fimExclusivo(), departamento.get());
+        var pesosEfetivos = pesos.consultar(empresaId).orElse(PesosRanking.PADRAO);
+        return classificar(metricas.listar(empresaId, consultaPessoal), pesosEfetivos).colaboradores().stream()
+                .anyMatch(item -> item.funcionarioId().equals(funcionarioId) && item.dentroDoTop());
+    }
+
     private static void validarConsulta(ConsultaRanking consulta) {
         if (consulta == null || consulta.inicioInclusivo() == null || consulta.fimExclusivo() == null
                 || !consulta.inicioInclusivo().isBefore(consulta.fimExclusivo())) {

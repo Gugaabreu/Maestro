@@ -12,6 +12,23 @@ info:
     access identifiable rankings. If no weights have been configured, the API uses 3/3/3
     and returns configurado=false.
 paths:
+  /api/v1/empresas/{empresaId}/ranking/me/top-status:
+    get:
+      summary: Check whether the authenticated collaborator is within Top N
+      description: |
+        Collaborator-only endpoint. The company and employee are derived from the authenticated
+        identity. The response contains only dentroDoTop; it never returns rank positions, scores,
+        names, or data about other employees. The requested interval must be inclusive-exclusive.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/EmpresaId'
+        - { in: query, name: inicio, required: true, schema: { type: string, format: date-time } }
+        - { in: query, name: fim, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: Whether the authenticated collaborator is in Top N, content: { application/json: { schema: { type: object, required: [dentroDoTop], properties: { dentroDoTop: { type: boolean } }, additionalProperties: false } } } }
+        '400': { $ref: '#/components/responses/ConsultaInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/AcessoNegado' }
   /api/v1/empresas/{empresaId}/ranking/pesos:
     get:
       summary: Query effective company ranking weights

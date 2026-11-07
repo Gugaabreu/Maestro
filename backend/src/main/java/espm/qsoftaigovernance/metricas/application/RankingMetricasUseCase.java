@@ -6,4 +6,6 @@ public interface RankingMetricasUseCase {
     PesosRanking salvarPesos(String empresaId, PesosRanking pesos);
 
     ResultadoRanking consultarRanking(String empresaId, ConsultaRanking consulta);
+
+    boolean colaboradorEstaNoTop(String empresaId, String funcionarioId, ConsultaRanking consulta);
 }
