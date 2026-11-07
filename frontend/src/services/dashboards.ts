@@ -52,7 +52,7 @@ export interface DashboardData {
 }
 
 const allowedPeriods: DashboardPeriod[] = ['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMESTERLY'];
-const allowedMetricIds = new Set(Array.from({ length: 10 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
+const allowedMetricIds = new Set(Array.from({ length: 11 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

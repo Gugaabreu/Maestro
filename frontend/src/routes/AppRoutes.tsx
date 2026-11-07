@@ -11,6 +11,7 @@ import { AdminDashboard } from '../pages/admin/AdminDashboard';
 import { JobRolesPage } from '../pages/admin/JobRolesPage';
 import { RankingWeightsPage } from '../pages/admin/RankingWeightsPage';
 import { AdminMetricsPage } from '../pages/admin/AdminMetricsPage';
+import { AdminAnalyticsDashboard } from '../pages/admin/AdminAnalyticsDashboard';
 import { DepartmentsPage } from '../pages/admin/DepartmentsPage';
 import { ImportsPage } from '../pages/admin/ImportsPage';
 import { PeopleAccessPage } from '../pages/admin/PeopleAccessPage';
@@ -42,6 +43,7 @@ export function AppRoutes() {
         element={<RoleRoute allowedRoles={['ADMIN']}><AdminDashboard /></RoleRoute>}
       />
       <Route path="/admin/metricas" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><AdminMetricsPage /></RoleRoute>} />
+      <Route path="/admin/dashboard" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><AdminAnalyticsDashboard /></RoleRoute>} />
       <Route
         path="/admin/pessoas"
         element={<RoleRoute allowedRoles={['ADMIN']}><PeopleAccessPage /></RoleRoute>}
