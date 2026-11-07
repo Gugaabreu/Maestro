@@ -3,7 +3,7 @@ package espm.qsoftaigovernance.metricas.interfaces;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
-import espm.qsoftaigovernance.metricas.infrastructure.persistence.TokensForaPoliticaRepositoryJdbc;
+import espm.qsoftaigovernance.metricas.application.spi.TokensForaPoliticaRepository;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -20,10 +20,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/empresas/{empresaId}/tokens-fora-politica")
 public class TokensForaPoliticaController {
-    private final TokensForaPoliticaRepositoryJdbc repository;
+    private final TokensForaPoliticaRepository repository;
     private final EscopoEmpresaUseCase escopo;
 
-    public TokensForaPoliticaController(TokensForaPoliticaRepositoryJdbc repository, EscopoEmpresaUseCase escopo) {
+    public TokensForaPoliticaController(TokensForaPoliticaRepository repository, EscopoEmpresaUseCase escopo) {
         this.repository = repository;
         this.escopo = escopo;
     }
@@ -34,12 +34,7 @@ public class TokensForaPoliticaController {
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth fim,
             @RequestParam(required = false) String departamentoId,
             @RequestParam(required = false) String ferramentaId) {
-        if (!FormatoIdentificador.valido(empresaId, 64) || inicio.isAfter(fim)
-                || inicio.plusMonths(11).isBefore(fim)
-                || departamentoId != null && !FormatoIdentificador.valido(departamentoId, 64)
-                || ferramentaId != null && !FormatoIdentificador.valido(ferramentaId, 64)) {
-            throw new ConsultaMetricasSegurancaInvalidaException("Empresa, período ou filtro inválido.");
-        }
+        validarConsulta(empresaId, inicio, fim, departamentoId, ferramentaId);
         escopo.exigirConsultaMetricas(empresaId, departamentoId);
         var resultado = new ArrayList<MesTokens>();
         for (var mes = inicio; !mes.isAfter(fim); mes = mes.plusMonths(1)) {
@@ -51,6 +46,16 @@ public class TokensForaPoliticaController {
                     resumo.chamadas() > 0 && resumo.chamadas() == resumo.chamadasCobertas()));
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(List.copyOf(resultado));
+    }
+
+    private static void validarConsulta(String empresaId, YearMonth inicio, YearMonth fim,
+                                        String departamentoId, String ferramentaId) {
+        if (!FormatoIdentificador.valido(empresaId, 64) || inicio.isAfter(fim)
+                || inicio.plusMonths(11).isBefore(fim)
+                || departamentoId != null && !FormatoIdentificador.valido(departamentoId, 64)
+                || ferramentaId != null && !FormatoIdentificador.valido(ferramentaId, 64)) {
+            throw new ConsultaMetricasSegurancaInvalidaException("Empresa, período ou filtro inválido.");
+        }
     }
 
     public record MesTokens(String mes, Long tokensForaPolitica, long chamadas,

@@ -39,12 +39,7 @@ public class AdocaoDepartamentosController {
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth fim,
             @RequestParam(required = false) String departamentoId,
             @RequestParam(required = false) String ferramentaId) {
-        if (!FormatoIdentificador.valido(empresaId, 64) || inicio.isAfter(fim)
-                || inicio.plusMonths(11).isBefore(fim)
-                || departamentoId != null && !FormatoIdentificador.valido(departamentoId, 64)
-                || ferramentaId != null && !FormatoIdentificador.valido(ferramentaId, 64)) {
-            throw new ConsultaMetricasSegurancaInvalidaException("Empresa, período ou filtro inválido.");
-        }
+        validarConsulta(empresaId, inicio, fim, departamentoId, ferramentaId);
         escopo.exigirConsultaMetricas(empresaId, departamentoId);
         var sql = """
                 SELECT d.department_id, d.department_name,
@@ -79,6 +74,16 @@ public class AdocaoDepartamentosController {
                     ativos, comUso, percentual);
         }).list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(items);
+    }
+
+    private static void validarConsulta(String empresaId, YearMonth inicio, YearMonth fim,
+                                        String departamentoId, String ferramentaId) {
+        if (!FormatoIdentificador.valido(empresaId, 64) || inicio.isAfter(fim)
+                || inicio.plusMonths(11).isBefore(fim)
+                || departamentoId != null && !FormatoIdentificador.valido(departamentoId, 64)
+                || ferramentaId != null && !FormatoIdentificador.valido(ferramentaId, 64)) {
+            throw new ConsultaMetricasSegurancaInvalidaException("Empresa, período ou filtro inválido.");
+        }
     }
 
     public record DepartamentoAdocao(String departamentoId, String departamentoNome,
