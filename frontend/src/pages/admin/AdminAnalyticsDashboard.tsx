@@ -9,6 +9,7 @@ import { listDepartments, type DepartmentRecord } from '../../services/departmen
 import { useAuthStore } from '../../store/authStore';
 import { getBudgetSeries, type BudgetMonth } from '../../services/budgetSeries';
 import { getPolicyTokenSeries, type PolicyTokenMonth } from '../../services/policyTokenSeries';
+import { getDepartmentAdoption, type DepartmentAdoption } from '../../services/adoptionDepartments';
 
 type MonthPoint = { month: string; calls: MetricSnapshot | null; tokens: MetricSnapshot | null };
 
@@ -135,6 +136,26 @@ function PolicyTokensChart({ months }: { months: PolicyTokenMonth[] }) {
   </div>;
 }
 
+function AdoptionBubbles({ departments }: { departments: DepartmentAdoption[] }) {
+  const ordered = [...departments].sort((a, b) => (b.percentual ?? -1) - (a.percentual ?? -1));
+  return <div className="rounded-2xl bg-white p-5 sm:p-6">
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-slate-600">Participação dos colaboradores atualmente ativos em cada departamento.</p><span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">Visão atual</span></div>
+    {ordered.length === 0 ? <p className="mt-6 text-sm text-slate-500">Nenhum departamento ativo encontrado.</p> : <>
+      <div className="mt-6 flex min-h-56 flex-wrap items-center justify-center gap-3 sm:gap-5" role="img" aria-label={ordered.map((item) => `${item.departamentoNome}: ${item.percentual === null ? 'inconclusivo' : `${item.percentual}%`}`).join('; ')}>
+        {ordered.map((item, index) => {
+          const size = item.percentual === null ? 88 : 88 + Math.sqrt(item.percentual / 100) * 105;
+          return <div key={item.departamentoId} className="flex shrink-0 flex-col items-center justify-center rounded-full text-maestro-navy transition-transform duration-200 hover:scale-105" style={{ width: size, height: size, backgroundColor: ['#dce9bd', '#d2eee8', '#fff0c3', '#e9e5d7', '#d8e8e4'][index % 5] }} title={`${item.departamentoNome}: ${item.colaboradoresComUso} de ${item.colaboradoresAtivos} colaboradores ativos com uso`}>
+            <strong className="font-poppins text-2xl font-semibold tabular-nums">{item.percentual === null ? '—' : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(item.percentual)}%`}</strong>
+            <span className="mt-1 max-w-[80%] text-center text-[11px] font-semibold leading-tight">{item.departamentoNome}</span>
+          </div>;
+        })}
+      </div>
+      <div className="mt-7 grid gap-x-6 border-t border-dashed border-slate-200 pt-4 sm:grid-cols-2">{ordered.map((item) => <div key={item.departamentoId} className="flex items-center justify-between gap-3 border-b border-slate-100 py-2 text-xs"><span className="font-semibold text-maestro-navy">{item.departamentoNome}</span><span className="whitespace-nowrap tabular-nums text-slate-500">{item.colaboradoresComUso} de {item.colaboradoresAtivos} ativos</span></div>)}</div>
+    </>}
+    <p className="mt-4 text-xs text-slate-500">A base de colaboradores é o estado atual do cadastro. Comparação histórica exigirá registro das mudanças de vínculo e departamento.</p>
+  </div>;
+}
+
 export function AdminAnalyticsDashboard() {
   const user = useAuthStore((state) => state.user);
   const previousMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
@@ -155,6 +176,9 @@ export function AdminAnalyticsDashboard() {
   const [policyTokens, setPolicyTokens] = useState<PolicyTokenMonth[]>([]);
   const [policyLoading, setPolicyLoading] = useState(true);
   const [policyError, setPolicyError] = useState(false);
+  const [adoption, setAdoption] = useState<DepartmentAdoption[]>([]);
+  const [adoptionLoading, setAdoptionLoading] = useState(true);
+  const [adoptionError, setAdoptionError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -211,6 +235,18 @@ export function AdminAnalyticsDashboard() {
     return () => controller.abort();
   }, [user?.company?.id, referenceMonth, months, departmentId, toolId]);
 
+  useEffect(() => {
+    if (!user?.company?.id) return;
+    const controller = new AbortController();
+    setAdoptionLoading(true); setAdoptionError(false); setAdoption([]);
+    void getDepartmentAdoption(user.company.id, shiftMonth(referenceMonth, 1 - months),
+      referenceMonth, departmentId, toolId, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setAdoption(result); })
+      .catch(() => { if (!controller.signal.aborted) setAdoptionError(true); })
+      .finally(() => { if (!controller.signal.aborted) setAdoptionLoading(false); });
+    return () => controller.abort();
+  }, [user?.company?.id, referenceMonth, months, departmentId, toolId]);
+
   if (!user) return null;
   const failure = error ? dashboardFailure(error) : null;
   return <AppShell user={user}><main className="mx-auto max-w-[1200px] pb-12">
@@ -224,6 +260,9 @@ export function AdminAnalyticsDashboard() {
     </div>
     <section className="mt-8" aria-labelledby="usage-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">01.</span><h2 id="usage-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Como o uso está mudando?</h2></div>
       {loading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando evolução mensal…</p> : failure ? <div role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">{failure.message}</div> : <div className="grid gap-4 lg:grid-cols-2"><MonthBars points={points} kind="calls"/><MonthBars points={points} kind="tokens"/></div>}
+    </section>
+    <section className="mt-9" aria-labelledby="adoption-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">02.</span><h2 id="adoption-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Quem está usando IA?</h2></div>
+      {adoptionLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando adoção por departamento…</p> : adoptionError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar a adoção por departamento.</p> : <AdoptionBubbles departments={adoption}/>}
     </section>
     <section className="mt-9" aria-labelledby="budget-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">03.</span><h2 id="budget-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Orçado × executado</h2></div>
       {budgetLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando orçamento…</p> : budgetError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar o orçamento.</p> : <BudgetChart months={budget}/>}
