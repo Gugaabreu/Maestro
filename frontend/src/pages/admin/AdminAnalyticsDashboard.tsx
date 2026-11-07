@@ -8,6 +8,7 @@ import {
 import { listDepartments, type DepartmentRecord } from '../../services/departments';
 import { useAuthStore } from '../../store/authStore';
 import { getBudgetSeries, type BudgetMonth } from '../../services/budgetSeries';
+import { getPolicyTokenSeries, type PolicyTokenMonth } from '../../services/policyTokenSeries';
 
 type MonthPoint = { month: string; calls: MetricSnapshot | null; tokens: MetricSnapshot | null };
 
@@ -107,6 +108,33 @@ function BudgetChart({ months }: { months: BudgetMonth[] }) {
   </div>;
 }
 
+function PolicyTokensChart({ months }: { months: PolicyTokenMonth[] }) {
+  const format = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+  const exact = new Intl.NumberFormat('pt-BR');
+  const maximum = Math.max(1, ...months.map((month) => month.tokensForaPolitica ?? 0));
+  const ceiling = Math.ceil(maximum * 1.1 / 5) * 5;
+  const left = 82; const right = 970; const top = 25; const bottom = 235;
+  const x = (index: number) => left + (index + 0.5) * (right - left) / months.length;
+  const y = (value: number) => bottom - value / ceiling * (bottom - top);
+  return <div className="rounded-2xl bg-white p-5 sm:p-6">
+    <p className="text-sm text-slate-600">Volume de tokens em registros classificados fora da política, mês a mês.</p>
+    <div className="mt-5 overflow-x-auto"><svg className="h-auto min-w-[640px] w-full" viewBox="0 0 1000 280" role="img" aria-label={months.map((month) => `${month.mes}: ${month.tokensForaPolitica === null ? 'inconclusivo' : `${exact.format(month.tokensForaPolitica)} tokens`}`).join('; ')}>
+      <text x="0" y="14" fill="#64748b" fontSize="12">Tokens</text>
+      {[0, 1, 2, 3, 4].map((tick) => { const value = ceiling * tick / 4; return <g key={tick}><line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'} strokeDasharray={tick === 0 ? undefined : '4 5'}/><text x={left - 12} y={y(value) + 4} textAnchor="end" fill="#64748b" fontSize="12">{format.format(value)}</text></g>; })}
+      <line x1={left} x2={left} y1={top} y2={bottom} stroke="#94a3b8"/>
+      {months.map((month, index) => <g key={month.mes}>
+        {month.tokensForaPolitica === null ? <text x={x(index)} y={bottom - 12} textAnchor="middle" fill="#94a3b8" fontSize="16">—</text> : <>
+          <rect x={x(index) - 26} y={y(month.tokensForaPolitica)} width="52" height={bottom - y(month.tokensForaPolitica)} rx="5" fill="#ff3d00"><title>{month.mes}: {exact.format(month.tokensForaPolitica)} tokens fora da política</title></rect>
+          <text x={x(index)} y={Math.max(18, y(month.tokensForaPolitica) - 9)} textAnchor="middle" fill="#002f2e" fontSize="12" fontWeight="600">{format.format(month.tokensForaPolitica)}</text>
+        </>}
+        <text x={x(index)} y="263" textAnchor="middle" fill="#64748b" fontSize="13">{new Date(`${month.mes}-01T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace('.', '')}</text>
+      </g>)}
+    </svg></div>
+    {months.some((month) => !month.classificacaoCompleta && month.chamadas > 0) && <p className="mt-2 text-xs text-[#a6421d]">A classificação de política tem cobertura parcial em pelo menos um mês; usos sem aprovação são tratados como fora da política.</p>}
+    <p className="mt-2 text-xs text-slate-500">— indica ausência de chamadas ou tokens incompletos em usos fora da política.</p>
+  </div>;
+}
+
 export function AdminAnalyticsDashboard() {
   const user = useAuthStore((state) => state.user);
   const previousMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
@@ -124,6 +152,9 @@ export function AdminAnalyticsDashboard() {
   const [budget, setBudget] = useState<BudgetMonth[]>([]);
   const [budgetLoading, setBudgetLoading] = useState(true);
   const [budgetError, setBudgetError] = useState(false);
+  const [policyTokens, setPolicyTokens] = useState<PolicyTokenMonth[]>([]);
+  const [policyLoading, setPolicyLoading] = useState(true);
+  const [policyError, setPolicyError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -168,6 +199,18 @@ export function AdminAnalyticsDashboard() {
     return () => controller.abort();
   }, [user?.company?.id, referenceMonth, months]);
 
+  useEffect(() => {
+    if (!user?.company?.id) return;
+    const controller = new AbortController();
+    setPolicyLoading(true); setPolicyError(false); setPolicyTokens([]);
+    void getPolicyTokenSeries(user.company.id, shiftMonth(referenceMonth, 1 - months),
+      referenceMonth, departmentId, toolId, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setPolicyTokens(result); })
+      .catch(() => { if (!controller.signal.aborted) setPolicyError(true); })
+      .finally(() => { if (!controller.signal.aborted) setPolicyLoading(false); });
+    return () => controller.abort();
+  }, [user?.company?.id, referenceMonth, months, departmentId, toolId]);
+
   if (!user) return null;
   const failure = error ? dashboardFailure(error) : null;
   return <AppShell user={user}><main className="mx-auto max-w-[1200px] pb-12">
@@ -184,6 +227,9 @@ export function AdminAnalyticsDashboard() {
     </section>
     <section className="mt-9" aria-labelledby="budget-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">03.</span><h2 id="budget-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Orçado × executado</h2></div>
       {budgetLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando orçamento…</p> : budgetError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar o orçamento.</p> : <BudgetChart months={budget}/>}
+    </section>
+    <section className="mt-9" aria-labelledby="policy-tokens-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">06.</span><h2 id="policy-tokens-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Tokens em uso fora da política</h2></div>
+      {policyLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando tokens…</p> : policyError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar os tokens fora da política.</p> : <PolicyTokensChart months={policyTokens}/>}
     </section>
   </main></AppShell>;
 }
