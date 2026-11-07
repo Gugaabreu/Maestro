@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.net.URI;
 
-@RestControllerAdvice(assignableTypes = {MetricasController.class, OrcamentoExecutadoController.class})
+@RestControllerAdvice(assignableTypes = {MetricasController.class, OrcamentoExecutadoController.class,
+        TokensForaPoliticaController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class MetricasExceptionHandler {
 

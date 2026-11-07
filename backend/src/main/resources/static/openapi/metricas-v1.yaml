@@ -11,6 +11,53 @@ info:
     receive their assigned department, tenant administrators receive their own
     company, and platform administrator access is audited.
 paths:
+  /api/v1/empresas/{empresaId}/tokens-fora-politica:
+    get:
+      summary: Monthly tokens in usage classified outside the AI policy
+      description: |
+        Uses the MET-09 deny-by-default classification. Missing approval is
+        classified outside policy and reported as partial classification
+        coverage. Null tokens mean no usage or incomplete token data in
+        outside-policy usage. Available to the tenant administrator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Ordered monthly token totals, up to twelve months inclusive.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [mes, tokensForaPolitica, chamadas, chamadasForaPolitica, classificacaoCompleta]
+                  properties:
+                    mes: { type: string, example: '2026-06' }
+                    tokensForaPolitica: { type: [integer, 'null'], format: int64 }
+                    chamadas: { type: integer, format: int64 }
+                    chamadasForaPolitica: { type: integer, format: int64 }
+                    classificacaoCompleta: { type: boolean }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
   /api/v1/empresas/{empresaId}/orcamento-executado:
     get:
       summary: Monthly company budget and executed USD billing
