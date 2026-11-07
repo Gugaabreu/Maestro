@@ -78,7 +78,8 @@ public class JwtSecurityConfiguration {
                         .hasRole(PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/tokens-fora-politica")
                         .hasRole(PapelAcesso.TENANT_ADMIN.name())
-                        .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/adocao-departamentos")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/adocao-departamentos",
+                                "/api/v1/empresas/*/adocao-departamentos/historico")
                         .hasRole(PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/ranking", "/api/v1/empresas/*/ranking/pesos")
                         .hasAnyRole(PapelAcesso.TENANT_ADMIN.name(), PapelAcesso.MANAGER.name())
@@ -108,6 +109,8 @@ public class JwtSecurityConfiguration {
                                 PapelAcesso.COLLABORATOR.name(),
                                 PapelAcesso.TENANT_USER.name()
                         )
+                        .requestMatchers(HttpMethod.POST, "/api/v1/consumos-ia/*/utilidade")
+                        .hasRole(PapelAcesso.COLLABORATOR.name())
                         .requestMatchers("/api/v1/importacoes/**", "/api/v1/consumos-ia/**")
                         .hasAnyRole(
                                 PapelAcesso.COLLABORATOR.name(),

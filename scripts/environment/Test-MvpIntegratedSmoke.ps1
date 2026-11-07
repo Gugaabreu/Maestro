@@ -179,12 +179,12 @@ function Assert-Dashboard {
         throw "Dashboard do perfil $Profile retornou um contrato incompleto."
     }
     $metricIds = @($payload.metrics | ForEach-Object { $_.metricId } | Sort-Object -Unique)
-    $expectedMetricIds = 1..10 | ForEach-Object { 'MET-{0:D2}' -f $_ }
+    $expectedMetricIds = 1..11 | ForEach-Object { 'MET-{0:D2}' -f $_ }
     if ($metricIds.Count -ne @($payload.metrics).Count -or @($metricIds | Where-Object { $_ -notin $expectedMetricIds }).Count -gt 0) {
         throw "Dashboard do perfil $Profile retornou metricas desconhecidas ou duplicadas."
     }
-    if (-not $AllowAbsent -and ($metricIds.Count -ne 10 -or (Compare-Object $metricIds $expectedMetricIds))) {
-        throw "Dashboard completo do perfil $Profile nao retornou MET-01 a MET-10."
+    if (-not $AllowAbsent -and ($metricIds.Count -ne 11 -or (Compare-Object $metricIds $expectedMetricIds))) {
+        throw "Dashboard completo do perfil $Profile nao retornou MET-01 a MET-11."
     }
     foreach ($metric in @($payload.metrics)) {
         Assert-Metric -Metric $metric.atual -Profile $Profile -PeriodName 'atual' -AllowAbsent:$AllowAbsent
@@ -224,7 +224,7 @@ function Assert-Dashboard {
             toExclusive = $payload.currentPeriod.fimExclusivo
         }
         filters = $Filters
-        expected = 'MET-01 a MET-10 no escopo autorizado; valores numericos devem ser reconciliados com a S3.8'
+        expected = 'MET-01 a MET-11 no escopo autorizado; valores numericos devem ser reconciliados com a S3.8'
         obtained = $obtained
         formulaVersion = $payload.formulaVersion
         reconciliation = if ($ReconciliationMode -eq 'ContractOnly') {

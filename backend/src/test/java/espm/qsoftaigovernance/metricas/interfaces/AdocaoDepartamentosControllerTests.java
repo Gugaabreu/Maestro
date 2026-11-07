@@ -37,4 +37,33 @@ class AdocaoDepartamentosControllerTests {
         assertThat(result.get(0).colaboradoresComUso()).isEqualTo(1);
         assertThat(result.get(0).percentual()).isEqualByComparingTo("50");
     }
+
+    @Test
+    void historicoUsaVinculoDeCadaPeriodoERecusaComparacaoAnteriorAoRastreamento() {
+        var dataSource = new JdbcDataSource();
+        dataSource.setURL("jdbc:h2:mem:adoption_history_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1");
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("CREATE TABLE departments (department_id VARCHAR(64), company_id VARCHAR(64), department_name VARCHAR(150), active BOOLEAN)");
+        jdbc.execute("CREATE TABLE ai_usage_logs (company_id VARCHAR(64), employee_id VARCHAR(64), department_id VARCHAR(64), ai_tool_id VARCHAR(64), occurred_at TIMESTAMP, request_count INT)");
+        jdbc.execute("CREATE TABLE employee_membership_tracking (tracking_id INT, started_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE employee_membership_history (company_id VARCHAR(64), employee_id VARCHAR(64), department_id VARCHAR(64), active BOOLEAN, valid_from TIMESTAMP, valid_to TIMESTAMP)");
+        jdbc.update("INSERT INTO employee_membership_tracking VALUES (1, TIMESTAMP '2026-05-01 00:00:00')");
+        jdbc.update("INSERT INTO departments VALUES ('D1', 'EMP', 'Dados', TRUE), ('D2', 'EMP', 'Financeiro', TRUE)");
+        jdbc.update("INSERT INTO employee_membership_history VALUES ('EMP', 'E1', 'D1', TRUE, TIMESTAMP '2026-05-01 00:00:00', TIMESTAMP '2026-07-15 00:00:00'), ('EMP', 'E1', 'D2', TRUE, TIMESTAMP '2026-07-15 00:00:00', NULL)");
+        jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'E1', 'D1', 'TOOL', TIMESTAMP '2026-05-10 10:00:00', 1), ('EMP', 'E1', 'D2', 'TOOL', TIMESTAMP '2026-08-10 10:00:00', 1)");
+        var escopo = new EscopoEmpresaUseCase() {
+            @Override public void exigirAcesso(String empresaId) { }
+            @Override public ContextoMetricas exigirConsultaMetricas(String empresaId, String departamentoId) {
+                return new ContextoMetricas(null, departamentoId);
+            }
+        };
+        var controller = new AdocaoDepartamentosController(JdbcClient.create(dataSource), escopo);
+        var resultado = controller.historico("EMP", YearMonth.of(2026, 8), 3, null, "TOOL").getBody();
+        assertThat(resultado.historicoDisponivel()).isTrue();
+        assertThat(resultado.departamentos()).extracting("percentualAnterior").containsExactlyInAnyOrder(null, new java.math.BigDecimal("100.00"));
+        assertThat(resultado.departamentos()).extracting("percentualAtual").containsExactlyInAnyOrder(null, new java.math.BigDecimal("100.00"));
+        var indisponivel = controller.historico("EMP", YearMonth.of(2026, 5), 3, null, null).getBody();
+        assertThat(indisponivel.historicoDisponivel()).isFalse();
+        assertThat(indisponivel.departamentos()).isEmpty();
+    }
 }
