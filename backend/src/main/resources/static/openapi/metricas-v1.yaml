@@ -11,6 +11,53 @@ info:
     receive their assigned department, tenant administrators receive their own
     company, and platform administrator access is audited.
 paths:
+  /api/v1/empresas/{empresaId}/adocao-departamentos:
+    get:
+      summary: AI adoption across currently active departments
+      description: |
+        Numerator counts distinct currently active employees with usage in the
+        selected period; denominator counts currently active employees. This is
+        a present-day eligibility snapshot, not a historical employee roster.
+        Available to the tenant administrator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Adoption by active department.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [departamentoId, departamentoNome, colaboradoresAtivos, colaboradoresComUso, percentual]
+                  properties:
+                    departamentoId: { type: string }
+                    departamentoNome: { type: string }
+                    colaboradoresAtivos: { type: integer, format: int64 }
+                    colaboradoresComUso: { type: integer, format: int64 }
+                    percentual: { type: [number, 'null'] }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
   /api/v1/empresas/{empresaId}/tokens-fora-politica:
     get:
       summary: Monthly tokens in usage classified outside the AI policy
