@@ -35,7 +35,7 @@ pipeline {
 
             script {
                 if (fileExists('backend/target/site/jacoco/jacoco.xml')) {
-                    discoverReferenceBuild()
+                    discoverReferenceBuild(referenceJob: 'Projeto Integrado IV - Maestro/main')
 
                     recordCoverage(
                         tools: [[
