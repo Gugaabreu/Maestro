@@ -7,6 +7,7 @@ import {
 } from '../../services/dashboards';
 import { listDepartments, type DepartmentRecord } from '../../services/departments';
 import { useAuthStore } from '../../store/authStore';
+import { getBudgetSeries, type BudgetMonth } from '../../services/budgetSeries';
 
 type MonthPoint = { month: string; calls: MetricSnapshot | null; tokens: MetricSnapshot | null };
 
@@ -54,6 +55,58 @@ function MonthBars({ points, kind }: { points: MonthPoint[]; kind: 'calls' | 'to
   </section>;
 }
 
+function BudgetChart({ months }: { months: BudgetMonth[] }) {
+  const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const axisMoney = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+  const totalBudget = months.every((month) => month.orcadoUsd !== null)
+    ? months.reduce((sum, month) => sum + month.orcadoUsd!, 0) : null;
+  const totalSpent = months.every((month) => month.executadoUsd !== null)
+    ? months.reduce((sum, month) => sum + month.executadoUsd!, 0) : null;
+  const maximum = Math.max(1, ...months.flatMap((month) => [month.orcadoUsd ?? 0, month.executadoUsd ?? 0]));
+  const magnitude = 10 ** Math.floor(Math.log10(maximum * 1.15));
+  const unit = [1, 2, 5, 10].find((step) => step * magnitude >= maximum * 1.15) ?? 10;
+  const ceiling = unit * magnitude;
+  const left = 82; const right = 970; const top = 24; const bottom = 245;
+  const x = (index: number) => left + (index + 0.5) * (right - left) / months.length;
+  const y = (value: number) => bottom - value / ceiling * (bottom - top);
+  const budgetSegments: string[] = [];
+  let currentSegment = '';
+  months.forEach((month, index) => {
+    if (month.orcadoUsd === null) {
+      if (currentSegment) budgetSegments.push(currentSegment);
+      currentSegment = '';
+    } else {
+      currentSegment += `${currentSegment ? ' L' : 'M'} ${x(index)} ${y(month.orcadoUsd)}`;
+    }
+  });
+  if (currentSegment) budgetSegments.push(currentSegment);
+  return <div className="rounded-2xl bg-white p-5 sm:p-6">
+    <div className="grid gap-4 border-b border-slate-100 pb-5 sm:grid-cols-3">
+      <div><p className="text-xs text-slate-500">Orçado no período</p><strong className="mt-1 block font-poppins text-xl text-maestro-navy">{totalBudget === null ? 'Inconclusivo' : money.format(totalBudget)}</strong></div>
+      <div><p className="text-xs text-slate-500">Executado no período</p><strong className="mt-1 block font-poppins text-xl text-maestro-navy">{totalSpent === null ? 'Inconclusivo' : money.format(totalSpent)}</strong></div>
+      <div><p className="text-xs text-slate-500">Diferença (orçado − executado)</p><strong className="mt-1 block font-poppins text-xl text-maestro-navy">{totalBudget === null || totalSpent === null ? 'Inconclusivo' : money.format(totalBudget - totalSpent)}</strong></div>
+    </div>
+    <div className="mt-5 flex flex-wrap gap-4 text-xs text-slate-600"><span className="flex items-center gap-2"><i className="h-3 w-3 rounded-sm bg-maestro-teal"/>Executado</span><span className="flex items-center gap-2"><i className="h-0 w-5 border-t-2 border-maestro-navy"/>Orçado</span></div>
+    <div className="mt-5 overflow-x-auto">
+      <svg className="h-auto min-w-[640px] w-full" viewBox="0 0 1000 292" role="img" aria-label={months.map((month) => `${month.mes}: orçado ${month.orcadoUsd === null ? 'inconclusivo' : money.format(month.orcadoUsd)}, executado ${month.executadoUsd === null ? 'inconclusivo' : money.format(month.executadoUsd)}`).join('; ')}>
+        <text x="0" y="14" fill="#64748b" fontSize="12">USD</text>
+        {[0, 1, 2, 3, 4].map((tick) => {
+          const value = ceiling * tick / 4;
+          return <g key={tick}><line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'} strokeDasharray={tick === 0 ? undefined : '4 5'}/><text x={left - 12} y={y(value) + 4} textAnchor="end" fill="#64748b" fontSize="12">{axisMoney.format(value)}</text></g>;
+        })}
+        <line x1={left} x2={left} y1={top} y2={bottom} stroke="#94a3b8"/>
+        {months.map((month, index) => <g key={month.mes}>
+          {month.executadoUsd !== null && <rect x={x(index) - 23} y={y(month.executadoUsd)} width="46" height={bottom - y(month.executadoUsd)} rx="4" fill="#0a837f"><title>{month.mes}: executado {money.format(month.executadoUsd)}</title></rect>}
+          <text x={x(index)} y="272" textAnchor="middle" fill="#64748b" fontSize="13">{new Date(`${month.mes}-01T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace('.', '')}</text>
+        </g>)}
+        {budgetSegments.map((segment, index) => <path key={index} d={segment} fill="none" stroke="#002f2e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>)}
+        {months.map((month, index) => month.orcadoUsd === null ? null : <circle key={month.mes} cx={x(index)} cy={y(month.orcadoUsd)} r="4" fill="#002f2e" stroke="white" strokeWidth="2"><title>{month.mes}: orçado {money.format(month.orcadoUsd)}</title></circle>)}
+      </svg>
+    </div>
+    <p className="mt-4 text-xs text-slate-500">Valores em USD para toda a empresa. — indica mês sem orçamento cadastrado ou faturamento conclusivo.</p>
+  </div>;
+}
+
 export function AdminAnalyticsDashboard() {
   const user = useAuthStore((state) => state.user);
   const previousMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
@@ -68,6 +121,9 @@ export function AdminAnalyticsDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [filterError, setFilterError] = useState(false);
+  const [budget, setBudget] = useState<BudgetMonth[]>([]);
+  const [budgetLoading, setBudgetLoading] = useState(true);
+  const [budgetError, setBudgetError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,6 +157,17 @@ export function AdminAnalyticsDashboard() {
     return () => controller.abort();
   }, [referenceMonth, months, departmentId, toolId]);
 
+  useEffect(() => {
+    if (!user?.company?.id) return;
+    const controller = new AbortController();
+    setBudgetLoading(true); setBudgetError(false); setBudget([]);
+    void getBudgetSeries(user.company.id, shiftMonth(referenceMonth, 1 - months), referenceMonth, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setBudget(result); })
+      .catch(() => { if (!controller.signal.aborted) setBudgetError(true); })
+      .finally(() => { if (!controller.signal.aborted) setBudgetLoading(false); });
+    return () => controller.abort();
+  }, [user?.company?.id, referenceMonth, months]);
+
   if (!user) return null;
   const failure = error ? dashboardFailure(error) : null;
   return <AppShell user={user}><main className="mx-auto max-w-[1200px] pb-12">
@@ -114,6 +181,9 @@ export function AdminAnalyticsDashboard() {
     </div>
     <section className="mt-8" aria-labelledby="usage-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">01.</span><h2 id="usage-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Como o uso está mudando?</h2></div>
       {loading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando evolução mensal…</p> : failure ? <div role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">{failure.message}</div> : <div className="grid gap-4 lg:grid-cols-2"><MonthBars points={points} kind="calls"/><MonthBars points={points} kind="tokens"/></div>}
+    </section>
+    <section className="mt-9" aria-labelledby="budget-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">03.</span><h2 id="budget-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Orçado × executado</h2></div>
+      {budgetLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando orçamento…</p> : budgetError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar o orçamento.</p> : <BudgetChart months={budget}/>}
     </section>
   </main></AppShell>;
 }
