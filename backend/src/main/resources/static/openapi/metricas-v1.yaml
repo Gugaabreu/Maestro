@@ -17,7 +17,7 @@ paths:
       description: |
         Employee eligibility and department membership are evaluated at the
         exclusive end of each period. The migration V33 starts tracking from
-        the existing state; periods whose previous end predates tracking return
+        the existing state; periods whose previous start predates tracking return
         historicoDisponivel=false and no comparison values. No past state is
         fabricated. Available to the tenant administrator only.
       security: [{ bearerAuth: [] }]

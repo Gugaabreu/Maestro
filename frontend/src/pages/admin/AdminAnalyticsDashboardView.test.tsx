@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as budget from '../../services/budgetSeries';
@@ -51,5 +51,25 @@ describe('visão histórica do dashboard', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Histórica' }));
     expect(await screen.findByText('50% → 75%')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Dados: anterior 50%, escolhido 75%' })).toBeInTheDocument();
+  });
+
+  it('aplica os filtros de uso sem atribuir orçamento a departamento ou ferramenta', async () => {
+    vi.mocked(dashboards.getAdminDashboardFilterOptions).mockResolvedValue({ tools: [{ id: 'TOOL-1', name: 'Ferramenta' }] });
+    vi.mocked(departments.listDepartments).mockResolvedValue({ itens: [{ id: 'DEP-1', nome: 'Dados',
+      empresaId: 'EMP-1', empresaNome: 'Empresa', gerenteId: null, gerenteNome: null,
+      gerenteEmail: null, colaboradoresAtivos: 3, ativo: true }],
+      total: 1, pagina: 0, tamanho: 100, totalPaginas: 1 });
+    render(<AdminAnalyticsDashboard />);
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Departamento do dashboard' }), { target: { value: 'DEP-1' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Ferramenta do dashboard' }), { target: { value: 'TOOL-1' } });
+    fireEvent.change(screen.getByLabelText('Mês de referência do dashboard'), { target: { value: '2026-08' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Período do dashboard' }), { target: { value: '3' } });
+    await waitFor(() => expect(adoption.getDepartmentAdoption).toHaveBeenCalledWith('EMP-1',
+      '2026-06', '2026-08', 'DEP-1', 'TOOL-1', expect.any(AbortSignal)));
+    expect(policy.getPolicyTokenSeries).toHaveBeenCalledWith('EMP-1',
+      '2026-06', '2026-08', 'DEP-1', 'TOOL-1', expect.any(AbortSignal));
+    expect(screen.getByText('Empresa inteira · filtros de departamento e ferramenta não se aplicam')).toBeInTheDocument();
+    expect(budget.getBudgetSeries).toHaveBeenLastCalledWith('EMP-1',
+      '2026-06', '2026-08', expect.any(AbortSignal));
   });
 });

@@ -47,7 +47,7 @@ class AdocaoDepartamentosControllerTests {
         jdbc.execute("CREATE TABLE ai_usage_logs (company_id VARCHAR(64), employee_id VARCHAR(64), department_id VARCHAR(64), ai_tool_id VARCHAR(64), occurred_at TIMESTAMP, request_count INT)");
         jdbc.execute("CREATE TABLE employee_membership_tracking (tracking_id INT, started_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE employee_membership_history (company_id VARCHAR(64), employee_id VARCHAR(64), department_id VARCHAR(64), active BOOLEAN, valid_from TIMESTAMP, valid_to TIMESTAMP)");
-        jdbc.update("INSERT INTO employee_membership_tracking VALUES (1, TIMESTAMP '2026-05-01 00:00:00')");
+        jdbc.update("INSERT INTO employee_membership_tracking VALUES (1, TIMESTAMP '2026-03-01 00:00:00')");
         jdbc.update("INSERT INTO departments VALUES ('D1', 'EMP', 'Dados', TRUE), ('D2', 'EMP', 'Financeiro', TRUE)");
         jdbc.update("INSERT INTO employee_membership_history VALUES ('EMP', 'E1', 'D1', TRUE, TIMESTAMP '2026-05-01 00:00:00', TIMESTAMP '2026-07-15 00:00:00'), ('EMP', 'E1', 'D2', TRUE, TIMESTAMP '2026-07-15 00:00:00', NULL)");
         jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'E1', 'D1', 'TOOL', TIMESTAMP '2026-05-10 10:00:00', 1), ('EMP', 'E1', 'D2', 'TOOL', TIMESTAMP '2026-08-10 10:00:00', 1)");
@@ -62,6 +62,9 @@ class AdocaoDepartamentosControllerTests {
         assertThat(resultado.historicoDisponivel()).isTrue();
         assertThat(resultado.departamentos()).extracting("percentualAnterior").containsExactlyInAnyOrder(null, new java.math.BigDecimal("100.00"));
         assertThat(resultado.departamentos()).extracting("percentualAtual").containsExactlyInAnyOrder(null, new java.math.BigDecimal("100.00"));
+        jdbc.update("UPDATE employee_membership_tracking SET started_at = TIMESTAMP '2026-05-01 00:00:00'");
+        var parcial = controller.historico("EMP", YearMonth.of(2026, 8), 3, null, "TOOL").getBody();
+        assertThat(parcial.historicoDisponivel()).isFalse();
         var indisponivel = controller.historico("EMP", YearMonth.of(2026, 5), 3, null, null).getBody();
         assertThat(indisponivel.historicoDisponivel()).isFalse();
         assertThat(indisponivel.departamentos()).isEmpty();
