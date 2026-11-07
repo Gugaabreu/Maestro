@@ -102,7 +102,7 @@ public class AdocaoDepartamentosController {
         var inicioAnterior = inicioAtual.minusMonths(meses);
         var inicioRastreamento = jdbc.sql("SELECT started_at FROM employee_membership_tracking WHERE tracking_id = 1")
                 .query(LocalDateTime.class).single();
-        if (!inicioRastreamento.isBefore(inicioAtual)) {
+        if (inicioRastreamento.isAfter(inicioAnterior)) {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
                     new HistoricoAdocao(false, inicioRastreamento, inicioAnterior, inicioAtual, fimAtual, List.of()));
         }
