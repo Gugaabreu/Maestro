@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { DepartmentRankingPanel } from '../../components/analytics/DepartmentRankingPanel';
+import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
 import { AppShell } from '../../components/layout/AppShell';
 import { getManagerDashboard, getManagerDashboardFilterOptions, type DashboardFilters, type DashboardPeriod } from '../../services/dashboards';
@@ -33,6 +34,7 @@ export function ManagerDashboard() {
           companyName: user.company?.name,
         }}
       />
+      {user.company?.id && <AiUsageProfilePanel key={user.id} mode="manager" companyId={user.company.id} />}
       <DepartmentRankingPanel mode="manager" period={period} />
     </AppShell>
   );
