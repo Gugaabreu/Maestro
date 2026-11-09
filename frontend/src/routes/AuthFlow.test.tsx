@@ -64,7 +64,7 @@ describe('fluxo integrado de autenticação', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     await screen.findByText('Empresa Teste');
-    expect(await screen.findByText('Chamadas de IA')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Indicadores pessoais' })).toBeInTheDocument();
     const profileMenu = screen.getByRole('button', { name: 'Abrir menu de Pessoa Teste' });
     expect(useAuthStore.getState().token).toBeTruthy();
     const dashboardCall = fetchMock.mock.calls.find(([input]) => String(input).includes('/api/bff/dashboards/collaborator'));

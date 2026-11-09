@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGetDashboard, DashboardRequestError } from './application/getDashboard.js';
+import { createGetAiProfiles } from './application/getAiProfiles.js';
 import { createDashboardClock } from './domain/dashboardPeriod.js';
 import { createGetDashboardFilterOptions } from './application/getDashboardFilterOptions.js';
 import { createGetRanking, createRankingWeights, RankingRequestError } from './application/getRanking.js';
@@ -54,6 +55,11 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
     now: dashboardNow,
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
+  for (const path of DASHBOARD_PATHS) {
+    dashboardQueries.set(`${path}/ai-profiles`, createGetAiProfiles(apiClient, {
+      now: dashboardNow, mode: path.split('/').at(-1),
+    }));
+  }
   const dashboardFilterQueries = new Map(DASHBOARD_PATHS.map((path) => [`${path}/filters`, createGetDashboardFilterOptions(apiClient, {
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
