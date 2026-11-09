@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+from datetime import date
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -78,8 +79,15 @@ COMMIT;
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path, help="Novo arquivo SQL UTF-8.")
+    parser.add_argument("--through-period", metavar="YYYY-MM-01",
+                        help="Inclui somente os meses auditados até este mês final.")
     args = parser.parse_args()
     rows = inferir()
+    if args.through_period:
+        if args.through_period not in {row["period"] for row in rows}:
+            parser.error("--through-period deve ser um mês final presente no painel auditado, no formato YYYY-MM-01.")
+        limite = date.fromisoformat(args.through_period)
+        rows = [row for row in rows if date.fromisoformat(row["period"]) <= limite]
     with args.output.open("x", encoding="utf-8", newline="") as stream:
         escrever_publicacao(stream, rows)
     print(f"{len(rows)} atribuições e estados de {TENANT} escritos em {args.output}.")
