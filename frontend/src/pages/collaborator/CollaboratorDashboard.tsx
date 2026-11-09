@@ -1,5 +1,6 @@
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, CheckCircle2, Download, Info, Layers3, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getCollaboratorDashboard, type DashboardFilters, type DashboardPeriod, type DashboardData, type MetricSnapshot } from '../../services/dashboards';
@@ -33,7 +34,11 @@ function comparison(data: DashboardData, id: string) {
   const metric = data.metrics.find((item) => item.metricId === id);
   const current = metric?.atual;
   const previous = metric?.anterior;
-  if (!conclusive(current) || !conclusive(previous)) return { text: 'Sem comparação conclusiva', direction: 'same' as const };
+  if (!current) return { text: 'Dado ausente', direction: 'same' as const };
+  if (!conclusive(current)) {
+    return { text: current.cobertura.total === 0 ? 'Sem dados no período' : 'Resultado inconclusivo', direction: 'same' as const };
+  }
+  if (!conclusive(previous)) return { text: 'Sem comparação conclusiva', direction: 'same' as const };
   const delta = current.valor - previous.valor;
   if (delta === 0) return { text: 'Sem mudança em relação ao período anterior', direction: 'same' as const };
   const unit = current.unidade.includes('PERCENTUAL') ? 'p.p.' : '';
@@ -106,5 +111,6 @@ export function CollaboratorDashboard() {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><button type="button" aria-expanded={showDefinitions} onClick={() => setShowDefinitions(!showDefinitions)} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-maestro-teal"><Info size={16} aria-hidden="true"/>Entender os indicadores</button><button type="button" onClick={() => downloadDashboardCsv({ ...dashboard, metrics: dashboard.metrics.filter((metric) => ['MET-01', 'MET-03', 'MET-04'].includes(metric.metricId)) }, { view: 'Dashboard individual do colaborador', scope: 'Somente o colaborador autenticado', companyId: user.company?.id, companyName: user.company?.name })} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-maestro-navy"><Download size={16} aria-hidden="true"/>Baixar meus indicadores</button></div>
       {showDefinitions && <div className="mt-2 rounded-xl bg-white p-4 text-sm leading-6 text-slate-600">Chamadas: quantidade de solicitações registradas. Tokens por chamada: média de tokens utilizados. Sucesso técnico: proporção de chamadas concluídas sem falha técnica; não indica se a resposta foi útil. A variação descreve seu uso e não representa uma avaliação de produtividade.</div>}
     </>}
+    {user.company?.id && <AiUsageProfilePanel key={user.id} mode="collaborator" companyId={user.company.id} />}
   </main></AppShell>;
 }

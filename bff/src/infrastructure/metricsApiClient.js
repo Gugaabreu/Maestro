@@ -33,7 +33,7 @@ function companyIdFromBearer(authorization) {
   }
 }
 
-function rankingTarget(baseUrl, authorization, requestedCompanyId, suffix) {
+function companyTarget(baseUrl, authorization, requestedCompanyId, path) {
   if (!baseUrl) throw new MetricsApiConfigurationError('Configure METRICS_API_BASE_URL para conectar à API.');
   let base;
   try {
@@ -46,7 +46,11 @@ function rankingTarget(baseUrl, authorization, requestedCompanyId, suffix) {
   if (typeof companyId !== 'string' || !companyId.trim() || companyId.length > 64) {
     throw new MetricsApiResponseError('A empresa selecionada é inválida.', 400);
   }
-  return new URL(`/api/v1/empresas/${encodeURIComponent(companyId)}/ranking${suffix}`, base);
+  return new URL(`/api/v1/empresas/${encodeURIComponent(companyId)}${path}`, base);
+}
+
+function rankingTarget(baseUrl, authorization, requestedCompanyId, suffix) {
+  return companyTarget(baseUrl, authorization, requestedCompanyId, `/ranking${suffix}`);
 }
 
 function catalogTarget(baseUrl, authorization, requestedCompanyId) {
@@ -204,8 +208,67 @@ function validateRanking(body, requestedRange) {
   };
 }
 
+function selectProfileFields(value, fields) {
+  return Object.fromEntries(fields.map((field) => {
+    const item = value[field];
+    if (!(item === null || typeof item === 'string' || Number.isFinite(item))) {
+      throw new TypeError('Campo de perfil incompatível.');
+    }
+    return [field, item];
+  }));
+}
+
+function projectAiProfiles(body, own, companyId, period) {
+  if (body.company_id !== companyId || body.period !== period) {
+    throw new TypeError('Escopo de perfil incompatível.');
+  }
+  const scope = selectProfileFields(body, ['company_id', 'period']);
+  if (own) {
+    return {
+      ...scope,
+      ...selectProfileFields(body, ['employee_id']),
+      resultado: body.resultado === null ? null : selectProfileFields(body.resultado, [
+        'model_version', 'release_scope', 'profile_status', 'usage_evidence_band', 'profile_id', 'profile_name',
+        'tokens_per_request_3m', 'distinct_tools_3m', 'success_rate_3m',
+      ]),
+    };
+  }
+  return {
+    ...scope,
+    ...(typeof body.department_id === 'string' ? { department_id: body.department_id } : {}),
+    ...selectProfileFields(body, ['model_version', 'release_scope']),
+    distribution: body.distribution === null ? null : body.distribution.map((row) => selectProfileFields(row, [
+      'sample_decision', 'profile_id', 'profile_name', 'eligible_count', 'profile_count', 'profile_share',
+    ])),
+  };
+}
+
 export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, timeoutMs = 5000 }) {
   return {
+    async getAiProfiles({ authorization, companyId, period, own }) {
+      const expectedCompany = companyId ?? companyIdFromBearer(authorization);
+      const target = companyTarget(baseUrl, authorization, expectedCompany,
+        own ? '/perfis-ia/me' : '/perfis-ia/distribuicao');
+      target.searchParams.set('period', period);
+      let response;
+      try {
+        response = await fetchImplementation(target, {
+          headers: { Accept: 'application/json', Authorization: authorization },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch {
+        throw new MetricsApiResponseError('A API de métricas está indisponível.', 503);
+      }
+      if ([400, 401, 403].includes(response.status)) {
+        throw new MetricsApiResponseError('A API de métricas recusou a consulta.', response.status);
+      }
+      if (!response.ok) throw new MetricsApiResponseError('Não foi possível carregar o dashboard.');
+      try {
+        return projectAiProfiles(await response.json(), own, expectedCompany, period);
+      } catch {
+        throw new MetricsApiResponseError('A API de métricas retornou um formato incompatível.');
+      }
+    },
     async getDashboardFilterOptions({ authorization, companyId: requestedCompanyId }) {
       const target = catalogTarget(baseUrl, authorization, requestedCompanyId);
       let response;
