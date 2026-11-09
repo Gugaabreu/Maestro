@@ -24,8 +24,15 @@ O [OpenAPI](../../../backend/src/main/resources/static/openapi/perfis-ia-v1.yaml
 - Admin da empresa e admin da plataforma recebem agregados empresariais. As consultas de plataforma são auditadas. O diagnóstico usa MET-02, MET-05, MET-09 e MET-10 do dashboard atual na mesma janela e preserva seus estados de cobertura.
 - A distribuição não identifica pessoas. Coortes com menos de 30 elegíveis são suprimidas. Um zero em um grupo publicável significa que nenhum elegível recebeu aquele perfil.
 
-A janela é UTC, móvel, de três meses completos e rotulada pelo primeiro dia do mês final. Ausência de lote retorna resultado nulo. Registros com histórico insuficiente, sem uso ou com situação do vínculo indeterminada preservam o estado de origem e omitem os valores das características de ML. A indisponibilidade do perfil não impede o uso do dashboard. O domínio publica `ConsultarPerfisIaUseCase` como ponto de consumo autorizado para a SUI-315.
+A janela é UTC, móvel, de três meses completos e rotulada pelo primeiro dia do mês final. Ausência de lote retorna resultado nulo. Registros com histórico insuficiente, sem uso ou com situação do vínculo indeterminada preservam o estado de origem e omitem os valores das características de ML. Os indicadores empresariais permanecem disponíveis quando a distribuição está suprimida ou ausente. `usage_evidence_band` descreve o volume observado e não mede a completude da telemetria. O domínio publica `ConsultarPerfisIaUseCase` como ponto de consumo autorizado para a SUI-315, que fará a ligação ao motor.
 
 ## Demonstração com inferência real
 
-Com o cadastro sintético correspondente, use as consultas autenticadas para repetir os casos de C01. `C01-E0003` está sem perfil em junho de 2025 e recebe P01 em setembro. `C01-E0012` tem P01 em janeiro de 2026 e P02 em fevereiro. As janelas anteriores continuam consultáveis. A versão é sintética e sua generalização para tenants reais segue inconclusiva. Usuários que não fazem parte do pacote auditado recebem inferência indisponível nesta entrega.
+Em um banco de homologação recém-preparado, gere dois lotes sucessivos usando somente os meses do painel auditado:
+
+```powershell
+python Sprints/Sprint4/SUI-377/publicar_perfis.py --through-period 2026-01-01 --output .\perfis-janeiro.sql
+python Sprints/Sprint4/SUI-377/publicar_perfis.py --through-period 2026-02-01 --output .\perfis-fevereiro.sql
+```
+
+Publique janeiro e consulte `C01-E0012`. Janeiro deve retornar P01 e fevereiro deve retornar inferência indisponível. Publique fevereiro e consulte novamente. Fevereiro deve retornar P02 e janeiro deve continuar em P01. Outro caso é `C01-E0003`, com histórico insuficiente em junho de 2025 e perfil P01 em setembro. A generalização para tenants reais segue inconclusiva. Usuários fora do pacote auditado recebem inferência indisponível nesta entrega.

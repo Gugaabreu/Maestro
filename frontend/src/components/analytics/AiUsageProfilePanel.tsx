@@ -38,7 +38,7 @@ function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="font-poppins text-lg font-semibold text-maestro-navy">{title}</h2>
-          <p className="mt-1 text-sm text-slate-500">Demonstração com dados sintéticos. Cada janela termina no mês selecionado e cobre três meses completos.</p>
+          <p className="mt-1 text-sm text-slate-500">Cada janela termina no mês selecionado e cobre três meses completos.</p>
         </div>
         <label className="text-xs text-slate-600">
           Mês final do perfil
@@ -60,24 +60,33 @@ function SnapshotContent({ snapshot, mode }: { snapshot: AiUsageProfileSnapshot;
       return <p className="mt-3 text-sm text-slate-600">{(result && unavailableByStatus[result.profile_status]) || unavailable}</p>;
     }
     return <div className="mt-3 text-sm text-slate-700">
+      <p className="mb-1 text-xs text-slate-500">Demonstração com dados sintéticos.</p>
       <p className="font-semibold text-maestro-navy">{result.profile_name}</p>
       <p className="mt-1">Na sua janela: {format(result.tokens_per_request_3m)} tokens por chamada,
         {' '}{format(result.distinct_tools_3m)} ferramentas e {formatRatio(result.success_rate_3m)} de sucesso técnico.</p>
     </div>;
   }
-  const groups = snapshot.distribution;
+  return <>
+    <Distribution groups={snapshot.distribution} />
+    {(mode === 'company-admin' || mode === 'platform-admin') &&
+      <CompanyIndicators key={snapshot.period} mode={mode} companyId={snapshot.company_id} period={snapshot.period} />}
+  </>;
+}
+
+type DistributionSnapshot = Extract<AiUsageProfileSnapshot, { distribution: unknown }>;
+
+function Distribution({ groups }: { groups: DistributionSnapshot['distribution'] }) {
   if (!groups?.length) return <p className="mt-3 text-sm text-slate-600">{unavailable}</p>;
   if (groups[0].sample_decision === 'INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION') {
     return <p className="mt-3 text-sm text-slate-600">Amostra insuficiente para mostrar a distribuição de perfis.</p>;
   }
   return <>
+    <p className="mt-3 text-xs text-slate-500">Demonstração com dados sintéticos.</p>
     <ul className="mt-3 grid gap-2 text-sm text-slate-700">
       {groups.map(group => <li key={group.profile_id}>
         <strong>{formatRatio(group.profile_share)}</strong> · {group.profile_name} ({format(group.profile_count)} colaboradores)
       </li>)}
     </ul>
-    {(mode === 'company-admin' || mode === 'platform-admin') &&
-      <CompanyIndicators key={snapshot.period} mode={mode} companyId={snapshot.company_id} period={snapshot.period} />}
   </>;
 }
 

@@ -16,21 +16,26 @@ export class MetricsApiResponseError extends Error {
   }
 }
 
-function companyIdFromBearer(authorization) {
+function identityClaimFromBearer(authorization, claim) {
   try {
     const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) throw new Error('Bearer ausente');
     const parts = token.split('.');
     if (parts.length !== 3) throw new Error('JWT inválido');
     const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-    const companyId = payload.company_id;
-    if (typeof companyId !== 'string' || !companyId.trim() || companyId.length > 64) {
-      throw new Error('Empresa ausente');
+    const value = payload[claim];
+    if (typeof value !== 'string' || !value.trim() || value.length > 64) {
+      throw new Error('Identidade incompleta');
     }
-    return companyId;
+    return value;
   } catch {
-    throw new MetricsApiResponseError('A sessão não contém uma empresa válida.', 401);
+    const message = claim === 'company_id' ? 'A sessão não contém uma empresa válida.' : 'Autenticação obrigatória.';
+    throw new MetricsApiResponseError(message, 401);
   }
+}
+
+function companyIdFromBearer(authorization) {
+  return identityClaimFromBearer(authorization, 'company_id');
 }
 
 function companyTarget(baseUrl, authorization, requestedCompanyId, path) {
@@ -218,28 +223,77 @@ function selectProfileFields(value, fields) {
   }));
 }
 
-function projectAiProfiles(body, own, companyId, period) {
+const SUPPRESSED_PROFILE_SAMPLE = 'INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION';
+const PUBLISHED_PROFILE_SAMPLE = 'OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION';
+const PROFILE_GROUP_FIELDS = ['profile_id', 'profile_name', 'eligible_count', 'profile_count', 'profile_share'];
+const PROFILE_FEATURE_FIELDS = ['tokens_per_request_3m', 'distinct_tools_3m', 'success_rate_3m'];
+const SYNTHETIC_PROFILE_SCOPE = 'SYNTHETIC_DEMONSTRATION_ONLY';
+
+function projectProfileInference(inference) {
+  if (inference === null) return null;
+  const result = selectProfileFields(inference, [
+    'model_version', 'release_scope', 'profile_status', 'usage_evidence_band', 'profile_id', 'profile_name',
+    ...PROFILE_FEATURE_FIELDS,
+  ]);
+  if (result.release_scope !== SYNTHETIC_PROFILE_SCOPE || typeof result.model_version !== 'string') {
+    throw new TypeError('Versão ou escopo de perfil incompatível.');
+  }
+  if (result.profile_status === 'ELIGIBLE') {
+    if (!['P01', 'P02'].includes(result.profile_id) || typeof result.profile_name !== 'string'
+      || !PROFILE_FEATURE_FIELDS.every((field) => Number.isFinite(result[field]) && result[field] >= 0)
+      || !Number.isSafeInteger(result.distinct_tools_3m) || result.success_rate_3m > 1) {
+      throw new TypeError('Características do perfil incompatíveis.');
+    }
+  } else if (!['NO_OBSERVED_USAGE', 'INSUFFICIENT_HISTORY', 'EMPLOYMENT_STATUS_UNDATED'].includes(result.profile_status)
+    || !['profile_id', 'profile_name', ...PROFILE_FEATURE_FIELDS].every((field) => result[field] === null)) {
+    throw new TypeError('Perfil atribuído sem elegibilidade.');
+  }
+  return result;
+}
+
+function projectProfileDistribution(distribution) {
+  if (distribution === null) return null;
+  if (!Array.isArray(distribution)) throw new TypeError('Distribuição incompatível.');
+  const groups = distribution.map((row) => selectProfileFields(row, ['sample_decision', ...PROFILE_GROUP_FIELDS]));
+  if (groups.length === 1 && groups[0].sample_decision === SUPPRESSED_PROFILE_SAMPLE
+    && PROFILE_GROUP_FIELDS.every((field) => groups[0][field] === null)) {
+    return groups;
+  }
+  const total = groups[0]?.eligible_count;
+  if (groups.length !== 2 || !Number.isSafeInteger(total) || total < 30
+    || new Set(groups.map((group) => group.profile_id)).size !== 2
+    || !groups.every((group) => group.sample_decision === PUBLISHED_PROFILE_SAMPLE
+      && ['P01', 'P02'].includes(group.profile_id) && typeof group.profile_name === 'string'
+      && group.eligible_count === total && Number.isSafeInteger(group.profile_count) && group.profile_count >= 0
+      && Number.isFinite(group.profile_share) && group.profile_share >= 0 && group.profile_share <= 1)
+    || groups.reduce((sum, group) => sum + group.profile_count, 0) !== total) {
+    throw new TypeError('Distribuição incompatível.');
+  }
+  return groups;
+}
+
+function projectAiProfiles(body, employeeId, companyId, period) {
   if (body.company_id !== companyId || body.period !== period) {
     throw new TypeError('Escopo de perfil incompatível.');
   }
   const scope = selectProfileFields(body, ['company_id', 'period']);
-  if (own) {
+  if (employeeId !== null) {
+    if (body.employee_id !== employeeId) throw new TypeError('Identidade do perfil incompatível.');
     return {
       ...scope,
-      ...selectProfileFields(body, ['employee_id']),
-      resultado: body.resultado === null ? null : selectProfileFields(body.resultado, [
-        'model_version', 'release_scope', 'profile_status', 'usage_evidence_band', 'profile_id', 'profile_name',
-        'tokens_per_request_3m', 'distinct_tools_3m', 'success_rate_3m',
-      ]),
+      employee_id: employeeId,
+      resultado: projectProfileInference(body.resultado),
     };
+  }
+  if (body.release_scope !== SYNTHETIC_PROFILE_SCOPE
+    || (body.distribution === null ? body.model_version !== null : typeof body.model_version !== 'string')) {
+    throw new TypeError('Versão ou escopo de perfil incompatível.');
   }
   return {
     ...scope,
     ...(typeof body.department_id === 'string' ? { department_id: body.department_id } : {}),
     ...selectProfileFields(body, ['model_version', 'release_scope']),
-    distribution: body.distribution === null ? null : body.distribution.map((row) => selectProfileFields(row, [
-      'sample_decision', 'profile_id', 'profile_name', 'eligible_count', 'profile_count', 'profile_share',
-    ])),
+    distribution: projectProfileDistribution(body.distribution),
   };
 }
 
@@ -247,6 +301,8 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
   return {
     async getAiProfiles({ authorization, companyId, period, own }) {
       const expectedCompany = companyId ?? companyIdFromBearer(authorization);
+      // Confere a resposta em relação à sessão. A autenticação do JWT continua no backend.
+      const expectedEmployee = own ? identityClaimFromBearer(authorization, 'sub') : null;
       const target = companyTarget(baseUrl, authorization, expectedCompany,
         own ? '/perfis-ia/me' : '/perfis-ia/distribuicao');
       target.searchParams.set('period', period);
@@ -264,7 +320,7 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
       }
       if (!response.ok) throw new MetricsApiResponseError('Não foi possível carregar o dashboard.');
       try {
-        return projectAiProfiles(await response.json(), own, expectedCompany, period);
+        return projectAiProfiles(await response.json(), expectedEmployee, expectedCompany, period);
       } catch {
         throw new MetricsApiResponseError('A API de métricas retornou um formato incompatível.');
       }
