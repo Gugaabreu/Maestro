@@ -1,0 +1,44 @@
+[
+  {
+    "development_size": 462,
+    "interpretation": "Comparação descritiva com a referência sintética; não mede competência ou produtividade.",
+    "inverse_transformed_centroid": {
+      "distinct_tools_3m": 2.915450531598958,
+      "success_rate_3m": 0.9535590136735065,
+      "tokens_per_request_3m": 1359.5658764005461
+    },
+    "name": "mais tokens por requisição; menor diversidade de ferramentas",
+    "observed_medians": {
+      "distinct_tools_3m": 3.0,
+      "success_rate_3m": 0.9612641516749381,
+      "tokens_per_request_3m": 1356.5585612987854
+    },
+    "profile_id": "P01",
+    "reference_medians": {
+      "distinct_tools_3m": 4.0,
+      "success_rate_3m": 0.9592727272727272,
+      "tokens_per_request_3m": 1213.6231155778894
+    }
+  },
+  {
+    "development_size": 251,
+    "interpretation": "Comparação descritiva com a referência sintética; não mede competência ou produtividade.",
+    "inverse_transformed_centroid": {
+      "distinct_tools_3m": 5.6160131160674736,
+      "success_rate_3m": 0.9492518421038476,
+      "tokens_per_request_3m": 477.74260505077086
+    },
+    "name": "menos tokens por requisição; maior diversidade de ferramentas",
+    "observed_medians": {
+      "distinct_tools_3m": 6.0,
+      "success_rate_3m": 0.9547691898363708,
+      "tokens_per_request_3m": 432.6342538872128
+    },
+    "profile_id": "P02",
+    "reference_medians": {
+      "distinct_tools_3m": 4.0,
+      "success_rate_3m": 0.9592727272727272,
+      "tokens_per_request_3m": 1213.6231155778894
+    }
+  }
+]
