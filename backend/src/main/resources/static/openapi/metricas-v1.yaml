@@ -203,6 +203,54 @@ paths:
         '400': { description: Invalid month range or company identifier. }
         '401': { description: Missing or invalid bearer token. }
         '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/uso-custo-modelos:
+    get:
+      summary: Compare AI model call volume with invoiced USD cost
+      description: |
+        Returns call totals from usage logs and invoice totals grouped by tool and model.
+        Cost is null unless all matching invoice records are in USD. Billing has no
+        reliable department dimension, so this endpoint does not accept a department
+        filter. If billing exists without a model for a tool, the cost of its models
+        is inconclusive. Available only to the tenant administrator of the requested company.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Model usage joined with matching monthly USD billing, up to twelve months inclusive.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [ferramentaId, ferramentaNome, modeloId, modeloNome, chamadas, custoFaturadoUsd, registrosFaturamento, registrosFaturamentoSemModelo]
+                  properties:
+                    ferramentaId: { type: string }
+                    ferramentaNome: { type: string }
+                    modeloId: { type: string }
+                    modeloNome: { type: string }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+                    custoFaturadoUsd: { type: [number, 'null'], minimum: 0 }
+                    registrosFaturamento: { type: integer, format: int64, minimum: 0 }
+                    registrosFaturamentoSemModelo: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
   /api/v1/consumos-ia/{usageId}/utilidade:
     post:
       summary: Register the authenticated collaborator's usefulness rating
