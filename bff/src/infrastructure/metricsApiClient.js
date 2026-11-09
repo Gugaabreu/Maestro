@@ -1,4 +1,4 @@
-const ALLOWED_METRICS = new Set(Array.from({ length: 10 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
+const ALLOWED_METRICS = new Set(Array.from({ length: 11 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
 
 export class MetricsApiConfigurationError extends Error {
   constructor(message) {

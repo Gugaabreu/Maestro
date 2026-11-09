@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -79,7 +80,7 @@ public class MeuPerfilRepositoryJdbc implements MeuPerfilRepository {
                 UPDATE refresh_tokens SET revoked_at = :revogadoEm
                  WHERE user_id = :usuarioId AND revoked_at IS NULL
                 """)
-                .param("revogadoEm", revogadoEm)
+                .param("revogadoEm", Timestamp.from(revogadoEm))
                 .param("usuarioId", usuarioId)
                 .update();
     }

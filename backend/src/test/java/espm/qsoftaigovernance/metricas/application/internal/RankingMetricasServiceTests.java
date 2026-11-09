@@ -281,6 +281,70 @@ class RankingMetricasServiceTests {
                 .containsExactly(List.of("MET-03"), List.of("MET-04"), List.of("MET-09"));
     }
 
+    @Test
+    void informaQuandoOColaboradorAutenticadoEstaNoTopDoProprioDepartamento() {
+        var repositorio = mock(RankingMetricasRepository.class);
+        var pesos = mock(PesosRankingRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirAvaliacaoUtilidade())
+                .thenReturn(new EscopoEmpresaUseCase.ContextoAvaliacaoUtilidade("EMP", "FUNC-1"));
+        when(repositorio.departamentoDoColaborador("EMP", "FUNC-1")).thenReturn(Optional.of("DEP"));
+        when(pesos.consultar("EMP")).thenReturn(Optional.empty());
+        when(repositorio.listar("EMP", new ConsultaRanking(
+                CONSULTA.inicioInclusivo(), CONSULTA.fimExclusivo(), "DEP")))
+                .thenReturn(List.of(dados("FUNC-1", "Ana", "10", "90", "1")));
+
+        var dentroDoTop = service(repositorio, pesos, escopo)
+                .colaboradorEstaNoTop("EMP", "FUNC-1", CONSULTA);
+
+        assertThat(dentroDoTop).isTrue();
+    }
+
+    @Test
+    void informaQuandoOutroColaboradorOcupaOTop() {
+        var repositorio = mock(RankingMetricasRepository.class);
+        var pesos = mock(PesosRankingRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirAvaliacaoUtilidade())
+                .thenReturn(new EscopoEmpresaUseCase.ContextoAvaliacaoUtilidade("EMP", "FUNC-ALVO"));
+        when(repositorio.departamentoDoColaborador("EMP", "FUNC-ALVO")).thenReturn(Optional.of("DEP"));
+        when(pesos.consultar("EMP")).thenReturn(Optional.of(new PesosRanking(5, 1, 1, true)));
+        when(repositorio.listar(eq("EMP"), any())).thenReturn(List.of(
+                dados("FUNC-ALVO", "Alvo", "100", "90", "1"),
+                dados("FUNC-TOP", "Top", "10", "90", "1")
+        ));
+
+        var dentroDoTop = service(repositorio, pesos, escopo)
+                .colaboradorEstaNoTop("EMP", "FUNC-ALVO", CONSULTA);
+
+        assertThat(dentroDoTop).isFalse();
+    }
+
+    @Test
+    void retornaFalsoQuandoOColaboradorNaoPossuiDepartamentoAtivo() {
+        var repositorio = mock(RankingMetricasRepository.class);
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirAvaliacaoUtilidade())
+                .thenReturn(new EscopoEmpresaUseCase.ContextoAvaliacaoUtilidade("EMP", "FUNC"));
+        when(repositorio.departamentoDoColaborador("EMP", "FUNC")).thenReturn(Optional.empty());
+
+        assertThat(service(repositorio, mock(PesosRankingRepository.class), escopo)
+                .colaboradorEstaNoTop("EMP", "FUNC", CONSULTA)).isFalse();
+    }
+
+    @Test
+    void impedeConsultarStatusDeOutraEmpresaOuOutroColaborador() {
+        var escopo = mock(EscopoEmpresaUseCase.class);
+        when(escopo.exigirAvaliacaoUtilidade())
+                .thenReturn(new EscopoEmpresaUseCase.ContextoAvaliacaoUtilidade("EMP", "FUNC"));
+        var service = service(mock(RankingMetricasRepository.class), mock(PesosRankingRepository.class), escopo);
+
+        assertThatThrownBy(() -> service.colaboradorEstaNoTop("OUTRA-EMP", "FUNC", CONSULTA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+        assertThatThrownBy(() -> service.colaboradorEstaNoTop("EMP", "OUTRO-FUNC", CONSULTA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
     private static RankingMetricasRepository.MetricasColaborador dados(String id, String nome, String met03, String met04, String met09) {
         return new RankingMetricasRepository.MetricasColaborador(id, nome, new BigDecimal(met03), true,
                 new BigDecimal(met04), true, new BigDecimal(met09), true);
