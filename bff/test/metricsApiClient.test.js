@@ -102,6 +102,17 @@ test('remove campos não permitidos e mantém unidade, estado, cobertura e fórm
   assert.equal('pessoaId' in result.metricas[0], false);
 });
 
+test('aceita a MET-11 sem expor campos extras do backend', async () => {
+  const source = metric({ metricId: 'MET-11', valor: 4.2, unidade: 'MEDIA_LIKERT_1_A_5', prompt: 'segredo' });
+  const client = createMetricsApiClient({
+    baseUrl: 'http://backend:8080',
+    fetchImplementation: async (url) => Response.json(responseFor(new URL(url), [source])),
+  });
+  const result = await client.getMetrics({ authorization: bearer(), range });
+  assert.equal(result.metricas[0].valor, 4.2);
+  assert.equal('prompt' in result.metricas[0], false);
+});
+
 test('preserva estado inconclusivo de denominador zero sem converter null para zero', async () => {
   const unavailable = metric({
     valor: null, status: 'INCONCLUSIVO',

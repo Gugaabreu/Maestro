@@ -169,6 +169,8 @@ class PostgreSqlSchemaIT {
         assertThat(migrationsAplicadas).isEqualTo(22);
         assertThat(colunasOpcionais).isEqualTo(4);
         assertThat(migrationMet11).isOne();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version = '33' AND success = TRUE", Integer.class)).isOne();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'trg_employee_membership_change' AND NOT tgisinternal", Integer.class)).isOne();
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.columns
                 WHERE table_schema = 'public' AND table_name = 'employees'
@@ -793,6 +795,30 @@ class PostgreSqlSchemaIT {
             assertThat(jdbc.queryForObject("""
                     SELECT COUNT(*) FROM flyway_schema_history WHERE version = '31' AND success = TRUE
                     """, Integer.class)).isZero();
+        } finally {
+            removerSchemaLegado(schema);
+        }
+    }
+
+    @Test
+    void v33RegistraAlteracaoDeDepartamentoEStatusSemReescreverOEstadoAnterior() {
+        var schema = "vinculo_v33_" + UUID.randomUUID().toString().replace("-", "");
+        try {
+            migrarSchemaLegado(schema, "32");
+            var jdbc = jdbcLegado(schema);
+            jdbc.update("INSERT INTO companies VALUES ('C-V33', 'Empresa V33', 'Tecnologia', 'Pequena', 1)");
+            jdbc.update("INSERT INTO departments (department_id, company_id, department_name, department_name_normalized) VALUES ('D1-V33', 'C-V33', 'Dados', 'dados')");
+            jdbc.update("INSERT INTO departments (department_id, company_id, department_name, department_name_normalized) VALUES ('D2-V33', 'C-V33', 'Financeiro', 'financeiro')");
+            jdbc.update("INSERT INTO job_roles (job_role_id, company_id, job_role_name, job_role_name_normalized) VALUES ('R-V33', 'C-V33', 'Analista', 'analista')");
+            jdbc.update("INSERT INTO employees (employee_id, company_id, department_id, job_role_id, seniority, hire_date, active) VALUES ('E-V33', 'C-V33', 'D1-V33', 'R-V33', 'Pleno', CURRENT_DATE, TRUE)");
+
+            migrarSchemaLegado(schema, "33");
+            jdbc.update("UPDATE employees SET department_id = 'D2-V33' WHERE employee_id = 'E-V33'");
+            jdbc.update("UPDATE employees SET active = FALSE WHERE employee_id = 'E-V33'");
+
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM employee_membership_history WHERE employee_id = 'E-V33'", Integer.class)).isEqualTo(3);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM employee_membership_history WHERE employee_id = 'E-V33' AND valid_to IS NULL AND department_id = 'D2-V33' AND active = FALSE", Integer.class)).isOne();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM employee_membership_history WHERE employee_id = 'E-V33' AND valid_to IS NOT NULL", Integer.class)).isEqualTo(2);
         } finally {
             removerSchemaLegado(schema);
         }

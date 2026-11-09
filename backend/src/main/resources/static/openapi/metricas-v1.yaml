@@ -11,6 +11,198 @@ info:
     receive their assigned department, tenant administrators receive their own
     company, and platform administrator access is audited.
 paths:
+  /api/v1/empresas/{empresaId}/adocao-departamentos/historico:
+    get:
+      summary: Compare adoption by department in two equal historical periods
+      description: |
+        Employee eligibility and department membership are evaluated at the
+        exclusive end of each period. The migration V33 starts tracking from
+        the existing state; periods whose previous start predates tracking return
+        historicoDisponivel=false and no comparison values. No past state is
+        fabricated. Available to the tenant administrator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: meses
+          required: true
+          schema: { type: integer, enum: [3, 6] }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Historical comparison or explicit unavailability.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [historicoDisponivel, inicioHistoricoConfiavel, inicioAnterior, inicioAtual, fimAtual, departamentos]
+                properties:
+                  historicoDisponivel: { type: boolean }
+                  inicioHistoricoConfiavel: { type: string, format: date-time }
+                  inicioAnterior: { type: string, format: date-time }
+                  inicioAtual: { type: string, format: date-time }
+                  fimAtual: { type: string, format: date-time }
+                  departamentos:
+                    type: array
+                    items:
+                      type: object
+                      required: [departamentoId, departamentoNome, percentualAnterior, percentualAtual, ativosAnterior, ativosAtual]
+                      properties:
+                        departamentoId: { type: string }
+                        departamentoNome: { type: string }
+                        percentualAnterior: { type: [number, 'null'] }
+                        percentualAtual: { type: [number, 'null'] }
+                        ativosAnterior: { type: integer, format: int64 }
+                        ativosAtual: { type: integer, format: int64 }
+        '400': { description: Invalid month or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/adocao-departamentos:
+    get:
+      summary: AI adoption across currently active departments
+      description: |
+        Numerator counts distinct currently active employees with usage in the
+        selected period; denominator counts currently active employees. This is
+        a present-day eligibility snapshot, not a historical employee roster.
+        Available to the tenant administrator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Adoption by active department.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [departamentoId, departamentoNome, colaboradoresAtivos, colaboradoresComUso, percentual]
+                  properties:
+                    departamentoId: { type: string }
+                    departamentoNome: { type: string }
+                    colaboradoresAtivos: { type: integer, format: int64 }
+                    colaboradoresComUso: { type: integer, format: int64 }
+                    percentual: { type: [number, 'null'] }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/tokens-fora-politica:
+    get:
+      summary: Monthly tokens in usage classified outside the AI policy
+      description: |
+        Uses the MET-09 deny-by-default classification. Missing approval is
+        classified outside policy and reported as partial classification
+        coverage. Null tokens mean no usage or incomplete token data in
+        outside-policy usage. Available to the tenant administrator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Ordered monthly token totals, up to twelve months inclusive.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [mes, tokensForaPolitica, chamadas, chamadasForaPolitica, classificacaoCompleta]
+                  properties:
+                    mes: { type: string, example: '2026-06' }
+                    tokensForaPolitica: { type: [integer, 'null'], format: int64 }
+                    chamadas: { type: integer, format: int64 }
+                    chamadasForaPolitica: { type: integer, format: int64 }
+                    classificacaoCompleta: { type: boolean }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/orcamento-executado:
+    get:
+      summary: Monthly company budget and executed USD billing
+      description: |
+        Available only to an active tenant administrator of the requested company.
+        Department and tool filters are not supported because billing cannot be
+        reliably attributed to departments. A null value means missing budget
+        or missing/non-USD billing for that month; zero remains a valid value.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Ordered monthly USD amounts, up to twelve months inclusive.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [mes, orcadoUsd, executadoUsd, diferencaUsd]
+                  properties:
+                    mes: { type: string, example: '2026-06' }
+                    orcadoUsd: { type: [number, 'null'] }
+                    executadoUsd: { type: [number, 'null'] }
+                    diferencaUsd: { type: [number, 'null'], description: 'Budget minus executed billing.' }
+        '400': { description: Invalid month range or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
   /api/v1/consumos-ia/{usageId}/utilidade:
     post:
       summary: Register the authenticated collaborator's usefulness rating

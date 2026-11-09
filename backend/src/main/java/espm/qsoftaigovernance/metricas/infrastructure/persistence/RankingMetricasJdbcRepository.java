@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class RankingMetricasJdbcRepository implements RankingMetricasRepository {
@@ -26,6 +27,13 @@ public class RankingMetricasJdbcRepository implements RankingMetricasRepository 
                 decimal(rs, "met04"), rs.getLong("calls") > 0 && rs.getLong("calls") == rs.getLong("calls_with_status"),
                 decimal(rs, "met09"), rs.getLong("calls") > 0 && rs.getLong("calls") == rs.getLong("policy_covered_calls")
         ));
+    }
+
+    @Override
+    public Optional<String> departamentoDoColaborador(String empresaId, String funcionarioId) {
+        return jdbc.query("SELECT department_id FROM employees WHERE company_id = :companyId AND employee_id = :employeeId AND active = TRUE",
+                new MapSqlParameterSource("companyId", empresaId).addValue("employeeId", funcionarioId),
+                (rs, row) -> rs.getString("department_id")).stream().findFirst();
     }
 
     private static String sql(String filtroDepartamento) {

@@ -4,10 +4,13 @@ import espm.qsoftaigovernance.metricas.application.ConsultaRanking;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 /** Porta de leitura por colaborador, limitada à empresa e ao escopo já autorizado. */
 public interface RankingMetricasRepository {
     List<MetricasColaborador> listar(String empresaId, ConsultaRanking consulta);
+
+    Optional<String> departamentoDoColaborador(String empresaId, String funcionarioId);
 
     record MetricasColaborador(
             String funcionarioId,
