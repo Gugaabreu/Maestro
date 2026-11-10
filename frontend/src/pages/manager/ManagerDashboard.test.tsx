@@ -37,7 +37,8 @@ describe('ManagerDashboard', () => {
   it('consulta somente a rota do gestor e propaga o período selecionado', async () => {
     render(<ManagerDashboard />);
 
-    expect(await screen.findByText(/45 chamadas/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'O que mudou na sua equipe?' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Indicadores da equipe' })).toHaveTextContent('Tokens estimados');
     expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'BIMONTHLY' }, expect.any(AbortSignal));
     expect(screen.queryByLabelText('Departamento')).not.toBeInTheDocument();
 
@@ -45,7 +46,7 @@ describe('ManagerDashboard', () => {
     expect(dashboards.getManagerDashboard).toHaveBeenLastCalledWith(
       { period: 'SEMESTERLY' }, expect.any(AbortSignal),
     );
-    expect(ranking.getManagerRanking).toHaveBeenLastCalledWith('SEMESTERLY', expect.any(AbortSignal));
+    expect(ranking.getManagerRanking).toHaveBeenLastCalledWith('SEMESTERLY', expect.any(AbortSignal), undefined);
     const pathArguments = vi.mocked(dashboards.getManagerDashboard).mock.calls;
     expect(JSON.stringify(pathArguments)).not.toMatch(/companyId|departmentId|employeeId|userId/i);
   });

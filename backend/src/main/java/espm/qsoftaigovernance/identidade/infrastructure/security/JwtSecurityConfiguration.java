@@ -107,6 +107,8 @@ public class JwtSecurityConfiguration {
                         .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers("/api/v1/empresas/*/cargos", "/api/v1/empresas/*/cargos/*")
                         .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.TENANT_ADMIN.name())
+                        .requestMatchers("/api/v1/empresas/*/gerentes", "/api/v1/empresas/*/gerentes/*")
+                        .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers("/api/v1/empresas/**")
                         .hasRole(PapelAcesso.PLATFORM_ADMIN.name())
                         .requestMatchers("/api/v1/admin/**")
