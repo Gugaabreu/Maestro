@@ -36,9 +36,9 @@ class UsoHorarioColaboradorControllerTests {
         var escopo = new EscopoEmpresaUseCase() {
             @Override public void exigirAcesso(String empresaId) { }
 
-            @Override public ContextoMetricas exigirConsultaMetricas(String empresaId) {
+            @Override public ContextoUsoPessoal exigirConsultaUsoPessoal(String empresaId) {
                 assertThat(empresaId).isEqualTo("EMP");
-                return new ContextoMetricas("FUNC", null);
+                return new ContextoUsoPessoal("FUNC", null);
             }
         };
 
@@ -59,8 +59,8 @@ class UsoHorarioColaboradorControllerTests {
         var escopo = new EscopoEmpresaUseCase() {
             @Override public void exigirAcesso(String empresaId) { }
 
-            @Override public ContextoMetricas exigirConsultaMetricas(String empresaId) {
-                return new ContextoMetricas(null, null);
+            @Override public ContextoUsoPessoal exigirConsultaUsoPessoal(String empresaId) {
+                return new ContextoUsoPessoal(null, null);
             }
         };
         var setembro = YearMonth.of(2026, 9);

@@ -72,8 +72,8 @@ class FerramentasModelosColaboradorControllerTests {
         return new EscopoEmpresaUseCase() {
             @Override public void exigirAcesso(String empresaId) { }
 
-            @Override public ContextoMetricas exigirConsultaMetricas(String empresaId) {
-                return new ContextoMetricas(funcionarioId, null);
+            @Override public ContextoUsoPessoal exigirConsultaUsoPessoal(String empresaId) {
+                return new ContextoUsoPessoal(funcionarioId, null);
             }
         };
     }

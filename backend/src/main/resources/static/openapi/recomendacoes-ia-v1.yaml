@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: Recomendações de uso de IA
+  version: 1.0.0
+security: [{ bearerAuth: [] }]
+paths:
+  /api/v1/empresas/{empresaId}/recomendacoes-ia/me:
+    parameters:
+      - $ref: './perfis-ia-v1.yaml#/components/parameters/Empresa'
+      - $ref: './perfis-ia-v1.yaml#/components/parameters/Period'
+    get:
+      summary: Consulta sugestões para o colaborador autenticado
+      description: Exclusivo a COLLABORATOR. O servidor deriva o colaborador do JWT e do vínculo vigente.
+      responses:
+        '200':
+          description: Resultado publicado para a janela ou indisponibilidade explícita. Cache-Control no-store.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Resultado' }
+        '400': { $ref: './perfis-ia-v1.yaml#/components/responses/Invalid' }
+        '401': { $ref: './perfis-ia-v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: './perfis-ia-v1.yaml#/components/responses/Forbidden' }
+  /api/v1/empresas/{empresaId}/recomendacoes-ia/agregadas:
+    parameters:
+      - $ref: './perfis-ia-v1.yaml#/components/parameters/Empresa'
+      - $ref: './perfis-ia-v1.yaml#/components/parameters/Period'
+    get:
+      summary: Consulta sugestões no escopo autorizado
+      description: |
+        MANAGER recebe apenas o departamento vigente e não recebe evidência financeira.
+        TENANT_ADMIN consulta a própria empresa. PLATFORM_ADMIN seleciona empresa, com auditoria.
+        O piloto só publica sugestões para C01 em homologação sintética.
+        A única query é period. Seletores de pessoa, departamento ou ferramenta são inválidos.
+      responses:
+        '200':
+          description: Resultado agregado publicado ou indisponibilidade explícita. Cache-Control no-store.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Resultado' }
+        '400': { $ref: './perfis-ia-v1.yaml#/components/responses/Invalid' }
+        '401': { $ref: './perfis-ia-v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: './perfis-ia-v1.yaml#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Resultado:
+      type: object
+      required: [company_id, period, estado_ml, acoes]
+      properties:
+        company_id: { type: string }
+        employee_id: { type: string, description: Presente somente na resposta pessoal. }
+        department_id: { type: string, description: Presente somente na resposta gerencial. }
+        period: { type: string, format: date }
+        estado_ml: { enum: [DISPONIVEL, SEM_ACAO_ELEGIVEL, INDISPONIVEL] }
+        estado_finops:
+          enum: [CONCLUSIVO, INCONCLUSIVO]
+          description: Estado da MET-08, presente somente quando avaliada para a empresa. Zero válido não gera ação.
+        acoes:
+          type: array
+          items: { $ref: '#/components/schemas/Acao' }
+    Acao:
+      type: object
+      required: [origem, regra_id, regra_versao, prioridade, profile_id, model_version, acao, justificativa, evidencias, limitacao]
+      properties:
+        origem: { enum: [ML, DETERMINISTICA] }
+        regra_id: { type: string }
+        regra_versao: { type: string }
+        prioridade: { type: integer, minimum: 1 }
+        profile_id: { enum: [P01, P02, null] }
+        model_version: { type: [string, 'null'] }
+        acao: { type: string }
+        justificativa: { type: string }
+        limitacao: { type: string }
+        evidencias:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Evidencia' }
+    Evidencia:
+      type: object
+      required: [chave, fonte, valor, unidade, versao, cobertura]
+      properties:
+        chave:
+          type: string
+          description: A evidência `eligible_count` informa o número de colaboradores elegíveis no recorte agregado publicável da SUI-377 a partir da regra 1.0.1.
+        fonte: { enum: [SUI-377, ai_billing] }
+        valor: { type: [number, string] }
+        unidade: { type: [string, 'null'] }
+        versao: { type: string }
+        cobertura:
+          oneOf:
+            - $ref: './metricas-v1.yaml#/components/schemas/Cobertura'
+            - { type: 'null' }

@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.metricas.interfaces;
 
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
@@ -36,6 +37,7 @@ public class UsoHorarioColaboradorController {
             throw new ConsultaMetricasSegurancaInvalidaException("Empresa ou período inválido.");
         }
         var contexto = escopo.exigirConsultaUsoPessoal(empresaId);
+        if (contexto.funcionarioId() == null) throw new AcessoEmpresaNegadoException();
         var resultado = jdbc.sql("""
                 WITH usos AS (
                     SELECT CAST(occurred_at AS DATE) AS dia,

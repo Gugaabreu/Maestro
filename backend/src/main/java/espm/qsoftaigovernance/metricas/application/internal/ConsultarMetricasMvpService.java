@@ -4,6 +4,7 @@ import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiada
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
+import espm.qsoftaigovernance.metricas.application.ConsultarEvidenciaFinOpsLote;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Cobertura;
@@ -16,10 +17,11 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalTime;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
-public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase {
+public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase, ConsultarEvidenciaFinOpsLote {
     private static final String VERSAO = "1.0-rc7";
     private static final BigDecimal CEM = BigDecimal.valueOf(100);
     private static final BigDecimal COBERTURA_MINIMA_UTILIDADE = BigDecimal.valueOf(20);
@@ -71,6 +73,15 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase 
         var resultadoSeguranca = seguranca.consultar(empresaId, consultaEfetiva);
         return new ResultadoMetricasMvp(VERSAO, consultaEfetiva.inicioInclusivo(), consultaEfetiva.fimExclusivo(),
                 metricas(resumo, resultadoSeguranca, utilidade, consultaEfetiva));
+    }
+
+    @Override
+    public ResultadoMetricasMvp consultarCustoSemModeloC01(LocalDate mesFinal) {
+        var inicio = mesFinal.minusMonths(2).atStartOfDay();
+        var fim = mesFinal.plusMonths(1).atStartOfDay();
+        var consulta = new ConsultaMetricasSeguranca(inicio, fim, null, null, null);
+        var custo = new ContextoCusto(repository.resumir("C01", consulta), consulta);
+        return new ResultadoMetricasMvp(VERSAO, inicio, fim, List.of(custoSemModelo(custo)));
     }
 
     private void auditarConsultaPrivilegiada(EscopoEmpresaUseCase.ContextoMetricas contexto, String empresaId) {

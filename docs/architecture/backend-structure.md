@@ -45,7 +45,7 @@ Os pacotes de primeiro nível são declarados como módulos pelo `@ApplicationMo
 | `governanca` | Consumo, FinOps, orçamento, risco e auditoria. | Nenhum módulo. |
 | `metricas` | KPIs, ROI, AI Literacy e AI Maturity Score. | `organizacao::api` |
 | `creditos` | Pontos, níveis, missões e reconhecimento não punitivo. | `metricas::api` |
-| `dashboards` | Consultas por perfil, projeções e relatórios. | `metricas::api`, `governanca::api`, `creditos::api` |
+| `dashboards` | Consultas por perfil, projeções e relatórios. | `metricas::api`, `governanca::api`, `creditos::api`, `identidade::api` |
 
 As dependências refletem o diagrama C4 vigente. Qualquer nova dependência deve ser justificada, adicionada explicitamente ao módulo e validada no build.
 

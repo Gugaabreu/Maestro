@@ -1,0 +1,104 @@
+openapi: 3.1.0
+info:
+  title: Diagnóstico de processos sintéticos
+  version: 1.0.0
+security: [{ bearerAuth: [] }]
+paths:
+  /api/v1/empresas/{empresaId}/processos/{processoId}/diagnostico:
+    get:
+      summary: Consulta o diagnóstico do processo de demonstração
+      description: |
+        Apenas TENANT_ADMIN na própria empresa marcada como sintética em homologação.
+        Usa a amostra completa da versão publicada. Não aceita parâmetros de query ou filtros de data.
+        O BFF expõe /api/bff/dashboards/company-admin/process-opportunities para o processo PROC-001.
+      parameters:
+        - $ref: './perfis-ia-v1.yaml#/components/parameters/Empresa'
+        - name: processoId
+          in: path
+          required: true
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Diagnóstico, abstenção ou indisponibilidade explícita. Cache-Control no-store.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Resultado' }
+        '400':
+          description: Identificador inválido ou presença de parâmetros de query.
+        '401': { $ref: './perfis-ia-v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: './perfis-ia-v1.yaml#/components/responses/Forbidden' }
+        '404':
+          description: Rota desabilitada fora da homologação.
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Resultado:
+      type: object
+      required: [empresaId, processoId, processo, estado, fonte, evidencias, proposta]
+      properties:
+        empresaId: { type: string }
+        processoId: { type: string }
+        processo: { type: [string, 'null'] }
+        estado:
+          enum: [REPETICAO_PREDOMINANTE, REPETICAO_PARCIAL_COM_EXCECOES, REPETICAO_PARCIAL,
+                 DUPLA_CONFERENCIA_OBSERVADA, ROTA_EXCEPCIONAL_OBSERVADA, SEM_PADRAO_OBSERVADO,
+                 AMOSTRA_INSUFICIENTE, DADOS_INCOMPLETOS, INDISPONIVEL]
+        fonte:
+          oneOf:
+            - { $ref: '#/components/schemas/Fonte' }
+            - { type: 'null' }
+        evidencias:
+          oneOf:
+            - { $ref: '#/components/schemas/Evidencias' }
+            - { type: 'null' }
+        proposta:
+          oneOf:
+            - { $ref: '#/components/schemas/Proposta' }
+            - { type: 'null' }
+    Fonte:
+      type: object
+      required: [tipo, versao, sha256Eventos, versaoRegras, minimoCasos]
+      properties:
+        tipo: { const: SYNTHETIC_DEMONSTRATION }
+        versao: { type: string }
+        sha256Eventos: { type: string, pattern: '^[a-f0-9]{64}$' }
+        versaoRegras: { type: string }
+        minimoCasos: { type: integer, minimum: 1 }
+    Evidencias:
+      type: object
+      required: [casos, casosComSequenciaValida, casosComDuracaoValida, eventosIncompletos,
+                 atividadeRecorrente, casosComRepeticao, casosComRotaExcepcional, casosComDuplaConferencia, variantes]
+      properties:
+        casos: { type: integer, minimum: 0 }
+        casosComSequenciaValida: { type: integer, minimum: 0 }
+        casosComDuracaoValida: { type: integer, minimum: 0 }
+        eventosIncompletos: { type: integer, minimum: 0 }
+        atividadeRecorrente: { type: [string, 'null'] }
+        casosComRepeticao: { type: [integer, 'null'], minimum: 0 }
+        casosComRotaExcepcional: { type: [integer, 'null'], minimum: 0 }
+        casosComDuplaConferencia: { type: [integer, 'null'], minimum: 0 }
+        variantes:
+          type: array
+          items:
+            type: object
+            required: [casos, etapas]
+            properties:
+              casos: { type: integer, minimum: 1 }
+              etapas:
+                type: array
+                items:
+                  type: object
+                  required: [atividade, papel]
+                  properties:
+                    atividade: { type: string }
+                    papel: { type: string }
+    Proposta:
+      type: object
+      required: [acao, hipotese, experimento, metrica, restricao]
+      properties:
+        acao: { type: string }
+        hipotese: { type: string }
+        experimento: { type: string }
+        metrica: { type: string }
+        restricao: { type: string }
