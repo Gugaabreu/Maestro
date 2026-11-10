@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.YearMonth;
 import java.util.List;
 
-/** Tool and model call totals for the authenticated collaborator only. */
+/** Tool and model call totals for the authenticated employee's own usage. */
 @RestController
 @RequestMapping("/api/v1/empresas/{empresaId}/meu-uso/ferramentas-modelos")
 public class FerramentasModelosColaboradorController {
@@ -36,7 +36,7 @@ public class FerramentasModelosColaboradorController {
         if (!FormatoIdentificador.valido(empresaId, 64) || inicio.isAfter(fim) || inicio.plusMonths(5).isBefore(fim)) {
             throw new ConsultaMetricasSegurancaInvalidaException("Empresa ou período inválido.");
         }
-        var contexto = escopo.exigirConsultaMetricas(empresaId);
+        var contexto = escopo.exigirConsultaUsoPessoal(empresaId);
         if (contexto.funcionarioId() == null) throw new AcessoEmpresaNegadoException();
         var resultado = jdbc.sql("""
                 SELECT t.ai_tool_id, t.tool_name, m.model_id, m.model_name,

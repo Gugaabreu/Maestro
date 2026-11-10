@@ -52,13 +52,27 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase,
                 consultaSolicitada.inicioInclusivo(), consultaSolicitada.fimExclusivo(),
                 consultaSolicitada.ferramentaId(), contexto.departamentoId(), contexto.funcionarioId()
         );
+        var resultado = calcular(empresaId, consultaEfetiva);
+        auditarConsultaPrivilegiada(contexto, empresaId);
+        return resultado;
+    }
+
+    @Override
+    public ResultadoMetricasMvp consultarMeuUso(String empresaId, ConsultaMetricasSeguranca consultaSolicitada) {
+        var contexto = escopo.exigirConsultaUsoPessoal(empresaId);
+        var consultaEfetiva = new ConsultaMetricasSeguranca(
+                consultaSolicitada.inicioInclusivo(), consultaSolicitada.fimExclusivo(), null, null,
+                contexto.funcionarioId()
+        );
+        return calcular(empresaId, consultaEfetiva);
+    }
+
+    private ResultadoMetricasMvp calcular(String empresaId, ConsultaMetricasSeguranca consultaEfetiva) {
         var resumo = repository.resumir(empresaId, consultaEfetiva);
         var utilidade = repository.resumirUtilidade(empresaId, consultaEfetiva);
         var resultadoSeguranca = seguranca.consultar(empresaId, consultaEfetiva);
-        var resultado = new ResultadoMetricasMvp(VERSAO, consultaEfetiva.inicioInclusivo(), consultaEfetiva.fimExclusivo(),
+        return new ResultadoMetricasMvp(VERSAO, consultaEfetiva.inicioInclusivo(), consultaEfetiva.fimExclusivo(),
                 metricas(resumo, resultadoSeguranca, utilidade, consultaEfetiva));
-        auditarConsultaPrivilegiada(contexto, empresaId);
-        return resultado;
     }
 
     @Override

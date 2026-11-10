@@ -56,7 +56,8 @@ function ChangeTracks({ data }: { data: DashboardData }) {
       const Icon = definition.icon;
       const valuesAvailable = conclusive(current) && conclusive(previous);
       const priorPosition = valuesAvailable ? 25 : 48;
-      const currentPosition = valuesAvailable ? Math.min(82, Math.max(18, 50 + Math.sign(current.valor - previous.valor) * Math.min(30, Math.abs(current.valor - previous.valor) / Math.max(1, Math.abs(previous.valor)) * 50))) : 52;
+      const currentPosition = valuesAvailable ? Math.min(82, Math.max(18, 50 + Math.sign(current.valor - previous.valor)
+        * Math.min(30, Math.abs(current.valor - previous.valor) / Math.max(1, Math.abs(previous.valor)) * 50))) : 52;
       return <div key={definition.id} className="grid gap-4 py-5 sm:grid-cols-[150px_1fr] sm:items-center sm:gap-6">
         <div><strong className="flex items-center gap-2 text-sm text-maestro-navy"><Icon size={16} className="text-maestro-teal" aria-hidden="true"/>{definition.name}</strong><span className="mt-1 block text-xs text-slate-500">{delta.text}</span></div>
         <div className="relative mx-3 h-14" role="img" aria-label={`${definition.name}: anterior ${format(previous, definition.unit)}, atual ${format(current, definition.unit)}`}>
