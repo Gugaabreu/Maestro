@@ -1,7 +1,7 @@
 import { DashboardRequestError } from './getDashboard.js';
 import { dashboardPeriodRanges } from '../domain/dashboardPeriod.js';
 
-export function createGetAiProfiles(api, { now, mode }) {
+export function createGetAiProfiles(api, { now, mode, recommendations = false }) {
   return async function getAiProfiles({ searchParams, authorization }) {
     if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) {
       throw new DashboardRequestError('Autenticação obrigatória.', 401);
@@ -22,6 +22,9 @@ export function createGetAiProfiles(api, { now, mode }) {
     }
     const period = searchParams.get('period')
       ?? dashboardPeriodRanges('MONTHLY', now()).current.inicio.slice(0, 10);
-    return api.getAiProfiles({ authorization, companyId, period, own: mode === 'collaborator' });
+    const consulta = { authorization, companyId, period, own: mode === 'collaborator' };
+    return recommendations
+      ? api.getAiRecommendations({ ...consulta, manager: mode === 'manager' })
+      : api.getAiProfiles(consulta);
   };
 }

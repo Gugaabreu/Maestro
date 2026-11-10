@@ -1,10 +1,14 @@
 package espm.qsoftaigovernance.dashboards;
 
 import espm.qsoftaigovernance.dashboards.application.internal.ConsultarPerfisIaService;
+import espm.qsoftaigovernance.dashboards.application.internal.ConsultarRecomendacoesIaService;
+import espm.qsoftaigovernance.dashboards.application.internal.PublicarRecomendacoesIaLote;
 import espm.qsoftaigovernance.dashboards.application.spi.PerfisIaRepository;
+import espm.qsoftaigovernance.dashboards.application.spi.RecomendacoesIaRepository;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.identidade.application.PapelAcesso;
 import espm.qsoftaigovernance.identidade.application.spi.TokenProvider;
+import espm.qsoftaigovernance.metricas.application.ConsultarEvidenciaFinOpsLote;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -28,6 +32,7 @@ import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -47,6 +52,7 @@ class PerfisIaEndpointTests {
     @Autowired private TokenProvider tokens;
     @Autowired private Clock clock;
     @Autowired private PerfisIaRepository repository;
+    @Autowired private PublicarRecomendacoesIaLote recomendacoes;
 
     @BeforeAll
     void dados() {
@@ -73,11 +79,182 @@ class PerfisIaEndpointTests {
             criarPessoa("C01", "C01-DEP", pessoa, null);
             snapshot(pessoa, "C01-DEP", "2025-04-01", "P01");
         }
-        criarPessoa("C01", "C01-OUT", "COLEGA", null);
+        criarPessoa("C01", "C01-OUT", "COLEGA", PapelAcesso.COLLABORATOR);
         snapshot("COLEGA", "C01-OUT", "2025-04-01", "P02");
         snapshot("COLEGA", "C01-OUT", "2025-02-01", "P02");
         criarPessoa("C01", "C01-OUT", "TRANSFERIDO", null);
         snapshot("TRANSFERIDO", "C01-DEP", "2025-04-01", "P02");
+        jdbc.update("INSERT INTO ai_tools VALUES ('SUI315', 'Ferramenta piloto', 'Provedor', 'Teste', 'Plano')");
+        jdbc.update("""
+                INSERT INTO approved_ai_tools (company_id, ai_tool_id, approval_status, approval_date)
+                VALUES ('C01', 'SUI315', 'Aprovado', DATE '2024-01-01')
+                """);
+        for (var depto : new String[]{"C01-DEP", "C01-OUT"}) {
+            jdbc.update("""
+                    INSERT INTO approved_ai_tool_departments (approved_ai_tool_id, company_id, department_id)
+                    SELECT approved_ai_tool_id, company_id, ? FROM approved_ai_tools
+                    WHERE company_id = 'C01' AND ai_tool_id = 'SUI315'
+                    """, depto);
+        }
+        jdbc.update("""
+                INSERT INTO ai_models (model_id, ai_tool_id, model_name, model_family)
+                VALUES ('SUI315-M', 'SUI315', 'Modelo piloto', 'Teste')
+                """);
+        faturamento("SUI315-ABR", "2025-04-01", null, "USD");
+        faturamento("SUI315-OUT", "2025-10-01", "SUI315-M", "USD");
+        faturamento("SUI315-NOV", "2025-11-01", null, "BRL");
+    }
+
+    @Test
+    void publicaOrdemPersonalizadaEReferenciaSemMlSemDuplicar() throws Exception {
+        var periodo = LocalDate.parse("2025-04-01");
+        recomendacoes.publicar(periodo);
+        assertThat(recomendacoes.publicar(periodo)).isZero();
+        var p01 = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token("C01-COL", "C01", PapelAcesso.COLLABORATOR)).body());
+        var p02 = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token("COLEGA", "C01", PapelAcesso.COLLABORATOR)).body());
+        assertThat(p01.at("/acoes/0/regra_id").asString()).isEqualTo("EXPLORAR_CATALOGO_APROVADO");
+        assertThat(p01.at("/acoes/0/profile_id").asString()).isEqualTo("P01");
+        assertThat(p02.at("/acoes/0/regra_id").asString()).isEqualTo("REVISAR_USO_PROPRIO");
+        assertThat(p02.at("/acoes/0/profile_id").asString()).isEqualTo("P02");
+        var persistido = jdbc.queryForObject("""
+                SELECT s.payload FROM ai_recommendation_snapshots s
+                JOIN ai_recommendation_batches b ON b.publication_id = s.publication_id
+                WHERE s.scope_id = 'C01-COL' AND s.scope_type = 'PESSOAL' AND b.period = DATE '2025-04-01'
+                ORDER BY s.publication_id DESC LIMIT 1
+                """, String.class);
+        assertThat(json.readTree(persistido).at("/referenciaSemMl/0").asString()).isEqualTo("REVISAR_USO_PROPRIO");
+        assertThat(p01.has("referenciaSemMl")).isFalse();
+    }
+
+    @Test
+    void revalidaCatalogoSemExcluirHistorico() throws Exception {
+        var periodo = LocalDate.parse("2025-04-01");
+        recomendacoes.publicar(periodo);
+        var token = token("C01-COL", "C01", PapelAcesso.COLLABORATOR);
+        jdbc.update("UPDATE approved_ai_tools SET approval_status = 'Bloqueado' WHERE ai_tool_id = 'SUI315'");
+        try {
+            var resposta = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token).body());
+            assertThat(resposta.path("acoes").size()).isOne();
+            assertThat(resposta.at("/acoes/0/regra_id").asString()).isEqualTo("REVISAR_USO_PROPRIO");
+            assertThat(resposta.at("/acoes/0/prioridade").asInt()).isOne();
+            var gerente = json.readTree(getRecomendacoes("C01", "agregadas" + ABRIL,
+                    token("GESTOR", "C01", PapelAcesso.MANAGER)).body());
+            assertThat(gerente.path("estado_ml").asString()).isEqualTo("SEM_ACAO_ELEGIVEL");
+            assertThat(gerente.path("acoes").size()).isZero();
+            assertThat(recomendacoes.publicar(periodo)).isPositive();
+            assertThat(recomendacoes.publicar(periodo)).isZero();
+        } finally {
+            jdbc.update("UPDATE approved_ai_tools SET approval_status = 'Aprovado' WHERE ai_tool_id = 'SUI315'");
+        }
+        var aposReaprovacao = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token).body());
+        assertThat(aposReaprovacao.path("acoes").size()).isOne();
+        assertThat(recomendacoes.publicar(periodo)).isPositive();
+        assertThat(json.readTree(getRecomendacoes("C01", "me" + ABRIL, token).body())
+                .at("/acoes/0/regra_id").asString()).isEqualTo("EXPLORAR_CATALOGO_APROVADO");
+    }
+
+    @Test
+    void transfereColaboradorSemExporCoorteAntigaNemOferecerCatalogoDeOutraArea() throws Exception {
+        recomendacoes.publicar(LocalDate.parse("2025-04-01"));
+        var gestor = token("GESTOR", "C01", PapelAcesso.MANAGER);
+        var pessoal = token("C01-COL", "C01", PapelAcesso.COLLABORATOR);
+        assertThat(json.readTree(getRecomendacoes("C01", "agregadas" + ABRIL, gestor).body())
+                .path("estado_ml").asString()).isEqualTo("DISPONIVEL");
+        jdbc.update("UPDATE employees SET department_id = 'C01-OUT' WHERE company_id = 'C01' AND employee_id = 'C01-COL'");
+        try {
+            var agregado = json.readTree(getRecomendacoes("C01", "agregadas" + ABRIL, gestor).body());
+            assertThat(agregado.path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+            assertThat(agregado.path("acoes").size()).isZero();
+            var proprio = json.readTree(getRecomendacoes("C01", "me" + ABRIL, pessoal).body());
+            assertThat(proprio.path("acoes").size()).isOne();
+            assertThat(proprio.at("/acoes/0/regra_id").asString()).isEqualTo("REVISAR_USO_PROPRIO");
+        } finally {
+            jdbc.update("UPDATE employees SET department_id = 'C01-DEP' WHERE company_id = 'C01' AND employee_id = 'C01-COL'");
+        }
+    }
+
+    @Test
+    void perfilInferidoComBaixoVolumeNaoGeraRecomendacao() throws Exception {
+        var periodo = LocalDate.parse("2025-05-01");
+        jdbc.update("""
+                INSERT INTO ai_usage_profile_snapshots VALUES
+                ('C01', 'C01-COL', 'C01-DEP', ?, 'sui376-kmeans-1.0.0', 'ELIGIBLE',
+                 'LOW_VOLUME_2_TO_4_REQUESTS', 'P01', 100, 2, 1)
+                """, periodo);
+        recomendacoes.publicar(periodo);
+        var jwt = token("C01-COL", "C01", PapelAcesso.COLLABORATOR);
+        var resposta = json.readTree(getRecomendacoes("C01", "me?period=2025-05-01", jwt).body());
+        assertThat(resposta.path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+        assertThat(resposta.path("acoes").size()).isZero();
+        assertThat(json.readTree(get("C01", "me?period=2025-05-01", jwt).body())
+                .at("/resultado/profile_id").asString()).isEqualTo("P01");
+    }
+
+    @Test
+    void rotinaOperacionalExigeTenantSinteticoEPeriodoCompleto() {
+        var periodo = LocalDate.parse("2025-04-01");
+        assertThatThrownBy(() -> recomendacoes.publicar(periodo.plusDays(1))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> recomendacoes.publicar(LocalDate.now(clock).withDayOfMonth(1)))
+                .isInstanceOf(IllegalArgumentException.class);
+        var semTenant = mock(RecomendacoesIaRepository.class);
+        var finOps = mock(ConsultarEvidenciaFinOpsLote.class);
+        var ambiente = new MockEnvironment();
+        ambiente.setActiveProfiles("homologacao");
+        var lote = new PublicarRecomendacoesIaLote(repository, semTenant, finOps, ambiente, clock);
+        assertThatThrownBy(() -> lote.publicar(periodo)).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(finOps);
+    }
+
+    @Test
+    void separaFinOpsPositivoZeroInconclusivoECoorteSuprimida() throws Exception {
+        recomendacoes.publicar(LocalDate.parse("2025-04-01"));
+        recomendacoes.publicar(LocalDate.parse("2025-03-01"));
+        recomendacoes.publicar(LocalDate.parse("2025-10-01"));
+        recomendacoes.publicar(LocalDate.parse("2025-11-01"));
+        var admin = token("ADMIN", "C01", PapelAcesso.TENANT_ADMIN);
+        var gestor = token("GESTOR", "C01", PapelAcesso.MANAGER);
+        var pessoal = token("C01-COL", "C01", PapelAcesso.COLLABORATOR);
+        var resultado = json.readTree(getRecomendacoes("C01", "agregadas" + ABRIL, admin).body());
+        assertThat(resultado.at("/acoes/0/origem").asString()).isEqualTo("ML");
+        assertThat(resultado.at("/acoes/1/origem").asString()).isEqualTo("DETERMINISTICA");
+        assertThat(resultado.at("/acoes/1/evidencias/0/chave").asString()).isEqualTo("MET-08");
+        assertThat(resultado.at("/acoes/1/evidencias/0/valor").asInt()).isEqualTo(100);
+        var zero = json.readTree(getRecomendacoes("C01", "agregadas?period=2025-10-01", admin).body());
+        assertThat(zero.path("estado_finops").asString()).isEqualTo("CONCLUSIVO");
+        assertThat(zero.path("acoes").size()).isZero();
+        var inconclusivo = json.readTree(getRecomendacoes("C01", "agregadas?period=2025-11-01", admin).body());
+        assertThat(inconclusivo.path("estado_finops").asString()).isEqualTo("INCONCLUSIVO");
+        assertThat(inconclusivo.path("acoes").size()).isZero();
+        var gerente = json.readTree(getRecomendacoes("C01", "agregadas" + MARCO, gestor).body());
+        assertThat(gerente.path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+        assertThat(gerente.has("estado_finops")).isFalse();
+        assertThat(gerente.path("acoes").size()).isZero();
+        assertThat(json.readTree(getRecomendacoes("C01", "me" + MARCO, pessoal).body())
+                .path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+        assertThat(json.readTree(getRecomendacoes("C01", "me?period=2025-01-01", pessoal).body())
+                .path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+    }
+
+    @Test
+    void bloqueiaTrocaDeEscopoNaApiDeRecomendacoes() throws Exception {
+        var pessoal = token("C01-COL", "C01", PapelAcesso.COLLABORATOR);
+        var gestor = token("GESTOR", "C01", PapelAcesso.MANAGER);
+        assertThat(getRecomendacoes("C01", "me" + ABRIL, null).statusCode()).isEqualTo(401);
+        assertThat(getRecomendacoes("OUTRA", "me" + ABRIL, pessoal).statusCode()).isEqualTo(403);
+        assertThat(getRecomendacoes("C01", "me" + ABRIL, gestor).statusCode()).isEqualTo(403);
+        assertThat(getRecomendacoes("C01", "agregadas" + ABRIL, pessoal).statusCode()).isEqualTo(403);
+        assertThat(getRecomendacoes("C01", "agregadas" + ABRIL + "&departmentId=C01-OUT", gestor).statusCode()).isEqualTo(400);
+        var plataforma = token("PLATFORM-SUI377", null, PapelAcesso.PLATFORM_ADMIN);
+        assertThat(json.readTree(getRecomendacoes("OUTRA", "agregadas" + ABRIL, plataforma).body())
+                .path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+    }
+
+    private void faturamento(String id, String mes, String modelo, String moeda) {
+        jdbc.update("""
+                INSERT INTO ai_billing (billing_id, company_id, billing_month, provider, ai_tool_id, model_id,
+                                        usage_quantity, total_cost, currency)
+                VALUES (?, 'C01', ?, 'Provedor', 'SUI315', ?, 1, 100, ?)
+                """, id, LocalDate.parse(mes), modelo, moeda);
     }
 
     @Test
@@ -170,6 +347,14 @@ class PerfisIaEndpointTests {
         var service = new ConsultarPerfisIaService(repository, escopo, (usuario, empresa, origem) -> { }, ambiente);
         assertThat(repository.consultar("C01", "C01-COL", periodo)).isPresent();
         assertThat(service.consultarProprio("C01", periodo).resultado()).isNull();
+        var snapshots = mock(RecomendacoesIaRepository.class);
+        var finOps = mock(ConsultarEvidenciaFinOpsLote.class);
+        var lote = new PublicarRecomendacoesIaLote(repository, snapshots, finOps, ambiente, clock);
+        assertThatThrownBy(() -> lote.publicar(periodo)).isInstanceOf(IllegalStateException.class);
+        var consulta = new ConsultarRecomendacoesIaService(snapshots, repository, escopo,
+                (usuario, empresa, origem) -> { }, ambiente, clock);
+        assertThat(consulta.consultar("C01", periodo, true).estadoMl().name()).isEqualTo("INDISPONIVEL");
+        verifyNoInteractions(snapshots, finOps);
     }
 
     private void criarDepartamento(String empresa, String departamento) {
@@ -203,7 +388,15 @@ class PerfisIaEndpointTests {
     }
 
     private HttpResponse<String> get(String empresa, String rota, String token) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + porta + "/api/v1/empresas/" + empresa + "/perfis-ia/" + rota));
+        return get(empresa, "perfis-ia", rota, token);
+    }
+
+    private HttpResponse<String> getRecomendacoes(String empresa, String rota, String token) throws Exception {
+        return get(empresa, "recomendacoes-ia", rota, token);
+    }
+
+    private HttpResponse<String> get(String empresa, String recurso, String rota, String token) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + porta + "/api/v1/empresas/" + empresa + "/" + recurso + "/" + rota));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }

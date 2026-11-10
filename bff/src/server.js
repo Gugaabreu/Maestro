@@ -56,8 +56,12 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
   for (const path of DASHBOARD_PATHS) {
+    const mode = path.split('/').at(-1);
     dashboardQueries.set(`${path}/ai-profiles`, createGetAiProfiles(apiClient, {
-      now: dashboardNow, mode: path.split('/').at(-1),
+      now: dashboardNow, mode,
+    }));
+    dashboardQueries.set(`${path}/ai-recommendations`, createGetAiProfiles(apiClient, {
+      now: dashboardNow, mode, recommendations: true,
     }));
   }
   const dashboardFilterQueries = new Map(DASHBOARD_PATHS.map((path) => [`${path}/filters`, createGetDashboardFilterOptions(apiClient, {

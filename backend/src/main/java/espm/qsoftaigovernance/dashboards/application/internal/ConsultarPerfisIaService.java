@@ -59,7 +59,7 @@ public class ConsultarPerfisIaService implements ConsultarPerfisIaUseCase {
         return DEMO_COMPANY.equals(empresa) && ambiente.matchesProfiles("homologacao");
     }
 
-    private static List<Grupo> distribuir(List<Contagem> contagens) {
+    static List<Grupo> distribuir(List<Contagem> contagens) {
         if (contagens.isEmpty()) return null;
         long primeiro = contar(contagens, "P01");
         long segundo = contar(contagens, "P02");
