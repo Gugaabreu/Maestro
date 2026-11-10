@@ -138,8 +138,8 @@ function query(period: DashboardPeriod, departmentId?: string, referenceMonth?: 
   return params.toString();
 }
 
-export function getManagerRanking(period: DashboardPeriod, signal?: AbortSignal) {
-  return apiRequest<DepartmentRanking>(`/api/bff/ranking/manager?${query(period)}`, { signal, parseResponse: parseRankingResponse });
+export function getManagerRanking(period: DashboardPeriod, signal?: AbortSignal, referenceMonth?: string) {
+  return apiRequest<DepartmentRanking>(`/api/bff/ranking/manager?${query(period, undefined, referenceMonth)}`, { signal, parseResponse: parseRankingResponse });
 }
 
 export function getCompanyAdminRanking(period: DashboardPeriod, departmentId: string, signal?: AbortSignal, referenceMonth?: string) {

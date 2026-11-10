@@ -148,6 +148,22 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     @Override
+    public ContextoAvaliacaoUtilidade exigirAvaliacaoUtilidade() {
+        var jwt = token();
+        var empresaId = jwt.getClaimAsString("company_id");
+        var papeis = jwt.getClaimAsStringList("roles");
+        var autorizado = empresaId != null
+                && possuiPapel(papeis, PapelAcesso.COLLABORATOR)
+                && usuarios.consultar(empresaId, jwt.getSubject())
+                .filter(usuario -> usuario.ativo() && usuario.perfil() == PapelAcesso.COLLABORATOR)
+                .isPresent();
+        if (!autorizado) {
+            throw negar(jwt, new AcessoEmpresaNegadoException(), "usage-feedback-scope");
+        }
+        return new ContextoAvaliacaoUtilidade(empresaId, jwt.getSubject());
+    }
+
+    @Override
     public ContextoMetricas exigirConsultaMetricas(String empresaId, String departamentoSolicitado) {
         var contexto = exigirConsultaMetricas(empresaId);
         if (departamentoSolicitado == null) return contexto;
@@ -166,6 +182,33 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
             );
         }
         return contexto;
+    }
+
+    @Override
+    public ContextoUsoPessoal exigirConsultaUsoPessoal(String empresaId) {
+        var jwt = token();
+        var usuario = usuarioAtivoDaEmpresa(jwt, empresaId);
+        return switch (usuario.perfil()) {
+            case MANAGER -> {
+                var gerente = gerencia.consultar(empresaId, jwt.getSubject())
+                        .filter(item -> item.funcionario().ativo())
+                        .orElseThrow(() -> negarMetricas(
+                                jwt, empresaId, new AcessoEmpresaNegadoException(), "personal-usage-manager-scope"
+                        ));
+                yield new ContextoUsoPessoal(gerente.funcionario().id(), gerente.funcionario().departamento().id());
+            }
+            case COLLABORATOR -> {
+                var colaborador = estrutura.consultarColaborador(empresaId, jwt.getSubject())
+                        .filter(EstruturaOrganizacionalUseCase.Colaborador::ativo)
+                        .orElseThrow(() -> negarMetricas(
+                                jwt, empresaId, new AcessoEmpresaNegadoException(), "personal-usage-collaborator-scope"
+                        ));
+                yield new ContextoUsoPessoal(colaborador.id(), colaborador.departamento().id());
+            }
+            default -> throw negarMetricas(
+                    jwt, empresaId, new AcessoEmpresaNegadoException(), "personal-usage-scope"
+            );
+        };
     }
 
     @Override

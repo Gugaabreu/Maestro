@@ -11,13 +11,18 @@ import { AdminDashboard } from '../pages/admin/AdminDashboard';
 import { JobRolesPage } from '../pages/admin/JobRolesPage';
 import { RankingWeightsPage } from '../pages/admin/RankingWeightsPage';
 import { AdminMetricsPage } from '../pages/admin/AdminMetricsPage';
+import { AdminAnalyticsDashboard } from '../pages/admin/AdminAnalyticsDashboard';
 import { DepartmentsPage } from '../pages/admin/DepartmentsPage';
 import { ImportsPage } from '../pages/admin/ImportsPage';
 import { PeopleAccessPage } from '../pages/admin/PeopleAccessPage';
 import { FinOpsAlertsPage } from '../pages/admin/FinOpsAlertsPage';
+import { ProcessOpportunitiesPage } from '../pages/admin/ProcessOpportunitiesPage';
 import { CompaniesPage } from '../pages/admin/CompaniesPage';
 import { CollaboratorDashboard } from '../pages/collaborator/CollaboratorDashboard';
+import { CollaboratorUsageDetails } from '../pages/collaborator/CollaboratorUsageDetails';
 import { ManagerDashboard } from '../pages/manager/ManagerDashboard';
+import { ManagerUsageDetails } from '../pages/manager/ManagerUsageDetails';
+import { ManagerMyUsage } from '../pages/manager/ManagerMyUsage';
 import { useAuthStore } from '../store/authStore';
 import { dashboardPathByRole } from '../types/auth';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -42,6 +47,8 @@ export function AppRoutes() {
         element={<RoleRoute allowedRoles={['ADMIN']}><AdminDashboard /></RoleRoute>}
       />
       <Route path="/admin/metricas" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><AdminMetricsPage /></RoleRoute>} />
+      <Route path="/admin/dashboard" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><AdminAnalyticsDashboard /></RoleRoute>} />
+      <Route path="/admin/oportunidades-processos" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><ProcessOpportunitiesPage /></RoleRoute>} />
       <Route
         path="/admin/pessoas"
         element={<RoleRoute allowedRoles={['ADMIN']}><PeopleAccessPage /></RoleRoute>}
@@ -70,9 +77,21 @@ export function AppRoutes() {
         path="/gestor/dashboard"
         element={<RoleRoute allowedRoles={['MANAGER']}><ManagerDashboard /></RoleRoute>}
       />
+        <Route
+          path="/gestor/detalhes-de-uso"
+          element={<RoleRoute allowedRoles={['MANAGER']}><ManagerUsageDetails /></RoleRoute>}
+        />
+      <Route
+        path="/gestor/meu-uso"
+        element={<RoleRoute allowedRoles={['MANAGER']}><ManagerMyUsage /></RoleRoute>}
+      />
       <Route
         path="/colaborador/dashboard"
         element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorDashboard /></RoleRoute>}
+      />
+      <Route
+        path="/colaborador/detalhes-de-uso"
+        element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorUsageDetails /></RoleRoute>}
       />
       <Route
         path="/meu-perfil"

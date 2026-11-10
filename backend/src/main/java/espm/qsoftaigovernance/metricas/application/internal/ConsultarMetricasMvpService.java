@@ -4,6 +4,7 @@ import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiada
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
+import espm.qsoftaigovernance.metricas.application.ConsultarEvidenciaFinOpsLote;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasSegurancaUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp.Cobertura;
@@ -16,12 +17,16 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalTime;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
-public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase {
-    private static final String VERSAO = "1.0-rc6";
+public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase, ConsultarEvidenciaFinOpsLote {
+    private static final String VERSAO = "1.0-rc7";
     private static final BigDecimal CEM = BigDecimal.valueOf(100);
+    private static final BigDecimal COBERTURA_MINIMA_UTILIDADE = BigDecimal.valueOf(20);
+    private static final int AMOSTRA_MINIMA_AGREGADA = 10;
+    private static final int AMOSTRA_MINIMA_COLABORADOR = 5;
     private static final int ESCALA = 8;
     private final MetricasMvpRepository repository;
     private final ConsultarMetricasSegurancaUseCase seguranca;
@@ -47,12 +52,36 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase 
                 consultaSolicitada.inicioInclusivo(), consultaSolicitada.fimExclusivo(),
                 consultaSolicitada.ferramentaId(), contexto.departamentoId(), contexto.funcionarioId()
         );
-        var resumo = repository.resumir(empresaId, consultaEfetiva);
-        var resultadoSeguranca = seguranca.consultar(empresaId, consultaEfetiva);
-        var resultado = new ResultadoMetricasMvp(VERSAO, consultaEfetiva.inicioInclusivo(), consultaEfetiva.fimExclusivo(),
-                metricas(resumo, resultadoSeguranca, consultaEfetiva));
+        var resultado = calcular(empresaId, consultaEfetiva);
         auditarConsultaPrivilegiada(contexto, empresaId);
         return resultado;
+    }
+
+    @Override
+    public ResultadoMetricasMvp consultarMeuUso(String empresaId, ConsultaMetricasSeguranca consultaSolicitada) {
+        var contexto = escopo.exigirConsultaUsoPessoal(empresaId);
+        var consultaEfetiva = new ConsultaMetricasSeguranca(
+                consultaSolicitada.inicioInclusivo(), consultaSolicitada.fimExclusivo(), null, null,
+                contexto.funcionarioId()
+        );
+        return calcular(empresaId, consultaEfetiva);
+    }
+
+    private ResultadoMetricasMvp calcular(String empresaId, ConsultaMetricasSeguranca consultaEfetiva) {
+        var resumo = repository.resumir(empresaId, consultaEfetiva);
+        var utilidade = repository.resumirUtilidade(empresaId, consultaEfetiva);
+        var resultadoSeguranca = seguranca.consultar(empresaId, consultaEfetiva);
+        return new ResultadoMetricasMvp(VERSAO, consultaEfetiva.inicioInclusivo(), consultaEfetiva.fimExclusivo(),
+                metricas(resumo, resultadoSeguranca, utilidade, consultaEfetiva));
+    }
+
+    @Override
+    public ResultadoMetricasMvp consultarCustoSemModeloC01(LocalDate mesFinal) {
+        var inicio = mesFinal.minusMonths(2).atStartOfDay();
+        var fim = mesFinal.plusMonths(1).atStartOfDay();
+        var consulta = new ConsultaMetricasSeguranca(inicio, fim, null, null, null);
+        var custo = new ContextoCusto(repository.resumir("C01", consulta), consulta);
+        return new ResultadoMetricasMvp(VERSAO, inicio, fim, List.of(custoSemModelo(custo)));
     }
 
     private void auditarConsultaPrivilegiada(EscopoEmpresaUseCase.ContextoMetricas contexto, String empresaId) {
@@ -65,6 +94,7 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase 
 
     private static List<Metrica> metricas(MetricasMvpRepository.Resumo resumo,
                                            ResultadoMetricasSeguranca seguranca,
+                                           MetricasMvpRepository.ResumoUtilidade utilidade,
                                            ConsultaMetricasSeguranca consulta) {
         var coberturaUso = cobertura(resumo.chamadas(), resumo.chamadas(), "Fonte ai_usage_logs.");
         var custo = new ContextoCusto(resumo, consulta);
@@ -72,8 +102,27 @@ public class ConsultarMetricasMvpService implements ConsultarMetricasMvpUseCase 
                 chamadas(resumo, coberturaUso), usuariosAtivos(resumo), tokensPorChamada(resumo),
                 chamadasComSucesso(resumo), custoTotal(custo), custoPorChamada(custo),
                 orcamentoConsumido(custo), custoSemModelo(custo), daSeguranca(seguranca.met09()),
-                daSeguranca(seguranca.met10())
+                daSeguranca(seguranca.met10()), utilidadePercebida(utilidade, consulta)
         );
+    }
+
+    private static Metrica utilidadePercebida(
+            MetricasMvpRepository.ResumoUtilidade resumo, ConsultaMetricasSeguranca consulta
+    ) {
+        var percentualCobertura = percentual(resumo.registrosAvaliados(), resumo.registrosElegiveis());
+        var amostraMinima = consulta.funcionarioId() == null
+                ? AMOSTRA_MINIMA_AGREGADA : AMOSTRA_MINIMA_COLABORADOR;
+        var conclusiva = resumo.registrosAvaliados() >= amostraMinima
+                && percentualCobertura != null
+                && percentualCobertura.compareTo(COBERTURA_MINIMA_UTILIDADE) >= 0;
+        var cobertura = new Cobertura(resumo.registrosElegiveis(), resumo.registrosAvaliados(),
+                percentualCobertura, conclusiva,
+                "Registros bem-sucedidos com request_count > 0; mínimo de " + amostraMinima
+                        + " avaliações e 20% de cobertura. Período definido por occurred_at.");
+        var valor = conclusiva ? resumo.somaNotas().divide(
+                BigDecimal.valueOf(resumo.registrosAvaliados()), ESCALA, RoundingMode.HALF_UP) : null;
+        return new Metrica("MET-11", valor, "MEDIA_LIKERT_1_A_5",
+                conclusiva ? Estado.CONCLUSIVO : Estado.INCONCLUSIVO, cobertura);
     }
 
     private static Metrica chamadas(MetricasMvpRepository.Resumo resumo, Cobertura cobertura) {

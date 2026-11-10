@@ -1,0 +1,35 @@
+{
+  "contract_version": "1.0.0",
+  "scope": "internal_synthetic_batch_handoff_to_SUI-377",
+  "grain": ["company_id", "employee_id", "period"],
+  "period_semantics": "First day of the month ending the trailing three complete calendar months, as defined by SUI-374",
+  "assignment_files": [
+    "development_assignments.csv",
+    "evaluation_assignments.csv",
+    "panel_assignments.csv"
+  ],
+  "assignment_columns": {
+    "company_id": "string; required; tenant scope",
+    "employee_id": "string; required; local to company_id",
+    "period": "YYYY-MM-01; required",
+    "profile_status": "SUI-374 eligibility state; required",
+    "usage_evidence_band": "SUI-374 descriptive context; required",
+    "tokens_per_request_3m": "decimal; nullable only for ineligible rows",
+    "distinct_tools_3m": "integer; nullable only for ineligible rows",
+    "success_rate_3m": "decimal in [0,1]; nullable only for ineligible rows",
+    "model_version": "string; required",
+    "profile_id": "P01 or P02 for ELIGIBLE; null for every other profile_status"
+  },
+  "eligible_state": "ELIGIBLE",
+  "without_profile_states": [
+    "NO_OBSERVED_USAGE",
+    "INSUFFICIENT_HISTORY",
+    "EMPLOYMENT_STATUS_UNDATED"
+  ],
+  "company_distribution_file": "company_distribution.csv",
+  "company_distribution_grain": ["company_id", "period", "profile_id"],
+  "company_distribution_rule": "When eligible count is below 30, emit only one suppressed row with null profile and count/share fields",
+  "no_probability_or_confidence_field": true,
+  "release_scope": "SYNTHETIC_DEMONSTRATION_ONLY; artifact_manifest.json marks real-tenant validation INCONCLUSIVE",
+  "authorization": "No API or RBAC contract here; SUI-377 must derive company and employee scope from authenticated identity"
+}

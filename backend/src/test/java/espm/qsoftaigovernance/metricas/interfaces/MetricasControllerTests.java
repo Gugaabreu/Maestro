@@ -49,14 +49,15 @@ class MetricasControllerTests {
         var resposta = http.perform(get("/api/v1/empresas/EMP-1/metricas").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.formulaVersion").value("1.0-rc6"))
+                .andExpect(jsonPath("$.formulaVersion").value("1.0-rc7"))
                 .andExpect(jsonPath("$.periodo.inicioInclusivo").value("2026-07-01T00:00:00"))
                 .andExpect(jsonPath("$.periodo.fimExclusivo").value("2026-08-01T00:00:00"))
-                .andExpect(jsonPath("$.metricas.length()").value(10))
+                .andExpect(jsonPath("$.metricas.length()").value(11))
                 .andExpect(jsonPath("$.metricas[0].metricId").value("MET-01"))
                 .andExpect(jsonPath("$.metricas[0].regra").doesNotExist())
                 .andExpect(jsonPath("$.metricas[0].cobertura.total").value(10))
                 .andExpect(jsonPath("$.metricas[9].metricId").value("MET-10"))
+                .andExpect(jsonPath("$.metricas[10].metricId").value("MET-11"))
                 .andReturn();
 
         var consulta = ArgumentCaptor.forClass(espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca.class);
@@ -191,10 +192,10 @@ class MetricasControllerTests {
 
     private static ResultadoMetricasMvp resultado(ResultadoMetricasMvp.Cobertura cobertura,
                                                    ResultadoMetricasMvp.Estado estado, BigDecimal valor) {
-        var metricas = java.util.stream.IntStream.rangeClosed(1, 10)
+        var metricas = java.util.stream.IntStream.rangeClosed(1, 11)
                 .mapToObj(numero -> new ResultadoMetricasMvp.Metrica(String.format("MET-%02d", numero), valor,
                         "UNIDADE", estado, cobertura)).toList();
-        return new ResultadoMetricasMvp("1.0-rc6", LocalDateTime.of(2026, 7, 1, 0, 0),
+        return new ResultadoMetricasMvp("1.0-rc7", LocalDateTime.of(2026, 7, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 1, 0, 0), metricas);
     }
 }
