@@ -3,7 +3,7 @@ import type { ManagerUsageDetails } from '../../services/managerUsageDetails';
 
 const exact = new Intl.NumberFormat('pt-BR');
 const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
-type Day = { date: string; total: number | null; hours: ManagerUsageDetails['porHora'] };
+export type ManagerUsageDay = { date: string; total: number | null; hours: ManagerUsageDetails['porHora'] };
 type Box = { x: number; y: number; w: number; h: number };
 type Weighted<T> = { item: T; weight: number };
 
@@ -73,7 +73,39 @@ export function ManagerToolTreemap({ usage }: { usage: ManagerUsageDetails['mode
   </section>;
 }
 
-export function ManagerUsageCalendar({ days }: { days: Day[] }) {
+export function ManagerTokensTrend({ days }: { days: ManagerUsageDay[] }) {
+  const weeks: Array<{ start: string; end: string; value: number | null }> = [];
+  for (let index = 0; index < days.length; index += 7) {
+    const part = days.slice(index, index + 7);
+    weeks.push({ start: part[0].date, end: part[part.length - 1].date,
+      value: part.some((day) => day.total === null) ? null : part.reduce((sum, day) => sum + (day.total ?? 0), 0) });
+  }
+  const average = weeks.map((_, index) => {
+    const window = weeks.slice(Math.max(0, index - 2), index + 1);
+    return window.some((week) => week.value === null) ? null
+      : window.reduce((sum, week) => sum + (week.value ?? 0), 0) / window.length;
+  });
+  const ceiling = Math.ceil(Math.max(1, ...weeks.map((week) => week.value ?? 0), ...average.map((value) => value ?? 0)) * 1.12);
+  const left = 75; const right = 950; const top = 26; const bottom = 238;
+  const x = (index: number) => left + (index + 0.5) * (right - left) / Math.max(1, weeks.length);
+  const y = (value: number) => bottom - value / ceiling * (bottom - top);
+  const paths: string[] = []; let segment = '';
+  average.forEach((value, index) => {
+    if (value === null) { if (segment) paths.push(segment); segment = ''; }
+    else segment = segment ? `${segment} L ${x(index)} ${y(value)}` : `M ${x(index)} ${y(value)}`;
+  });
+  if (segment) paths.push(segment);
+  return <section className="mt-8"><h2 className="font-poppins text-2xl font-semibold text-maestro-navy">01. Tokens ao longo do tempo</h2>
+    <div className="mt-4 rounded-2xl bg-white p-5 sm:p-6"><div className="flex flex-wrap justify-between gap-3 text-sm text-slate-600"><span>Total de tokens por semana</span><span className="flex gap-4 text-xs"><span><i className="mr-2 inline-block h-2.5 w-2.5 rounded-sm bg-maestro-yellow"/>Tokens</span><span><i className="mr-2 inline-block w-5 border-t-2 border-maestro-teal align-middle"/>Média das últimas 3 semanas</span></span></div>
+      <div className="mt-5 overflow-x-auto"><svg className="h-auto min-w-[660px] w-full" viewBox="0 0 1000 285" role="img" aria-label={weeks.map((week) => `${week.start} a ${week.end}: ${week.value === null ? 'tokens incompletos' : `${exact.format(week.value)} tokens`}`).join('; ')}>
+        {[0, 0.5, 1].map((ratio) => <g key={ratio}><line x1={left} x2={right} y1={y(ceiling * ratio)} y2={y(ceiling * ratio)} stroke={ratio === 0 ? '#94a3b8' : '#e2e8f0'} strokeDasharray={ratio === 0 ? undefined : '4 5'}/><text x={left - 10} y={y(ceiling * ratio) + 4} textAnchor="end" fill="#64748b" fontSize="12">{compact.format(Math.round(ceiling * ratio))}</text></g>)}
+        {weeks.map((week, index) => <g key={week.start}>{week.value === null ? <text x={x(index)} y={bottom - 8} textAnchor="middle" fill="#b45309">—</text> : <rect x={x(index) - Math.min(17, 350 / weeks.length)} y={y(week.value)} width={Math.min(34, 700 / weeks.length)} height={bottom - y(week.value)} rx="3" fill="#ffbc11"><title>{week.start} a {week.end}: {exact.format(week.value)} tokens</title></rect>}{(weeks.length <= 13 || index % 2 === 0) && <text x={x(index)} y="263" textAnchor="middle" fill="#64748b" fontSize="11">{week.start.slice(8, 10)}/{week.start.slice(5, 7)}</text>}</g>)}
+        {paths.map((path, index) => <path key={index} d={path} fill="none" stroke="#0a837f" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>)}
+      </svg></div><p className="mt-2 text-xs text-slate-500">A linha mostra a média móvel de até três semanas, incluindo a semana atual.</p>
+    </div></section>;
+}
+
+export function ManagerUsageCalendar({ days }: { days: ManagerUsageDay[] }) {
   const [chosen, setChosen] = useState('');
   const selected = days.find((day) => day.date === chosen) ?? [...days].reverse().find((day) => day.hours.length > 0) ?? days[days.length - 1];
   const maximum = Math.max(1, ...days.map((day) => day.total ?? 0));
@@ -82,7 +114,7 @@ export function ManagerUsageCalendar({ days }: { days: Day[] }) {
   const maxHour = Math.max(1, ...hourly.map((item) => item?.tokens ?? 0));
 
   return <section aria-labelledby="manager-calendar-title" className="mt-9">
-    <h2 id="manager-calendar-title" className="font-poppins text-2xl font-semibold text-maestro-navy">04. Calendário de uso</h2>
+    <h2 id="manager-calendar-title" className="font-poppins text-2xl font-semibold text-maestro-navy">02. Calendário de uso</h2>
     <div className="mt-4 rounded-2xl bg-white p-5 sm:p-6">
       <p className="text-sm text-slate-600">Selecione um dia para ver em quais horários os tokens foram registrados.</p>
       <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{months.map((month) => {
@@ -112,6 +144,27 @@ export function ManagerUsageCalendar({ days }: { days: Day[] }) {
         </div>
         <p className="mt-2 text-xs text-slate-500">Os horários seguem os registros de uso salvos no sistema.</p>
       </div>}
+    </div>
+  </section>;
+}
+
+export function ManagerMonthlyCalls({ months, audience = 'equipe' }: {
+  months: Array<{ mes: string; chamadas: number }>;
+  audience?: 'equipe' | 'pessoais';
+}) {
+  const maximum = Math.max(1, ...months.map((month) => month.chamadas));
+  const ceiling = Math.ceil(maximum * 1.12);
+  const left = 70; const right = 950; const top = 24; const bottom = 222;
+  const x = (index: number) => left + (index + 0.5) * (right - left) / Math.max(1, months.length);
+  const y = (value: number) => bottom - value / ceiling * (bottom - top);
+  return <section aria-labelledby="manager-calls-title" className="mt-9">
+    <h2 id="manager-calls-title" className="font-poppins text-2xl font-semibold text-maestro-navy">04. {audience === 'pessoais' ? 'Suas chamadas ao longo do tempo' : 'Chamadas da equipe ao longo do tempo'}</h2>
+    <div className="mt-4 rounded-2xl bg-white p-5 sm:p-6">
+      <p className="text-sm text-slate-600">Quantidade de chamadas registradas em cada mês.</p>
+      <div className="mt-4 overflow-x-auto"><svg className="h-auto min-w-[560px] w-full" viewBox="0 0 1000 270" role="img" aria-label={months.map((month) => `${month.mes}: ${exact.format(month.chamadas)} chamadas`).join('; ')}>
+        {[0, 0.5, 1].map((ratio) => <g key={ratio}><line x1={left} x2={right} y1={y(ceiling * ratio)} y2={y(ceiling * ratio)} stroke={ratio === 0 ? '#94a3b8' : '#e2e8f0'} strokeDasharray={ratio === 0 ? undefined : '4 5'}/><text x={left - 10} y={y(ceiling * ratio) + 4} textAnchor="end" fill="#64748b" fontSize="12">{exact.format(Math.round(ceiling * ratio))}</text></g>)}
+        {months.map((month, index) => <g key={month.mes}><rect x={x(index) - 27} y={y(month.chamadas)} width="54" height={bottom - y(month.chamadas)} rx="5" fill="#ffbc11"><title>{month.mes}: {exact.format(month.chamadas)} chamadas</title></rect><text x={x(index)} y={Math.max(18, y(month.chamadas) - 8)} textAnchor="middle" fill="#52646b" fontSize="12" fontWeight="600">{exact.format(month.chamadas)}</text><text x={x(index)} y="251" textAnchor="middle" fill="#64748b" fontSize="13">{new Date(`${month.mes}-01T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace('.', '')}</text></g>)}
+      </svg></div>
     </div>
   </section>;
 }

@@ -74,6 +74,8 @@ public class JwtSecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/metricas")
                         .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.TENANT_ADMIN.name(),
                                 PapelAcesso.MANAGER.name(), PapelAcesso.COLLABORATOR.name())
+                        .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/metricas/meu-uso")
+                        .hasAnyRole(PapelAcesso.MANAGER.name(), PapelAcesso.COLLABORATOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/orcamento-executado")
                         .hasRole(PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/tokens-fora-politica")
@@ -83,11 +85,11 @@ public class JwtSecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/gastos-estimados-colaboradores")
                         .hasRole(PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/meu-uso/chamadas-mensais")
-                        .hasRole(PapelAcesso.COLLABORATOR.name())
+                        .hasAnyRole(PapelAcesso.MANAGER.name(), PapelAcesso.COLLABORATOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/meu-uso/ferramentas-modelos")
-                        .hasRole(PapelAcesso.COLLABORATOR.name())
+                        .hasAnyRole(PapelAcesso.MANAGER.name(), PapelAcesso.COLLABORATOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/meu-uso/tokens-por-hora")
-                        .hasRole(PapelAcesso.COLLABORATOR.name())
+                        .hasAnyRole(PapelAcesso.MANAGER.name(), PapelAcesso.COLLABORATOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/gerencia/detalhes-uso")
                         .hasRole(PapelAcesso.MANAGER.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/adocao-departamentos",
