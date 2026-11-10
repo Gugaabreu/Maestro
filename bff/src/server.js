@@ -277,8 +277,9 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
       const code = status === 401 ? 'UNAUTHORIZED'
         : status === 403 ? 'FORBIDDEN'
           : status === 400 ? 'INVALID_REQUEST'
-            : status === 503 ? 'UPSTREAM_UNAVAILABLE'
-              : 'DASHBOARD_ERROR';
+            : status === 404 ? 'NOT_FOUND'
+              : status === 503 ? 'UPSTREAM_UNAVAILABLE'
+                : 'DASHBOARD_ERROR';
       sendJson(response, status, { code, message: safeMessage });
     }
   };

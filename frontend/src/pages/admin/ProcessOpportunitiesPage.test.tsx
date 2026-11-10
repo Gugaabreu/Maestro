@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { ApiError } from '../../services/api';
 import { getProcessDiagnostic, type ProcessDiagnostic } from '../../services/processOpportunities';
 import { useAuthStore } from '../../store/authStore';
 import { ProcessOpportunitiesPage } from './ProcessOpportunitiesPage';
@@ -57,4 +58,18 @@ it('exibe a abstenção sem substituir contagens indisponíveis por zero', async
   fireEvent.click(screen.getByRole('button', { name: 'Ação proposta' }));
   expect(screen.getByText(/Nenhum experimento proposto/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Marcar para avaliação' })).not.toBeInTheDocument();
+});
+
+it.each([502, 503])('distingue erro HTTP %s de indisponibilidade do piloto', async (status) => {
+  vi.mocked(getProcessDiagnostic).mockRejectedValue(new ApiError('Falha na consulta', status));
+  render(<ProcessOpportunitiesPage />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o diagnóstico');
+  expect(screen.queryByRole('button', { name: 'Ação proposta' })).not.toBeInTheDocument();
+});
+
+it('mostra o piloto desabilitado sem apresentar erro de consulta', async () => {
+  vi.mocked(getProcessDiagnostic).mockRejectedValue(new ApiError('Recurso não encontrado.', 404));
+  render(<ProcessOpportunitiesPage />);
+  expect(await screen.findByText('Diagnóstico indisponível para esta empresa.')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

@@ -301,7 +301,7 @@ function projectAiProfiles(body, employeeId, companyId, period) {
 }
 
 export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, timeoutMs = 5000 }) {
-  async function getScopedDashboardSnapshot({ authorization, companyId, period, own }, path, project) {
+  async function getScopedDashboardSnapshot({ authorization, companyId, period, own, preserveNotFound }, path, project) {
       const expectedCompany = companyId ?? companyIdFromBearer(authorization);
       // Confere a resposta em relação à sessão. A autenticação do JWT continua no backend.
       const expectedEmployee = own ? identityClaimFromBearer(authorization, 'sub') : null;
@@ -318,6 +318,9 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
       }
       if ([400, 401, 403].includes(response.status)) {
         throw new MetricsApiResponseError('A API de métricas recusou a consulta.', response.status);
+      }
+      if (preserveNotFound && response.status === 404) {
+        throw new MetricsApiResponseError('Recurso não encontrado.', 404);
       }
       if (!response.ok) throw new MetricsApiResponseError('Não foi possível carregar o dashboard.');
       try {
@@ -339,7 +342,7 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
     },
     getProcessDiagnostic(consulta) {
       const processId = 'PROC-001';
-      return getScopedDashboardSnapshot(consulta, `/processos/${processId}/diagnostico`,
+      return getScopedDashboardSnapshot({ ...consulta, preserveNotFound: true }, `/processos/${processId}/diagnostico`,
         (body, _employee, company) => projectProcessDiagnostic(body, company, processId));
     },
     async getDashboardFilterOptions({ authorization, companyId: requestedCompanyId }) {

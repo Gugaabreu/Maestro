@@ -6,28 +6,41 @@ import hashlib
 import io
 import json
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zipfile import ZipFile
 
 PREFIXO = "Sprints/Sprint4/SUI-378/"
 VERSAO = "1.1.0"
 FONTE = "SYNTHETIC_DEMONSTRATION"
+SHA256_MANIFESTO = "a740502b86b32316cc33097be8cf726965298e41b89c1599ea526a2be17dc8fa"
+LIMITE_ARQUIVO_BYTES = 1024 * 1024
 
 
 def sha256(dados):
     return hashlib.sha256(dados).hexdigest()
 
 
+def ler_entrada(pacote, nome):
+    with pacote.open(PREFIXO + nome) as entrada:
+        dados = entrada.read(LIMITE_ARQUIVO_BYTES + 1)
+    if len(dados) > LIMITE_ARQUIVO_BYTES:
+        raise ValueError(f"Arquivo do piloto acima do limite: {nome}")
+    return dados
+
+
 def ler_pacote(caminho):
     with ZipFile(caminho) as pacote:
-        manifesto = json.loads(pacote.read(PREFIXO + "output/manifest.json"))
+        manifesto_bytes = ler_entrada(pacote, "output/manifest.json")
+        if sha256(manifesto_bytes) != SHA256_MANIFESTO:
+            raise ValueError("Manifesto diferente da versão aprovada para o piloto.")
+        manifesto = json.loads(manifesto_bytes)
         if (manifesto["dataset_version"] != VERSAO or manifesto["source_type"] != FONTE
                 or manifesto["personal_data_included"] is not False):
             raise ValueError("O piloto exige o pacote sintético SUI-378 v1.1.0.")
 
         def verificado(nome, grupo):
-            dados = pacote.read(PREFIXO + nome)
+            dados = ler_entrada(pacote, nome)
             chave = Path(nome).name if grupo == "outputs" else nome
             if sha256(dados) != manifesto[grupo][chave]:
                 raise ValueError(f"Arquivo incompatível com o manifesto: {nome}")
@@ -52,6 +65,17 @@ def instante(valor):
     return resultado
 
 
+def duracao_evento(inicio, fim, valor):
+    registrado = int(valor) if valor else None
+    if inicio is None or fim is None:
+        if registrado is not None:
+            raise ValueError("Duração incompatível com os timestamps.")
+        return None
+    if registrado is None or registrado < 0 or fim - inicio != timedelta(seconds=registrado):
+        raise ValueError("Duração incompatível com os timestamps.")
+    return registrado
+
+
 def montar(plano, catalogo, eventos):
     minimo = plano["minimum_cases_for_analysis"]
     processos = {}
@@ -71,10 +95,7 @@ def montar(plano, catalogo, eventos):
         if caso["particao"] != particao:
             raise ValueError("Caso presente em mais de uma partição.")
         inicio, fim = instante(linha["timestamp_start"]), instante(linha["timestamp_end"])
-        duracao = int((fim - inicio).total_seconds()) if inicio is not None and fim is not None else None
-        registrado = int(linha["duration_seconds"]) if linha["duration_seconds"] else None
-        if duracao != registrado or (duracao is not None and duracao < 0):
-            raise ValueError("Duração incompatível com os timestamps.")
+        duracao = duracao_evento(inicio, fim, linha["duration_seconds"])
         ordem = int(linha["sequence"])
         papel = linha["actor_role"]
         if not papel.strip():
