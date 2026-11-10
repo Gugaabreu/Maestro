@@ -45,19 +45,26 @@ public class ChamadasMensaisColaboradorController {
         var inicioPeriodo = inicio.atDay(1).atStartOfDay();
         var fimPeriodo = fim.plusMonths(1).atDay(1).atStartOfDay();
         var porMes = jdbc.sql("""
-                SELECT TO_CHAR(DATE_TRUNC('month', occurred_at), 'YYYY-MM') AS mes,
+                WITH usos AS (
+                    SELECT CAST(EXTRACT(YEAR FROM occurred_at) AS INTEGER) AS ano,
+                           CAST(EXTRACT(MONTH FROM occurred_at) AS INTEGER) AS mes,
+                           request_count
+                    FROM ai_usage_logs
+                    WHERE company_id = :empresa AND employee_id = :colaborador
+                      AND occurred_at >= :inicio AND occurred_at < :fim
+                )
+                SELECT ano, mes,
                        COALESCE(SUM(request_count), 0) AS chamadas
-                FROM ai_usage_logs
-                WHERE company_id = :empresa AND employee_id = :colaborador
-                  AND occurred_at >= :inicio AND occurred_at < :fim
-                GROUP BY DATE_TRUNC('month', occurred_at)
-                ORDER BY DATE_TRUNC('month', occurred_at)
+                FROM usos
+                GROUP BY ano, mes
+                ORDER BY ano, mes
                 """)
                 .param("empresa", empresaId)
                 .param("colaborador", contexto.funcionarioId())
                 .param("inicio", inicioPeriodo)
                 .param("fim", fimPeriodo)
-                .query((rs, row) -> Map.entry(YearMonth.parse(rs.getString("mes")), rs.getLong("chamadas")))
+                .query((rs, row) -> Map.entry(YearMonth.of(rs.getInt("ano"), rs.getInt("mes")),
+                        rs.getLong("chamadas")))
                 .list();
         Map<YearMonth, Long> chamadasPorMes = new HashMap<>();
         porMes.forEach(entry -> chamadasPorMes.put(entry.getKey(), entry.getValue()));
