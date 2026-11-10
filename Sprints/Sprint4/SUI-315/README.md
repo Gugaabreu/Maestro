@@ -1,6 +1,6 @@
 # SUI-315 Recomendações para a retrospectiva de uso de IA
 
-As regras do catálogo piloto são versionadas como `sui315-piloto-1.0.0`. A inferência vem dos registros publicados pela SUI-377 com o artefato sintético da SUI-376. A API não realiza treinamento nem classificação.
+As regras do catálogo piloto são versionadas como `sui315-piloto-1.0.1`. A inferência vem dos registros publicados pela SUI-377 com o artefato sintético da SUI-376. A API não realiza treinamento nem classificação.
 
 ## Catálogo piloto
 
@@ -27,7 +27,7 @@ Aguarde a mensagem `Publicação SUI-315 concluída` antes de encerrar o process
 
 As rotas Spring e os DTOs estão no [OpenAPI](../../../backend/src/main/resources/static/openapi/recomendacoes-ia-v1.yaml). No BFF, use `GET /api/bff/dashboards/{collaborator|manager|company-admin|platform-admin}/ai-recommendations`. O parâmetro opcional `period` identifica o último mês completo da janela móvel de três meses, em UTC. A seleção `companyId` é exclusiva da rota BFF de plataforma. A MET-08 usa o cálculo oficial `1.0-rc7` e somente faturamento empresarial em USD. Ausência ou insuficiência é explícita. Zero válido não aciona revisão.
 
-Nas sugestões pessoais, a faixa `usage_evidence_band` indica o volume de uso observado. As sugestões agregadas exigem a amostra mínima da SUI-377 no recorte autorizado. A cobertura numérica do objeto `cobertura` corresponde ao faturamento disponível usado na MET-08.
+Nas sugestões pessoais, a faixa `usage_evidence_band` indica o volume de uso observado. Nas sugestões agregadas publicadas a partir do catálogo `1.0.1`, `eligible_count` informa o tamanho da amostra elegível da SUI-377 no recorte autorizado. A cobertura numérica do objeto `cobertura` corresponde ao faturamento disponível usado na MET-08. Ao ativar uma nova versão do modelo, republique as janelas do piloto. Até a republicação, as sugestões de ML de outra versão ficam indisponíveis e a revisão FinOps continua separada.
 
 ## Avaliação da personalização
 

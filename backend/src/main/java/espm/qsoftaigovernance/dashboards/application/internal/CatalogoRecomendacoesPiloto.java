@@ -15,7 +15,7 @@ import java.util.stream.IntStream;
 import static espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.MODEL_VERSION;
 
 final class CatalogoRecomendacoesPiloto {
-    private static final String VERSAO = "sui315-piloto-1.0.0";
+    private static final String VERSAO = "sui315-piloto-1.0.1";
     static final String REVISAR_USO = "REVISAR_USO_PROPRIO";
     static final String EXPLORAR = "EXPLORAR_CATALOGO_APROVADO";
     static final String ADOCAO = "REVISAR_ADOCAO_AGREGADA";
@@ -32,10 +32,12 @@ final class CatalogoRecomendacoesPiloto {
         if (!catalogoAprovado) {
             return new Snapshot(departamento, EstadoMl.DISPONIVEL, null, List.of(), ordenar(List.of(revisar)), List.of(REVISAR_USO));
         }
-        var explorar = ml(EXPLORAR, perfil.profileId(), "Explorar o catálogo de ferramentas aprovadas",
-                "Há ferramentas aprovadas para sua área. Explore o catálogo se quiser testar outras formas de uso.",
-                evidencias);
-        var acoes = "P01".equals(perfil.profileId()) ? List.of(explorar, revisar) : List.of(revisar, explorar);
+        var explorarPrimeiro = "P01".equals(perfil.profileId());
+        var motivo = explorarPrimeiro
+                ? "Seu perfil tem menor diversidade de ferramentas. Comece pelo catálogo aprovado para conhecer opções da sua área."
+                : "Há ferramentas aprovadas para sua área. Depois de revisar seu uso, consulte o catálogo se quiser conhecer outras opções.";
+        var explorar = ml(EXPLORAR, perfil.profileId(), "Explorar o catálogo de ferramentas aprovadas", motivo, evidencias);
+        var acoes = explorarPrimeiro ? List.of(explorar, revisar) : List.of(revisar, explorar);
         return new Snapshot(departamento, EstadoMl.DISPONIVEL, null, List.of(), ordenar(acoes), List.of(REVISAR_USO, EXPLORAR));
     }
 
@@ -93,8 +95,12 @@ final class CatalogoRecomendacoesPiloto {
     }
 
     private static List<Evidencia> evidenciasAgregadas(List<Grupo> grupos) {
-        return grupos.stream().map(grupo -> mlEvidencia("profile_share_" + grupo.profileId(), grupo.profileShare(), "PROPORCAO"))
-                .toList();
+        var evidencias = new ArrayList<Evidencia>();
+        evidencias.add(mlEvidencia("eligible_count", grupos.getFirst().eligibleCount(), "COLABORADORES"));
+        for (var grupo : grupos) {
+            evidencias.add(mlEvidencia("profile_share_" + grupo.profileId(), grupo.profileShare(), "PROPORCAO"));
+        }
+        return List.copyOf(evidencias);
     }
 
     private static Evidencia mlEvidencia(String chave, Object valor, String unidade) {

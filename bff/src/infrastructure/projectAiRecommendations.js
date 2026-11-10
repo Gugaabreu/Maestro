@@ -1,5 +1,5 @@
 const ML_EVIDENCE = new Set(['usage_evidence_band', 'tokens_per_request_3m', 'distinct_tools_3m', 'success_rate_3m']);
-const AGGREGATE_EVIDENCE = new Set(['profile_share_P01', 'profile_share_P02']);
+const AGGREGATE_EVIDENCE = new Set(['eligible_count', 'profile_share_P01', 'profile_share_P02']);
 const ML_STATES = ['DISPONIVEL', 'SEM_ACAO_ELEGIVEL', 'INDISPONIVEL'];
 
 function requireValid(ok) {
@@ -21,6 +21,9 @@ function projectEvidence(evidence, ml, personal) {
     requireValid(fonte === 'SUI-377' && (personal ? ML_EVIDENCE : AGGREGATE_EVIDENCE).has(chave)
       && (chave === 'usage_evidence_band' ? valor === 'FIVE_OR_MORE_REQUESTS' : Number.isFinite(valor))
       && cobertura === null);
+    if (chave === 'eligible_count') {
+      requireValid(Number.isSafeInteger(valor) && valor >= 30 && unidade === 'COLABORADORES');
+    }
     return { chave, fonte, valor, unidade, versao, cobertura: null };
   }
   requireValid(chave === 'MET-08' && fonte === 'ai_billing' && unidade === 'PERCENTUAL_CUSTO_SEM_MODELO'

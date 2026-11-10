@@ -45,3 +45,23 @@ test('sugestão financeira é preservada só no agregado empresarial e os campos
   const gestor = createGetAiProfiles(api, { now, mode: 'manager', recommendations: true });
   await assert.rejects(gestor(input), { status: 502 });
 });
+
+test('mantém o tamanho da amostra apenas quando é publicável no recorte agregado', async () => {
+  let size = 30;
+  const api = createMetricsApiClient({
+    baseUrl: 'http://backend.example',
+    fetchImplementation: async () => Response.json({ ...scope, department_id: 'D1', estado_ml: 'DISPONIVEL', acoes: [{
+      origem: 'ML', regra_id: 'REVISAR_ADOCAO_AGREGADA', regra_versao: 'sui315-piloto-1.0.1',
+      prioridade: 1, profile_id: null, model_version: 'sui376-kmeans-1.0.0', acao: 'Revisar adoção',
+      justificativa: 'Distribuição autorizada', limitacao: 'Demonstração sintética', evidencias: [{
+        chave: 'eligible_count', fonte: 'SUI-377', valor: size, unidade: 'COLABORADORES',
+        versao: 'sui376-kmeans-1.0.0', cobertura: null,
+      }],
+    }] }),
+  });
+  const gestor = createGetAiProfiles(api, { now, mode: 'manager', recommendations: true });
+  const input = { searchParams: new URLSearchParams(), authorization };
+  assert.equal((await gestor(input)).acoes[0].evidencias[0].valor, 30);
+  size = 29;
+  await assert.rejects(gestor(input), { status: 502 });
+});

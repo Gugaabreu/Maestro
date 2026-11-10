@@ -17,6 +17,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.MODEL_VERSION;
 import static espm.qsoftaigovernance.dashboards.application.internal.PublicarRecomendacoesIaLote.EMPRESA_DEMO;
 
 @Service
@@ -69,6 +70,8 @@ public class ConsultarRecomendacoesIaService implements ConsultarRecomendacoesIa
 
     private boolean perfilVigente(String empresa, LocalDate periodo, ContextoMetricas contexto, Snapshot snapshot) {
         if (snapshot.estado() == EstadoMl.INDISPONIVEL) return false;
+        if (snapshot.acoes().stream().anyMatch(acao -> acao.origem() == Origem.ML
+                && !MODEL_VERSION.equals(acao.modelVersion()))) return false;
         if (contexto.funcionarioId() != null) {
             var perfil = perfis.consultar(empresa, contexto.funcionarioId(), periodo).orElse(null);
             return CatalogoRecomendacoesPiloto.elegivel(perfil) && snapshot.acoes().stream()
