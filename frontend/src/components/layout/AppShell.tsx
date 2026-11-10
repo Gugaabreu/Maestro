@@ -32,6 +32,7 @@ export function AppShell({ children, user }: AppShellProps) {
     (item.to !== '/admin/alertas-finops' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/metricas' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/dashboard' || user.accessRole === 'TENANT_ADMIN')
+    && (item.to !== '/admin/oportunidades-processos' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/pesos-ranking' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/empresas' || user.accessRole === 'PLATFORM_ADMIN')
     && (item.to !== '/admin/importacoes' || user.accessRole !== 'PLATFORM_ADMIN'),

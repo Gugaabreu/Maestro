@@ -65,6 +65,12 @@ class PerfisIaEndpointTests {
         criarDepartamento("C01", "C01-OUT");
         criarPessoa("C01", "C01-DEP", "GESTOR", PapelAcesso.MANAGER);
         criarPessoa("C01", "C01-DEP", "ADMIN", PapelAcesso.TENANT_ADMIN);
+        for (var empresa : new String[]{"C02", "C05", "C09"}) {
+            jdbc.update("INSERT INTO companies VALUES (?, ?, 'Tecnologia', 'Pequena', 50)", empresa, empresa);
+            criarDepartamento(empresa, empresa + "-DEP");
+            criarPessoa(empresa, empresa + "-DEP", empresa + "-ADMIN", PapelAcesso.TENANT_ADMIN);
+        }
+        jdbc.update("INSERT INTO demo_tenants VALUES ('C05', CURRENT_TIMESTAMP), ('C09', CURRENT_TIMESTAMP)");
         jdbc.update("""
                 INSERT INTO auth_users (user_id, company_id, email_normalized, full_name, password_hash, active, access_role)
                 VALUES ('PLATFORM-SUI377', NULL, 'platform-sui377@example.com', 'Admin global', 'fixture', TRUE, 'PLATFORM_ADMIN')
@@ -385,6 +391,45 @@ class PerfisIaEndpointTests {
                 (usuario, empresa, origem) -> { }, ambiente, clock);
         assertThat(consulta.consultar("C01", periodo, true).estadoMl().name()).isEqualTo("INDISPONIVEL");
         verifyNoInteractions(snapshots, finOps);
+    }
+
+    @Test
+    void diagnosticoAplicaEscopoECalculaTresCenariosDaBaseImportada() throws Exception {
+        var rota = "PROC-001/diagnostico";
+        var admin = token("ADMIN", "C01", PapelAcesso.TENANT_ADMIN);
+        var resposta = get("C01", "processos", rota, admin);
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.headers().firstValue("Cache-Control")).contains("no-store");
+        var repeticao = json.readTree(resposta.body());
+        assertThat(repeticao.path("estado").asString()).isEqualTo("REPETICAO_PREDOMINANTE");
+        assertThat(repeticao.at("/evidencias/casosComRepeticao").asInt()).isEqualTo(17);
+        assertThat(repeticao.at("/fonte/versao").asString()).isEqualTo("1.1.0");
+        assertThat(repeticao.hasNonNull("proposta")).isTrue();
+        assertThat(resposta.body()).doesNotContain("CASE-001", "EVT-C01");
+
+        var excecao = json.readTree(get("C05", "processos", rota,
+                token("C05-ADMIN", "C05", PapelAcesso.TENANT_ADMIN)).body());
+        assertThat(excecao.path("estado").asString()).isEqualTo("REPETICAO_PARCIAL_COM_EXCECOES");
+        assertThat(excecao.at("/evidencias/casosComRotaExcepcional").asInt()).isEqualTo(4);
+        var semAmostra = json.readTree(get("C09", "processos", rota,
+                token("C09-ADMIN", "C09", PapelAcesso.TENANT_ADMIN)).body());
+        assertThat(semAmostra.path("estado").asString()).isEqualTo("AMOSTRA_INSUFICIENTE");
+        assertThat(semAmostra.at("/evidencias/casos").asInt()).isEqualTo(3);
+        assertThat(semAmostra.at("/evidencias/casosComRepeticao").isNull()).isTrue();
+        assertThat(semAmostra.path("proposta").isNull()).isTrue();
+
+        assertThat(get("C05", "processos", rota, admin).statusCode()).isEqualTo(403);
+        assertThat(get("C01", "processos", rota, null).statusCode()).isEqualTo(401);
+        assertThat(get("C01", "processos", rota, token("GESTOR", "C01", PapelAcesso.MANAGER)).statusCode()).isEqualTo(403);
+        assertThat(get("C01", "processos", rota, token("C01-COL", "C01", PapelAcesso.COLLABORATOR)).statusCode()).isEqualTo(403);
+        assertThat(get("C01", "processos", rota, token("PLATFORM-SUI377", null, PapelAcesso.PLATFORM_ADMIN))
+                .statusCode()).isEqualTo(403);
+        assertThat(get("C01", "processos", rota + "?companyId=C05", admin).statusCode()).isEqualTo(400);
+        assertThat(json.readTree(get("C01", "processos", "PROC-002/diagnostico", admin).body()).path("estado").asString())
+                .isEqualTo("INDISPONIVEL");
+        assertThat(json.readTree(get("C02", "processos", rota,
+                token("C02-ADMIN", "C02", PapelAcesso.TENANT_ADMIN)).body()).path("estado").asString())
+                .isEqualTo("INDISPONIVEL");
     }
 
     private void criarDepartamento(String empresa, String departamento) {
