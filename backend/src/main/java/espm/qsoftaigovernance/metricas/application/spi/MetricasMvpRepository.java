@@ -8,6 +8,8 @@ import java.math.BigDecimal;
 public interface MetricasMvpRepository {
     Resumo resumir(String empresaId, ConsultaMetricasSeguranca consulta);
 
+    ResumoUtilidade resumirUtilidade(String empresaId, ConsultaMetricasSeguranca consulta);
+
     record Resumo(
             long chamadas, long chamadasComSucesso, long chamadasComStatus,
             BigDecimal tokensEntrada, BigDecimal tokensSaida, long chamadasComTokens,
@@ -15,4 +17,6 @@ public interface MetricasMvpRepository {
             long registrosFaturamento, long registrosFaturamentoUsd, BigDecimal custoUsd,
             BigDecimal custoSemModeloUsd, long registrosOrcamento, BigDecimal orcamentoUsd
     ) { }
+
+    record ResumoUtilidade(long registrosElegiveis, long registrosAvaliados, BigDecimal somaNotas) { }
 }

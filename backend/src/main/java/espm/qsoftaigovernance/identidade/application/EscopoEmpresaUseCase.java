@@ -39,6 +39,11 @@ public interface EscopoEmpresaUseCase {
         throw new AcessoEmpresaNegadoException();
     }
 
+    /** Resolve o colaborador autenticado, inclusive quando o próprio usuário possui papel de gestor. */
+    default ContextoUsoPessoal exigirConsultaUsoPessoal(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     /** Ranking só pode ser visto por gestão; colaboradores não recebem lista de colegas. */
     default ContextoMetricas exigirConsultaRanking(String empresaId, String departamentoSolicitado) {
         throw new AcessoEmpresaNegadoException();
@@ -46,6 +51,11 @@ public interface EscopoEmpresaUseCase {
 
     /** Pesos do ranking pertencem exclusivamente ao administrador da empresa. */
     default void exigirAdministracaoRanking(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
+    /** Identidade derivada do JWT para avaliar exclusivamente o próprio registro de uso. */
+    default ContextoAvaliacaoUtilidade exigirAvaliacaoUtilidade() {
         throw new AcessoEmpresaNegadoException();
     }
 
@@ -58,6 +68,10 @@ public interface EscopoEmpresaUseCase {
     }
 
     record ContextoAlertas(String usuarioId, String departamentoId) { }
+
+    record ContextoAvaliacaoUtilidade(String empresaId, String colaboradorId) { }
+
+    record ContextoUsoPessoal(String funcionarioId, String departamentoId) { }
 
     record ContextoMetricas(
             String funcionarioId,

@@ -19,12 +19,33 @@ as exceções públicas já documentadas.
 | Listar e consultar funcionários do departamento gerenciado | Negado | Negado | Negado | Permitido |
 | Consultar consumo de funcionário do departamento gerenciado | Negado | Negado | Negado | Permitido |
 | Consultar métricas | Permitido, por empresa alvo existente e com auditoria | Permitido, somente na empresa autenticada | Permitido, somente os próprios indicadores | Permitido, somente o departamento gerenciado |
+| Consultar o próprio uso individual | Negado | Negado | Permitido | Permitido |
 
 Token ausente ou inválido retorna `401`. Papel sem permissão retorna `403` antes da
 execução do caso de uso. Uma empresa diferente do claim `company_id` também retorna
 `403`. Para um `MANAGER`, departamento ou funcionário fora de seu escopo retorna `404`,
 evitando revelar a existência de recursos de outra área. Leituras retornam
 `Cache-Control: no-store`.
+
+## Uso individual do gestor e do colaborador
+
+As rotas abaixo usam a identidade autenticada como funcionário. O cliente não envia nem
+escolhe um `funcionarioId`; para gestores, o backend resolve o vínculo de funcionário
+do próprio gestor, sem alterar o escopo departamental usado nas consultas da equipe.
+
+- `GET /api/v1/empresas/{empresaId}/metricas/meu-uso?inicio=...&fim=...`: indicadores do próprio uso.
+- `GET /api/v1/empresas/{empresaId}/meu-uso/tokens-por-hora?inicio=YYYY-MM&fim=YYYY-MM`.
+- `GET /api/v1/empresas/{empresaId}/meu-uso/ferramentas-modelos?inicio=YYYY-MM&fim=YYYY-MM`.
+- `GET /api/v1/empresas/{empresaId}/meu-uso/chamadas-mensais?inicio=YYYY-MM&fim=YYYY-MM`.
+
+Essas rotas são permitidas para `MANAGER` e `COLLABORATOR`, sempre com filtro pelo
+funcionário autenticado. Os endpoints de detalhes do departamento continuam exclusivos
+do gestor e derivados do departamento vinculado a ele.
+
+`GET /api/v1/empresas/{empresaId}/gerencia/detalhes-uso?inicio=YYYY-MM&fim=YYYY-MM`
+agrega tokens por hora, uso por ferramenta/modelo, chamadas por mês e tokens fora da
+política para o departamento gerenciado. Aceita até seis meses inclusivos e não aceita
+um departamento escolhido pelo cliente.
 
 Nas rotas administrativas, `PLATFORM_ADMIN` possui escopo global. `TENANT_ADMIN` pode
 manter pessoas, departamentos e cargos somente na empresa do claim `company_id`. A API

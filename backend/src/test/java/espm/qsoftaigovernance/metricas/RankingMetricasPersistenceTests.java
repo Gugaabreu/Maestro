@@ -123,6 +123,19 @@ class RankingMetricasPersistenceTests {
         assertThat(pesosRepository.consultar("RANK-INEXISTENTE")).isEmpty();
     }
 
+    @Test
+    void localizaSomenteODepartamentoDoColaboradorAtivoNaEmpresa() {
+        inserirEstrutura("RANK-DEP-C", "RANK-DEP-D", "RANK-DEP-E", "RANK-DEP-T", "RANK-DEP-M");
+
+        assertThat(repository.departamentoDoColaborador("RANK-DEP-C", "RANK-DEP-E"))
+                .contains("RANK-DEP-D");
+        assertThat(repository.departamentoDoColaborador("RANK-DEP-C", "INEXISTENTE")).isEmpty();
+        assertThat(repository.departamentoDoColaborador("OUTRA-EMP", "RANK-DEP-E")).isEmpty();
+        jdbc.update("UPDATE employees SET active = FALSE WHERE company_id = ? AND employee_id = ?",
+                "RANK-DEP-C", "RANK-DEP-E");
+        assertThat(repository.departamentoDoColaborador("RANK-DEP-C", "RANK-DEP-E")).isEmpty();
+    }
+
     private void inserirEstrutura(String empresa, String departamento, String funcionario, String ferramenta, String modelo) {
         inserirEmpresa(empresa);
         jdbc.update("INSERT INTO departments (department_id, company_id, department_name, department_name_normalized) VALUES (?, ?, ?, ?)",

@@ -1,0 +1,559 @@
+{
+  "company_profile_shares_development": {
+    "C01": {
+      "P01": 0.3022,
+      "P02": 0.6978
+    },
+    "C04": {
+      "P01": 0.4,
+      "P02": 0.6
+    },
+    "C06": {
+      "P01": 1.0,
+      "P02": 0.0
+    },
+    "C14": {
+      "P01": 1.0,
+      "P02": 0.0
+    },
+    "C15": {
+      "P01": 1.0,
+      "P02": 0.0
+    },
+    "C18": {
+      "P01": 1.0,
+      "P02": 0.0
+    }
+  },
+  "company_profile_shares_evaluation": {
+    "C02": {
+      "P01": 0.2258,
+      "P02": 0.7742
+    },
+    "C09": {
+      "P01": 1.0,
+      "P02": 0.0
+    },
+    "C12": {
+      "P01": 1.0,
+      "P02": 0.0
+    }
+  },
+  "company_size_profile_counts_development": {
+    "Grande": {
+      "P01": 196,
+      "P02": 187
+    },
+    "Media": {
+      "P01": 249,
+      "P02": 39
+    },
+    "Pequena": {
+      "P01": 17,
+      "P02": 25
+    }
+  },
+  "conclusion": "Descriptive synthetic demonstration only. Assignment changes substantially under RobustScaler; real-tenant generalization and recommendation value are inconclusive.",
+  "context_nmi_development": {
+    "company_id": 0.24222669075865103,
+    "company_size": 0.10105500095104947,
+    "department_name": 0.29671255475693825,
+    "industry": 0.3096537296815999,
+    "job_role": 0.2404938591809877
+  },
+  "department_profile_counts_development": {
+    "Atendimento a Clientes (Account)": {
+      "P01": 11,
+      "P02": 0
+    },
+    "Atendimento ao Cliente": {
+      "P01": 42,
+      "P02": 0
+    },
+    "Comercial": {
+      "P01": 26,
+      "P02": 0
+    },
+    "Comercial e Compras": {
+      "P01": 7,
+      "P02": 0
+    },
+    "Consultoria e Projetos": {
+      "P01": 12,
+      "P02": 0
+    },
+    "Criacao": {
+      "P01": 10,
+      "P02": 0
+    },
+    "Dados e Analytics": {
+      "P01": 6,
+      "P02": 18
+    },
+    "DevOps e Infraestrutura": {
+      "P01": 0,
+      "P02": 36
+    },
+    "E-commerce": {
+      "P01": 8,
+      "P02": 0
+    },
+    "Engenharia de Software": {
+      "P01": 2,
+      "P02": 128
+    },
+    "Financeiro": {
+      "P01": 38,
+      "P02": 1
+    },
+    "Juridico": {
+      "P01": 7,
+      "P02": 0
+    },
+    "Logistica": {
+      "P01": 1,
+      "P02": 0
+    },
+    "Logistica e Supply Chain": {
+      "P01": 7,
+      "P02": 0
+    },
+    "Manutencao": {
+      "P01": 4,
+      "P02": 0
+    },
+    "Marketing": {
+      "P01": 22,
+      "P02": 1
+    },
+    "Midia e Performance": {
+      "P01": 14,
+      "P02": 0
+    },
+    "Operacoes": {
+      "P01": 13,
+      "P02": 0
+    },
+    "Operacoes Bancarias": {
+      "P01": 39,
+      "P02": 0
+    },
+    "Operacoes de Loja": {
+      "P01": 25,
+      "P02": 0
+    },
+    "Planejamento e Estrategia": {
+      "P01": 7,
+      "P02": 0
+    },
+    "Producao": {
+      "P01": 14,
+      "P02": 0
+    },
+    "Produto": {
+      "P01": 0,
+      "P02": 21
+    },
+    "Qualidade": {
+      "P01": 3,
+      "P02": 0
+    },
+    "Qualidade (QA)": {
+      "P01": 1,
+      "P02": 35
+    },
+    "RH": {
+      "P01": 26,
+      "P02": 2
+    },
+    "Risco e Compliance": {
+      "P01": 9,
+      "P02": 0
+    },
+    "Suporte ao Cliente": {
+      "P01": 32,
+      "P02": 4
+    },
+    "Tecnologia da Informacao": {
+      "P01": 33,
+      "P02": 0
+    },
+    "Vendas": {
+      "P01": 43,
+      "P02": 5
+    }
+  },
+  "development_group_sizes": {
+    "P01": 462,
+    "P02": 251
+  },
+  "development_silhouette": 0.4454254118508544,
+  "evaluation_group_sizes": {
+    "P01": 207,
+    "P02": 72
+  },
+  "evaluation_used_for_selection": false,
+  "industry_profile_counts_development": {
+    "Financeiro": {
+      "P01": 132,
+      "P02": 0
+    },
+    "Industria": {
+      "P01": 28,
+      "P02": 0
+    },
+    "Marketing": {
+      "P01": 45,
+      "P02": 0
+    },
+    "Servicos": {
+      "P01": 46,
+      "P02": 0
+    },
+    "Tecnologia / Desenvolvimento de Software": {
+      "P01": 124,
+      "P02": 251
+    },
+    "Varejo": {
+      "P01": 87,
+      "P02": 0
+    }
+  },
+  "outlier_sensitivity": {
+    "full_assignment_ari_after_1_99_percentile_trim": 0.9718854609961024,
+    "retained_development_rows": 689
+  },
+  "profile_context_medians_development": {
+    "P01": {
+      "active_days_3m": 31.0,
+      "request_count_3m": 384.0
+    },
+    "P02": {
+      "active_days_3m": 52.0,
+      "request_count_3m": 3765.0
+    }
+  },
+  "role_profile_counts_development": {
+    "Account Manager": {
+      "P01": 2,
+      "P02": 0
+    },
+    "Administrador(a) de Sistemas": {
+      "P01": 9,
+      "P02": 0
+    },
+    "Advogado(a) Corporativo": {
+      "P01": 5,
+      "P02": 0
+    },
+    "Analista Comercial": {
+      "P01": 15,
+      "P02": 0
+    },
+    "Analista Financeiro": {
+      "P01": 12,
+      "P02": 0
+    },
+    "Analista Juridico": {
+      "P01": 2,
+      "P02": 0
+    },
+    "Analista de Atendimento": {
+      "P01": 25,
+      "P02": 0
+    },
+    "Analista de Compliance": {
+      "P01": 1,
+      "P02": 0
+    },
+    "Analista de Compras": {
+      "P01": 1,
+      "P02": 0
+    },
+    "Analista de Consultoria": {
+      "P01": 5,
+      "P02": 0
+    },
+    "Analista de Contas": {
+      "P01": 9,
+      "P02": 0
+    },
+    "Analista de Contas a Pagar": {
+      "P01": 16,
+      "P02": 0
+    },
+    "Analista de Dados": {
+      "P01": 2,
+      "P02": 9
+    },
+    "Analista de E-commerce": {
+      "P01": 5,
+      "P02": 0
+    },
+    "Analista de Infraestrutura": {
+      "P01": 9,
+      "P02": 0
+    },
+    "Analista de Logistica": {
+      "P01": 1,
+      "P02": 0
+    },
+    "Analista de Marketing": {
+      "P01": 8,
+      "P02": 1
+    },
+    "Analista de Midia Paga": {
+      "P01": 8,
+      "P02": 0
+    },
+    "Analista de Operacoes": {
+      "P01": 34,
+      "P02": 0
+    },
+    "Analista de Planejamento": {
+      "P01": 2,
+      "P02": 0
+    },
+    "Analista de Produto": {
+      "P01": 0,
+      "P02": 9
+    },
+    "Analista de QA": {
+      "P01": 0,
+      "P02": 20
+    },
+    "Analista de Qualidade": {
+      "P01": 2,
+      "P02": 0
+    },
+    "Analista de RH": {
+      "P01": 11,
+      "P02": 1
+    },
+    "Analista de Risco": {
+      "P01": 8,
+      "P02": 0
+    },
+    "Analista de Suporte": {
+      "P01": 20,
+      "P02": 2
+    },
+    "Analista de Supply Chain": {
+      "P01": 4,
+      "P02": 0
+    },
+    "Analista de TI": {
+      "P01": 7,
+      "P02": 0
+    },
+    "Business Partner de RH": {
+      "P01": 8,
+      "P02": 0
+    },
+    "Cientista de Dados": {
+      "P01": 2,
+      "P02": 4
+    },
+    "Comprador(a)": {
+      "P01": 4,
+      "P02": 0
+    },
+    "Consultor(a)": {
+      "P01": 7,
+      "P02": 0
+    },
+    "Controller Junior": {
+      "P01": 10,
+      "P02": 1
+    },
+    "Coordenador(a) Comercial": {
+      "P01": 5,
+      "P02": 0
+    },
+    "Coordenador(a) de Logistica": {
+      "P01": 3,
+      "P02": 0
+    },
+    "Coordenador(a) de Marketing": {
+      "P01": 8,
+      "P02": 0
+    },
+    "Coordenador(a) de Operacoes": {
+      "P01": 1,
+      "P02": 0
+    },
+    "Coordenador(a) de Vendas": {
+      "P01": 18,
+      "P02": 1
+    },
+    "Desenvolvedor(a) Backend": {
+      "P01": 0,
+      "P02": 19
+    },
+    "Desenvolvedor(a) Frontend": {
+      "P01": 1,
+      "P02": 28
+    },
+    "Desenvolvedor(a) Full Stack": {
+      "P01": 0,
+      "P02": 47
+    },
+    "Designer Grafico": {
+      "P01": 4,
+      "P02": 0
+    },
+    "Diretor(a) de Arte": {
+      "P01": 3,
+      "P02": 0
+    },
+    "Engenheiro(a) DevOps": {
+      "P01": 0,
+      "P02": 7
+    },
+    "Engenheiro(a) de Dados": {
+      "P01": 2,
+      "P02": 5
+    },
+    "Engenheiro(a) de Infraestrutura": {
+      "P01": 0,
+      "P02": 12
+    },
+    "Engenheiro(a) de Manutencao": {
+      "P01": 1,
+      "P02": 0
+    },
+    "Engenheiro(a) de Qualidade": {
+      "P01": 1,
+      "P02": 0
+    },
+    "Engenheiro(a) de Software": {
+      "P01": 1,
+      "P02": 34
+    },
+    "Engenheiro(a) de Testes": {
+      "P01": 1,
+      "P02": 15
+    },
+    "Especialista em Atendimento": {
+      "P01": 12,
+      "P02": 2
+    },
+    "Especialista em Marketplace": {
+      "P01": 3,
+      "P02": 0
+    },
+    "Especialista em Midias Digitais": {
+      "P01": 6,
+      "P02": 0
+    },
+    "Especialista em Performance": {
+      "P01": 6,
+      "P02": 0
+    },
+    "Especialista em Produtos Bancarios": {
+      "P01": 17,
+      "P02": 0
+    },
+    "Especialista em Relacionamento com Cliente": {
+      "P01": 17,
+      "P02": 0
+    },
+    "Executivo(a) de Contas": {
+      "P01": 8,
+      "P02": 0
+    },
+    "Executivo(a) de Vendas": {
+      "P01": 11,
+      "P02": 2
+    },
+    "Gerente de Loja": {
+      "P01": 5,
+      "P02": 0
+    },
+    "Operador(a) de Caixa": {
+      "P01": 13,
+      "P02": 0
+    },
+    "Operador(a) de Producao": {
+      "P01": 3,
+      "P02": 0
+    },
+    "Planejador(a) Estrategico(a)": {
+      "P01": 5,
+      "P02": 0
+    },
+    "Product Manager": {
+      "P01": 0,
+      "P02": 9
+    },
+    "Product Owner": {
+      "P01": 0,
+      "P02": 3
+    },
+    "Recrutador(a)": {
+      "P01": 7,
+      "P02": 1
+    },
+    "Redator(a) Publicitario(a)": {
+      "P01": 3,
+      "P02": 0
+    },
+    "Representante Comercial": {
+      "P01": 14,
+      "P02": 2
+    },
+    "Site Reliability Engineer": {
+      "P01": 0,
+      "P02": 17
+    },
+    "Supervisor(a) de Producao": {
+      "P01": 4,
+      "P02": 0
+    },
+    "Suporte Tecnico": {
+      "P01": 8,
+      "P02": 0
+    },
+    "Tecnico(a) de Manutencao": {
+      "P01": 3,
+      "P02": 0
+    },
+    "Tecnico(a) de Producao": {
+      "P01": 7,
+      "P02": 0
+    },
+    "Vendedor(a)": {
+      "P01": 7,
+      "P02": 0
+    }
+  },
+  "scale_sensitivity_development_only": {
+    "log_then_robust_scaler": {
+      "assignment_ari_vs_selected": 0.035690881969548956,
+      "group_sizes": [
+        597,
+        116
+      ],
+      "silhouette": 0.4205337824015321
+    },
+    "log_without_scaling": {
+      "assignment_ari_vs_selected": 0.8419498437555325,
+      "group_sizes": [
+        228,
+        485
+      ],
+      "silhouette": 0.6516187853953209
+    }
+  },
+  "selected_candidate": {
+    "clusters": 2,
+    "company_nmi": 0.24222669075865103,
+    "feature_set": "intensity_diversity",
+    "features": "tokens_per_request_3m,distinct_tools_3m,success_rate_3m",
+    "group_sizes": "462,251",
+    "sample_stability_ari": 0.9924774163767186,
+    "seed_stability_ari": 1.0,
+    "silhouette": 0.4454254118508544,
+    "smallest_group": 251
+  }
+}

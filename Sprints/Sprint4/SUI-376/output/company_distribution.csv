@@ -1,0 +1,28 @@
+company_id,period,sample_decision,profile_id,profile_name,eligible_count,profile_count,profile_share
+C01,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,268.0,81.0,0.30223880597014924
+C01,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,268.0,187.0,0.6977611940298507
+C03,2026-03-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,
+C04,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,65.0,26.0,0.4
+C04,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,65.0,39.0,0.6
+C05,2026-03-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,
+C06,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,115.0,115.0,1.0
+C06,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,115.0,0.0,0.0
+C07,2026-03-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,
+C10,2026-03-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,
+C11,2026-03-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,
+C13,2026-03-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,
+C14,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,64.0,64.0,1.0
+C14,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,64.0,0.0,0.0
+C15,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,46.0,46.0,1.0
+C15,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,46.0,0.0,0.0
+C18,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,45.0,45.0,1.0
+C18,2026-03-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,45.0,0.0,0.0
+C02,2026-07-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,93.0,21.0,0.22580645161290322
+C02,2026-07-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,93.0,72.0,0.7741935483870968
+C08,2026-07-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,
+C09,2026-07-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,64.0,64.0,1.0
+C09,2026-07-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,64.0,0.0,0.0
+C12,2026-07-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P01,mais tokens por requisição; menor diversidade de ferramentas,73.0,73.0,1.0
+C12,2026-07-01,OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION,P02,menos tokens por requisição; maior diversidade de ferramentas,73.0,0.0,0.0
+C16,2026-07-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,
+C17,2026-07-01,INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION,,,,,

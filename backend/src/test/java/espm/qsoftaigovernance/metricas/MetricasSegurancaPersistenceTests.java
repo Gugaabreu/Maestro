@@ -368,6 +368,64 @@ class MetricasSegurancaPersistenceTests {
         )).isInstanceOf(ConsultaMetricasSegurancaInvalidaException.class);
     }
 
+    @Test
+    void met11ContaRegistrosENaoPonderaNotaPorRequestCount() {
+        inserirUso("SUI355-U-M11-1", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 30);
+        inserirUso("SUI355-U-M11-2", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 1);
+        jdbc.update("INSERT INTO ai_usage_feedback VALUES (?, ?, CURRENT_TIMESTAMP)", "SUI355-U-M11-1", 5);
+        jdbc.update("INSERT INTO ai_usage_feedback VALUES (?, ?, CURRENT_TIMESTAMP)", "SUI355-U-M11-2", 1);
+
+        var resumo = metricasMvp.resumirUtilidade(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, null));
+
+        assertThat(resumo.registrosElegiveis()).isEqualTo(2);
+        assertThat(resumo.registrosAvaliados()).isEqualTo(2);
+        assertThat(resumo.somaNotas()).isEqualByComparingTo("6");
+    }
+
+    @Test
+    void met11UsaOccurredAtEExcluiFalhaERequestCountZero() {
+        inserirUso("SUI355-U-M11-OK", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 1);
+        inserirUso("SUI355-U-M11-ZERO", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 0);
+        inserirUso("SUI355-U-M11-FAIL", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 1);
+        jdbc.update("UPDATE ai_usage_logs SET request_status = 'failed' WHERE usage_id = 'SUI355-U-M11-FAIL'");
+        jdbc.update("INSERT INTO ai_usage_feedback VALUES (?, ?, TIMESTAMP '2026-11-01 00:00:00')",
+                "SUI355-U-M11-OK", 4);
+
+        var resumo = metricasMvp.resumirUtilidade(EMPRESA,
+                new ConsultaMetricasSeguranca(INICIO, FIM, null, null));
+
+        assertThat(resumo.registrosElegiveis()).isOne();
+        assertThat(resumo.registrosAvaliados()).isOne();
+        assertThat(resumo.somaNotas()).isEqualByComparingTo("4");
+    }
+
+    @Test
+    void migrationV32ProtegeEscalaChaveEstrangeiraENotaUnica() {
+        inserirUso("SUI355-U-M11-DB", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 1);
+        inserirUso("SUI355-U-M11-Z0", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 1);
+        inserirUso("SUI355-U-M11-Z6", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 1);
+        inserirUso("SUI355-U-M11-NULL", EMPRESA, FUNCIONARIO, DEPARTAMENTO, 1);
+        jdbc.update("INSERT INTO ai_usage_feedback VALUES (?, ?, CURRENT_TIMESTAMP)", "SUI355-U-M11-DB", 1);
+
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO ai_usage_feedback VALUES ('SUI355-U-M11-DB', 5, CURRENT_TIMESTAMP)"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO ai_usage_feedback VALUES ('INEXISTENTE', 4, CURRENT_TIMESTAMP)"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO ai_usage_feedback VALUES ('SUI355-U-M11-Z0', 0, CURRENT_TIMESTAMP)"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO ai_usage_feedback VALUES ('SUI355-U-M11-Z6', 6, CURRENT_TIMESTAMP)"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO ai_usage_feedback VALUES ('SUI355-U-M11-NULL', NULL, CURRENT_TIMESTAMP)"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ai_usage_feedback", Integer.class)).isOne();
+    }
+
     private espm.qsoftaigovernance.metricas.application.ResultadoMetricasSeguranca consultar(String empresaId) {
         return metricas.consultar(empresaId, new ConsultaMetricasSeguranca(INICIO, FIM, null, null));
     }

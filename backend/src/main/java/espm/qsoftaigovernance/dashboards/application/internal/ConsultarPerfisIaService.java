@@ -1,0 +1,82 @@
+package espm.qsoftaigovernance.dashboards.application.internal;
+
+import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase;
+import espm.qsoftaigovernance.dashboards.application.spi.PerfisIaRepository;
+import espm.qsoftaigovernance.dashboards.application.spi.PerfisIaRepository.Contagem;
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
+import espm.qsoftaigovernance.identidade.application.AuditarConsultaPrivilegiadaUseCase;
+import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class ConsultarPerfisIaService implements ConsultarPerfisIaUseCase {
+    private static final String DEMO_COMPANY = "C01";
+    private static final int AMOSTRA_MINIMA = 30;
+    private final PerfisIaRepository repository;
+    private final EscopoEmpresaUseCase escopo;
+    private final AuditarConsultaPrivilegiadaUseCase auditoria;
+    private final Environment ambiente;
+
+    public ConsultarPerfisIaService(PerfisIaRepository repository, EscopoEmpresaUseCase escopo,
+                                  AuditarConsultaPrivilegiadaUseCase auditoria, Environment ambiente) {
+        this.repository = repository;
+        this.escopo = escopo;
+        this.auditoria = auditoria;
+        this.ambiente = ambiente;
+    }
+
+    @Override
+    public Pessoal consultarProprio(String empresa, LocalDate periodo) {
+        var contexto = escopo.exigirConsultaMetricas(empresa);
+        if (contexto.funcionarioId() == null) throw new AcessoEmpresaNegadoException();
+        var colaborador = contexto.funcionarioId();
+        var resultado = demonstracaoAtiva(empresa)
+                ? repository.consultar(empresa, colaborador, periodo).orElse(null) : null;
+        return new Pessoal(colaborador, resultado);
+    }
+
+    @Override
+    public Agregado consultarDistribuicao(String empresa, LocalDate periodo) {
+        var contexto = escopo.exigirConsultaMetricas(empresa);
+        if (contexto.funcionarioId() != null) throw new AcessoEmpresaNegadoException();
+        var departamento = contexto.departamentoId();
+        var distribuicao = demonstracaoAtiva(empresa)
+                ? distribuir(repository.agrupar(empresa, departamento, periodo)) : null;
+        if (contexto.usuarioIdAuditoria() != null) {
+            auditoria.registrarPermitido(contexto.usuarioIdAuditoria(), null, empresa, "ai-profile-platform-admin-scope");
+        }
+        return new Agregado(departamento, distribuicao);
+    }
+
+    private boolean demonstracaoAtiva(String empresa) {
+        return DEMO_COMPANY.equals(empresa) && ambiente.matchesProfiles("homologacao");
+    }
+
+    static List<Grupo> distribuir(List<Contagem> contagens) {
+        if (contagens.isEmpty()) return null;
+        long primeiro = contar(contagens, "P01");
+        long segundo = contar(contagens, "P02");
+        long elegiveis = primeiro + segundo;
+        if (elegiveis < AMOSTRA_MINIMA) {
+            return List.of(new Grupo("INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION", null, null, null, null));
+        }
+        return List.of(grupo("P01", elegiveis, primeiro), grupo("P02", elegiveis, segundo));
+    }
+
+    private static long contar(List<Contagem> contagens, String perfil) {
+        return contagens.stream().filter(item -> perfil.equals(item.profileId()))
+                .mapToLong(Contagem::quantidade).sum();
+    }
+
+    private static Grupo grupo(String perfil, long elegiveis, long quantidade) {
+        var participacao = BigDecimal.valueOf(quantidade).divide(BigDecimal.valueOf(elegiveis), MathContext.DECIMAL64);
+        return new Grupo("OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION", perfil, elegiveis, quantidade, participacao);
+    }
+}

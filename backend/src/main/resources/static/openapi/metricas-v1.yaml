@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: MAESTRO Metrics API
-  version: 1.0-rc2
+  version: 1.0-rc7
   description: |
-    Authenticated query for MET-01 through MET-10. The default period is the
+    Authenticated query for MET-01 through MET-11. The default period is the
     last complete calendar month. MET-05 through MET-08 require a complete
     monthly period and USD billing. They are inconclusive for a department
     or collaborator scope because the billing source has no reliable dimension
@@ -11,6 +11,444 @@ info:
     receive their assigned department, tenant administrators receive their own
     company, and platform administrator access is audited.
 paths:
+  /api/v1/empresas/{empresaId}/adocao-departamentos/historico:
+    get:
+      summary: Compare adoption by department in two equal historical periods
+      description: |
+        Employee eligibility and department membership are evaluated at the
+        exclusive end of each period. The migration V33 starts tracking from
+        the existing state; periods whose previous start predates tracking return
+        historicoDisponivel=false and no comparison values. No past state is
+        fabricated. Available to the tenant administrator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: meses
+          required: true
+          schema: { type: integer, enum: [3, 6] }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Historical comparison or explicit unavailability.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [historicoDisponivel, inicioHistoricoConfiavel, inicioAnterior, inicioAtual, fimAtual, departamentos]
+                properties:
+                  historicoDisponivel: { type: boolean }
+                  inicioHistoricoConfiavel: { type: string, format: date-time }
+                  inicioAnterior: { type: string, format: date-time }
+                  inicioAtual: { type: string, format: date-time }
+                  fimAtual: { type: string, format: date-time }
+                  departamentos:
+                    type: array
+                    items:
+                      type: object
+                      required: [departamentoId, departamentoNome, percentualAnterior, percentualAtual, ativosAnterior, ativosAtual]
+                      properties:
+                        departamentoId: { type: string }
+                        departamentoNome: { type: string }
+                        percentualAnterior: { type: [number, 'null'] }
+                        percentualAtual: { type: [number, 'null'] }
+                        ativosAnterior: { type: integer, format: int64 }
+                        ativosAtual: { type: integer, format: int64 }
+        '400': { description: Invalid month or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/adocao-departamentos:
+    get:
+      summary: AI adoption across currently active departments
+      description: |
+        Numerator counts distinct currently active employees with usage in the
+        selected period; denominator counts currently active employees. This is
+        a present-day eligibility snapshot, not a historical employee roster.
+        Available to the tenant administrator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Adoption by active department.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [departamentoId, departamentoNome, colaboradoresAtivos, colaboradoresComUso, percentual]
+                  properties:
+                    departamentoId: { type: string }
+                    departamentoNome: { type: string }
+                    colaboradoresAtivos: { type: integer, format: int64 }
+                    colaboradoresComUso: { type: integer, format: int64 }
+                    percentual: { type: [number, 'null'] }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/tokens-fora-politica:
+    get:
+      summary: Monthly tokens in usage classified outside the AI policy
+      description: |
+        Uses the MET-09 deny-by-default classification. Missing approval is
+        classified outside policy and reported as partial classification
+        coverage. Null tokens mean no usage or incomplete token data in
+        outside-policy usage. Available to the tenant administrator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Ordered monthly token totals, up to twelve months inclusive.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [mes, tokensForaPolitica, chamadas, chamadasForaPolitica, classificacaoCompleta]
+                  properties:
+                    mes: { type: string, example: '2026-06' }
+                    tokensForaPolitica: { type: [integer, 'null'], format: int64 }
+                    chamadas: { type: integer, format: int64 }
+                    chamadasForaPolitica: { type: integer, format: int64 }
+                    classificacaoCompleta: { type: boolean }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/orcamento-executado:
+    get:
+      summary: Monthly company budget and executed USD billing
+      description: |
+        Available only to an active tenant administrator of the requested company.
+        Department and tool filters are not supported because billing cannot be
+        reliably attributed to departments. A null value means missing budget
+        or missing/non-USD billing for that month; zero remains a valid value.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Ordered monthly USD amounts, up to twelve months inclusive.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [mes, orcadoUsd, executadoUsd, diferencaUsd]
+                  properties:
+                    mes: { type: string, example: '2026-06' }
+                    orcadoUsd: { type: [number, 'null'] }
+                    executadoUsd: { type: [number, 'null'] }
+                    diferencaUsd: { type: [number, 'null'], description: 'Budget minus executed billing.' }
+        '400': { description: Invalid month range or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/uso-custo-modelos:
+    get:
+      summary: Compare AI model call volume with invoiced USD cost
+      description: |
+        Returns call totals from usage logs and invoice totals grouped by tool and model.
+        Cost is null unless all matching invoice records are in USD. Billing has no
+        reliable department dimension, so this endpoint does not accept a department
+        filter. If billing exists without a model for a tool, the cost of its models
+        is inconclusive. Available only to the tenant administrator of the requested company.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Model usage joined with matching monthly USD billing, up to twelve months inclusive.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [ferramentaId, ferramentaNome, modeloId, modeloNome, chamadas, custoFaturadoUsd, registrosFaturamento, registrosFaturamentoSemModelo]
+                  properties:
+                    ferramentaId: { type: string }
+                    ferramentaNome: { type: string }
+                    modeloId: { type: string }
+                    modeloNome: { type: string }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+                    custoFaturadoUsd: { type: [number, 'null'], minimum: 0 }
+                    registrosFaturamento: { type: integer, format: int64, minimum: 0 }
+                    registrosFaturamentoSemModelo: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/gastos-estimados-colaboradores:
+    get:
+      summary: Estimate token spend for collaborators from catalog model prices
+      description: |
+        Sums input and output tokens multiplied by their configured USD price per
+        thousand tokens, grouped by collaborator. It is an estimate from usage logs,
+        not invoiced spend. The catalog has no price history, so historical periods
+        use the price currently registered. If any used token category has no catalog
+        price, that collaborator's estimate is null. Department and tool filters apply to usage.
+        Available only to the tenant administrator of the requested company.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Up to 500 collaborators ordered by estimated spend.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [colaboradorId, colaboradorNome, chamadas, tokens, custoEstimadoUsd, registrosSemPreco]
+                  properties:
+                    colaboradorId: { type: string }
+                    colaboradorNome: { type: string }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+                    tokens: { type: integer, format: int64, minimum: 0 }
+                    custoEstimadoUsd: { type: [number, 'null'], minimum: 0 }
+                    registrosSemPreco: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/meu-uso/chamadas-mensais:
+    get:
+      summary: Get monthly AI calls for the authenticated employee
+      description: |
+        The employee is derived from the authenticated identity; the client cannot
+        select another employee. Returns request_count totals for each inclusive month,
+        including zero for months with no logged calls. Available to managers and
+        collaborators for their own usage.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Monthly call totals for up to six inclusive months.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [mes, chamadas]
+                  properties:
+                    mes: { type: string, example: '2026-06' }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company, employee or role. }
+  /api/v1/empresas/{empresaId}/meu-uso/ferramentas-modelos:
+    get:
+      summary: Get the authenticated employee's usage by AI tool and model
+      description: |
+        Groups request_count values by tool and model for the selected months. The
+        employee is derived from the authenticated identity; no employee selector
+        is accepted. Available to managers and collaborators for their own usage.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Tool/model call totals for up to six inclusive months.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [ferramentaId, ferramentaNome, modeloId, modeloNome, chamadas]
+                  properties:
+                    ferramentaId: { type: string }
+                    ferramentaNome: { type: string }
+                    modeloId: { type: string }
+                    modeloNome: { type: string }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company, employee or role. }
+  /api/v1/empresas/{empresaId}/meu-uso/tokens-por-hora:
+    get:
+      summary: Hourly token use for the authenticated employee
+      description: |
+        Aggregates logged input and output tokens by recorded date and hour. An hourly
+        total is null when any record in that hour lacks token counts. The employee
+        identity comes from the bearer token; up to six inclusive months are accepted.
+        Available to managers and collaborators for their own usage.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Hours containing usage in the requested period.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [dia, hora, tokens, registrosSemTokens]
+                  properties:
+                    dia: { type: string, format: date }
+                    hora: { type: integer, minimum: 0, maximum: 23 }
+                    tokens: { type: [integer, 'null'], format: int64, minimum: 0 }
+                    registrosSemTokens: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid company or month range. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company, employee or role. }
+  /api/v1/consumos-ia/{usageId}/utilidade:
+    post:
+      summary: Register the authenticated collaborator's usefulness rating
+      description: |
+        Creates one immutable Likert rating (1-5) for an eligible successful usage record.
+        The tenant and collaborator are derived from the bearer token. A record outside that
+        scope is reported as not found. request_count never multiplies the rating.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: usageId
+          required: true
+          schema: { type: string, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UtilidadeRequest' }
+      responses:
+        '201':
+          description: Rating created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UtilidadeResponse' }
+        '400': { description: Missing, non-integer or out-of-range rating. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Authenticated profile cannot rate usage. }
+        '404': { description: Usage not found in the authenticated collaborator and tenant scope. }
+        '409': { description: Usage was already rated. }
+        '422': { description: Usage exists but is not technically successful or has no effective request. }
   /api/v1/empresas/{empresaId}/metricas:
     get:
       summary: Query metrics for an authorized tenant
@@ -59,6 +497,112 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /api/v1/empresas/{empresaId}/metricas/meu-uso:
+    get:
+      summary: Query indicators for the authenticated employee's own usage
+      description: |
+        The employee identifier is resolved from the authenticated user. Managers and
+        collaborators can query only their own records; manager department scope does
+        not change. The same metric definitions and coverage rules as the general
+        metrics endpoint are used. Cost indicators without an employee-level billing
+        dimension remain inconclusive.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, format: date-time }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Personal metrics and coverage for the requested period.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricasResponse' }
+        '400': { description: Invalid period or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or profile. }
+  /api/v1/empresas/{empresaId}/gerencia/detalhes-uso:
+    get:
+      summary: Query usage details for the manager's assigned department
+      description: |
+        Returns hourly tokens, tool/model usage, monthly calls, and policy-classified
+        tokens for the department resolved from the authenticated manager. The client
+        cannot select a department. The period accepts up to six inclusive months.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Department usage charts data.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [departamentoId, porHora, modelos, chamadasMensais, foraPolitica]
+                properties:
+                  departamentoId: { type: string }
+                  porHora:
+                    type: array
+                    items:
+                      type: object
+                      required: [dia, hora, tokens, registrosSemTokens]
+                      properties:
+                        dia: { type: string, format: date }
+                        hora: { type: integer, minimum: 0, maximum: 23 }
+                        tokens: { type: [integer, 'null'], format: int64, minimum: 0 }
+                        registrosSemTokens: { type: integer, format: int64, minimum: 0 }
+                  modelos:
+                    type: array
+                    items:
+                      type: object
+                      required: [ferramentaId, ferramentaNome, modeloId, modeloNome, chamadas]
+                      properties:
+                        ferramentaId: { type: string }
+                        ferramentaNome: { type: string }
+                        modeloId: { type: string }
+                        modeloNome: { type: string }
+                        chamadas: { type: integer, format: int64, minimum: 0 }
+                  chamadasMensais:
+                    type: array
+                    items:
+                      type: object
+                      required: [mes, chamadas]
+                      properties:
+                        mes: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+                        chamadas: { type: integer, format: int64, minimum: 0 }
+                  foraPolitica:
+                    type: array
+                    items:
+                      type: object
+                      required: [mes, tokensForaPolitica, chamadas, chamadasForaPolitica, classificacaoCompleta]
+                      properties:
+                        mes: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+                        tokensForaPolitica: { type: [integer, 'null'], format: int64, minimum: 0 }
+                        chamadas: { type: integer, format: int64, minimum: 0 }
+                        chamadasForaPolitica: { type: integer, format: int64, minimum: 0 }
+                        classificacaoCompleta: { type: boolean }
+        '400': { description: Invalid month range or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -67,12 +611,12 @@ components:
       type: object
       required: [formulaVersion, periodo, metricas]
       properties:
-        formulaVersion: { type: string, example: '1.0-rc6' }
+        formulaVersion: { type: string, example: '1.0-rc7' }
         periodo: { $ref: '#/components/schemas/Periodo' }
         metricas:
           type: array
-          minItems: 10
-          maxItems: 10
+          minItems: 11
+          maxItems: 11
           items: { $ref: '#/components/schemas/Metrica' }
     Periodo:
       type: object
@@ -84,7 +628,7 @@ components:
       type: object
       required: [metricId, unidade, status, cobertura]
       properties:
-        metricId: { type: string, pattern: '^MET-(0[1-9]|10)$' }
+        metricId: { type: string, pattern: '^MET-(0[1-9]|1[01])$' }
         valor:
           type: [number, 'null']
         unidade: { type: string, example: percentual }
@@ -108,3 +652,16 @@ components:
         status: { type: integer }
         detail: { type: string }
         codigo: { type: string }
+    UtilidadeRequest:
+      type: object
+      additionalProperties: false
+      required: [nota]
+      properties:
+        nota: { type: integer, minimum: 1, maximum: 5 }
+    UtilidadeResponse:
+      type: object
+      required: [usageId, nota, avaliadoEm]
+      properties:
+        usageId: { type: string, maxLength: 64 }
+        nota: { type: integer, minimum: 1, maximum: 5 }
+        avaliadoEm: { type: string, format: date-time }

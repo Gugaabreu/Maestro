@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Building2, LoaderCircle } from 'lucide-react';
 import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
+import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { AdminHomeOverview } from '../../components/analytics/AdminHomeOverview';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure } from '../../hooks/useDashboardQuery';
@@ -142,6 +143,7 @@ function PlatformAdminDashboard() {
                 companyName: companies.find((company) => company.id === selectedCompanyId)?.nome,
               }}
             />
+            <AiUsageProfilePanel key={user.id} mode="platform-admin" companyId={selectedCompanyId} />
           </div>
         )}
       </section>
@@ -159,6 +161,7 @@ export function AdminDashboard() {
   return (
     <AppShell user={user}>
       <AdminHomeOverview period={period} onPeriodChange={setPeriod} />
+      {user.company?.id && <AiUsageProfilePanel key={user.id} mode="company-admin" companyId={user.company.id} />}
     </AppShell>
   );
 }

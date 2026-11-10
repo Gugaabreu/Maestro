@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../store/authStore';
 import { ApiError } from '../../services/api';
+import { getAiUsageProfile } from '../../services/aiProfiles';
 import type { DashboardData } from '../../services/dashboards';
 import * as dashboardService from '../../services/dashboards';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
@@ -9,6 +10,9 @@ import { CollaboratorDashboard } from './CollaboratorDashboard';
 
 vi.mock('../../components/layout/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../services/dashboards');
+vi.mock('../../services/aiProfiles', () => ({ getAiUsageProfile: vi.fn() }));
+
+const indicadores = () => screen.findByRole('region', { name: 'Indicadores pessoais' }).then(within);
 
 const dashboard: DashboardData = dashboardFixture({ metrics: dashboardFixture().metrics.map((metric) => {
   if (metric.metricId === 'MET-01') return { ...metric, atual: { ...metric.atual!, valor: 284 } };
@@ -29,10 +33,11 @@ describe('CollaboratorDashboard', () => {
   it('monta o perfil somente com MET-01, MET-03 e MET-04 e sem avaliação pessoal', async () => {
     render(<CollaboratorDashboard />);
     expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument();
-    expect(await screen.findByText('Chamadas de IA')).toBeInTheDocument();
-    expect(screen.getByText(/284 chamadas/)).toBeInTheDocument();
-    expect(screen.getByText(/510 tokens\/chamada/)).toBeInTheDocument();
-    expect(screen.getByText('96,8%')).toBeInTheDocument();
+    const painel = await indicadores();
+    expect(painel.getByText('Chamadas de IA')).toBeInTheDocument();
+    expect(painel.getByText('284')).toBeInTheDocument();
+    expect(painel.getByText('510 tokens/chamada')).toBeInTheDocument();
+    expect(painel.getByText('96,8%')).toBeInTheDocument();
     expect(screen.queryByText('Adoção de IA')).not.toBeInTheDocument();
     expect(screen.queryByText('Custo total')).not.toBeInTheDocument();
     expect(screen.queryByText('Custo por chamada')).not.toBeInTheDocument();
@@ -40,17 +45,16 @@ describe('CollaboratorDashboard', () => {
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
     expect(screen.queryByText('Uso fora da política')).not.toBeInTheDocument();
     expect(screen.queryByText('Eventos de segurança')).not.toBeInTheDocument();
-    expect(screen.getByText('Mais chamadas que no período anterior')).toBeInTheDocument();
-    expect(screen.getByText('Maior média que no período anterior')).toBeInTheDocument();
-    expect(screen.getByText('Taxa menor que no período anterior')).toBeInTheDocument();
-    expect(screen.getByText('Visão privada do seu perfil')).toBeInTheDocument();
-    expect(screen.getByText(/Não há score, ranking, recomendação ou avaliação de produtividade/)).toBeInTheDocument();
+    expect(painel.getByText('+165 em relação ao anterior')).toBeInTheDocument();
+    expect(painel.getByText('+11 em relação ao anterior')).toBeInTheDocument();
+    expect(painel.getByText('−0,2 p.p. em relação ao anterior')).toBeInTheDocument();
+    expect(screen.getByText(/a mudança descreve o uso e não é uma nota de desempenho/i)).toBeInTheDocument();
     expect(screen.queryByText(/AI Credits|missões|competente|produtivo/i)).not.toBeInTheDocument();
   });
 
   it('troca o período enviado e não inclui id de funcionário', async () => {
     render(<CollaboratorDashboard />);
-    await screen.findByText('Chamadas de IA');
+    await indicadores();
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
     expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith({ period: 'QUARTERLY' }, expect.any(AbortSignal));
     expect(JSON.stringify(vi.mocked(dashboardService.getCollaboratorDashboard).mock.calls)).not.toMatch(/USER-101|employeeId|companyId/i);
@@ -75,9 +79,10 @@ describe('CollaboratorDashboard', () => {
       .mockResolvedValueOnce(quarterly);
 
     render(<CollaboratorDashboard />);
-    expect(await screen.findByText('Mais chamadas que no período anterior')).toBeInTheDocument();
+    expect((await indicadores()).getByText('+165 em relação ao anterior')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
-    expect(await screen.findByText('Menos chamadas que no período anterior')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Chamadas de IA: anterior 80, atual 50' })).toBeInTheDocument();
+    expect((await indicadores()).getByText('−30 em relação ao anterior')).toBeInTheDocument();
     await waitFor(() => expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith(
       { period: 'QUARTERLY' }, expect.any(AbortSignal),
     ));
@@ -100,10 +105,10 @@ describe('CollaboratorDashboard', () => {
     }) });
     vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(states);
     render(<CollaboratorDashboard />);
-    expect(await screen.findByText('Nenhuma chamada registrada')).toBeInTheDocument();
-    expect(screen.getByText('Sem dados no período')).toBeInTheDocument();
-    expect(screen.getByText('Resultado inconclusivo')).toBeInTheDocument();
-    expect(screen.getByText('Zero registrado como valor válido.')).toBeInTheDocument();
+    const painel = await indicadores();
+    expect(painel.getByText('0')).toBeInTheDocument();
+    expect(painel.getByText('Sem dados no período')).toBeInTheDocument();
+    expect(painel.getByText('Resultado inconclusivo')).toBeInTheDocument();
     expect(screen.queryByText('0%')).not.toBeInTheDocument();
   });
 
@@ -113,9 +118,8 @@ describe('CollaboratorDashboard', () => {
       : metric) });
     vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(missingCurrent);
     render(<CollaboratorDashboard />);
-    expect(await screen.findByText('Dado ausente')).toBeInTheDocument();
-    expect(screen.getByText('Este indicador não está disponível para o período.')).toBeInTheDocument();
-    expect(screen.queryByText(/499 tokens\/chamada/)).not.toBeInTheDocument();
+    expect((await indicadores()).getByText('Dado ausente')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Tokens por chamada: anterior 499 tokens/chamada, atual —' })).toBeInTheDocument();
   });
 
   it('mostra falha de carregamento e permite tentar novamente', async () => {
@@ -123,7 +127,16 @@ describe('CollaboratorDashboard', () => {
     render(<CollaboratorDashboard />);
     expect(await screen.findByRole('alert')).toHaveTextContent('O serviço está indisponível. Tente novamente.');
     fireEvent.click(screen.getByRole('button', { name: /Tentar novamente/ }));
-    expect(await screen.findByText(/284 chamadas/)).toBeInTheDocument();
+    expect((await indicadores()).getByText('284')).toBeInTheDocument();
+  });
+
+  it('mantém os indicadores disponíveis quando a inferência falha', async () => {
+    vi.mocked(getAiUsageProfile).mockRejectedValueOnce(new Error('Inferência indisponível'));
+    const user = useAuthStore.getState().user!;
+    useAuthStore.setState({ user: { ...user, company: { id: 'C01', name: 'Demonstração' } } });
+    render(<CollaboratorDashboard />);
+    expect(await screen.findByText('Perfil de uso indisponível para esta janela.')).toBeInTheDocument();
+    expect((await indicadores()).getByText('284')).toBeInTheDocument();
   });
 
   it('não mantém dados nem oferece repetição quando o backend nega acesso', async () => {
@@ -131,6 +144,6 @@ describe('CollaboratorDashboard', () => {
     render(<CollaboratorDashboard />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Acesso negado');
     expect(screen.queryByRole('button', { name: /Tentar novamente/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/284 chamadas/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Indicadores pessoais' })).not.toBeInTheDocument();
   });
 });

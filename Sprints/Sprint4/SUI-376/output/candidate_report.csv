@@ -1,0 +1,17 @@
+feature_set,features,clusters,silhouette,group_sizes,smallest_group,seed_stability_ari,sample_stability_ari,company_nmi
+volume,"request_count_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",2,0.381704,"367,346",346,0.996265,0.981373,0.243270
+volume,"request_count_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",3,0.347771,"220,285,208",208,1.000000,0.838889,0.313420
+volume,"request_count_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",4,0.366044,"206,220,276,11",11,0.998509,0.993748,0.305993
+volume,"request_count_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",5,0.359980,"188,131,169,218,7",7,0.951752,0.967164,0.280380
+frequency,"active_days_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",2,0.350702,"331,382",331,1.000000,0.996260,0.255359
+frequency,"active_days_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",3,0.339292,"273,224,216",216,0.907236,0.828652,0.243608
+frequency,"active_days_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",4,0.365895,"164,227,311,11",11,0.997061,0.967287,0.220800
+frequency,"active_days_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",5,0.359053,"119,222,183,179,10",10,0.990268,0.957519,0.284934
+intensity_diversity,"tokens_per_request_3m,distinct_tools_3m,success_rate_3m",2,0.445425,"462,251",251,1.000000,0.992477,0.242227
+intensity_diversity,"tokens_per_request_3m,distinct_tools_3m,success_rate_3m",3,0.470887,"455,247,11",11,1.000000,0.989573,0.234440
+intensity_diversity,"tokens_per_request_3m,distinct_tools_3m,success_rate_3m",4,0.425628,"222,284,196,11",11,1.000000,0.992871,0.314131
+intensity_diversity,"tokens_per_request_3m,distinct_tools_3m,success_rate_3m",5,0.421134,"187,6,221,114,185",6,0.984114,0.919948,0.285855
+all_five,"request_count_3m,active_days_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",2,0.365865,"382,331",331,1.000000,0.988811,0.229595
+all_five,"request_count_3m,active_days_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",3,0.352142,"326,232,155",155,1.000000,0.976590,0.217925
+all_five,"request_count_3m,active_days_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",4,0.363488,"151,319,232,11",11,0.997295,0.971794,0.216569
+all_five,"request_count_3m,active_days_3m,tokens_per_request_3m,distinct_tools_3m,success_rate_3m",5,0.343427,"163,203,219,11,117",11,0.998735,0.974931,0.251667
