@@ -378,6 +378,45 @@ paths:
         '400': { description: Invalid month range or company identifier. }
         '401': { description: Missing or invalid bearer token. }
         '403': { description: Unauthorized company, employee or role. }
+  /api/v1/empresas/{empresaId}/meu-uso/tokens-por-hora:
+    get:
+      summary: Hourly token use for the authenticated collaborator
+      description: |
+        Aggregates logged input and output tokens by recorded date and hour. An hourly
+        total is null when any record in that hour lacks token counts. The employee
+        identity comes from the bearer token; up to six inclusive months are accepted.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Hours containing usage in the requested period.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [dia, hora, tokens, registrosSemTokens]
+                  properties:
+                    dia: { type: string, format: date }
+                    hora: { type: integer, minimum: 0, maximum: 23 }
+                    tokens: { type: [integer, 'null'], format: int64, minimum: 0 }
+                    registrosSemTokens: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid company or month range. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company, employee or role. }
   /api/v1/consumos-ia/{usageId}/utilidade:
     post:
       summary: Register the authenticated collaborator's usefulness rating
