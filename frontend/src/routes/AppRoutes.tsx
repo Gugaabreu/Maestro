@@ -18,6 +18,7 @@ import { PeopleAccessPage } from '../pages/admin/PeopleAccessPage';
 import { FinOpsAlertsPage } from '../pages/admin/FinOpsAlertsPage';
 import { CompaniesPage } from '../pages/admin/CompaniesPage';
 import { CollaboratorDashboard } from '../pages/collaborator/CollaboratorDashboard';
+import { CollaboratorUsageDetails } from '../pages/collaborator/CollaboratorUsageDetails';
 import { ManagerDashboard } from '../pages/manager/ManagerDashboard';
 import { useAuthStore } from '../store/authStore';
 import { dashboardPathByRole } from '../types/auth';
@@ -75,6 +76,10 @@ export function AppRoutes() {
       <Route
         path="/colaborador/dashboard"
         element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorDashboard /></RoleRoute>}
+      />
+      <Route
+        path="/colaborador/detalhes-de-uso"
+        element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorUsageDetails /></RoleRoute>}
       />
       <Route
         path="/meu-perfil"

@@ -203,6 +203,220 @@ paths:
         '400': { description: Invalid month range or company identifier. }
         '401': { description: Missing or invalid bearer token. }
         '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/uso-custo-modelos:
+    get:
+      summary: Compare AI model call volume with invoiced USD cost
+      description: |
+        Returns call totals from usage logs and invoice totals grouped by tool and model.
+        Cost is null unless all matching invoice records are in USD. Billing has no
+        reliable department dimension, so this endpoint does not accept a department
+        filter. If billing exists without a model for a tool, the cost of its models
+        is inconclusive. Available only to the tenant administrator of the requested company.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Model usage joined with matching monthly USD billing, up to twelve months inclusive.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [ferramentaId, ferramentaNome, modeloId, modeloNome, chamadas, custoFaturadoUsd, registrosFaturamento, registrosFaturamentoSemModelo]
+                  properties:
+                    ferramentaId: { type: string }
+                    ferramentaNome: { type: string }
+                    modeloId: { type: string }
+                    modeloNome: { type: string }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+                    custoFaturadoUsd: { type: [number, 'null'], minimum: 0 }
+                    registrosFaturamento: { type: integer, format: int64, minimum: 0 }
+                    registrosFaturamentoSemModelo: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/gastos-estimados-colaboradores:
+    get:
+      summary: Estimate token spend for collaborators from catalog model prices
+      description: |
+        Sums input and output tokens multiplied by their configured USD price per
+        thousand tokens, grouped by collaborator. It is an estimate from usage logs,
+        not invoiced spend. The catalog has no price history, so historical periods
+        use the price currently registered. If any used token category has no catalog
+        price, that collaborator's estimate is null. Department and tool filters apply to usage.
+        Available only to the tenant administrator of the requested company.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: departamentoId
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: ferramentaId
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Up to 500 collaborators ordered by estimated spend.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [colaboradorId, colaboradorNome, chamadas, tokens, custoEstimadoUsd, registrosSemPreco]
+                  properties:
+                    colaboradorId: { type: string }
+                    colaboradorNome: { type: string }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+                    tokens: { type: integer, format: int64, minimum: 0 }
+                    custoEstimadoUsd: { type: [number, 'null'], minimum: 0 }
+                    registrosSemPreco: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or filter. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
+  /api/v1/empresas/{empresaId}/meu-uso/chamadas-mensais:
+    get:
+      summary: Get monthly AI calls for the authenticated collaborator
+      description: |
+        The collaborator is derived from the authenticated identity; the client cannot
+        select another employee. Returns request_count totals for each inclusive month,
+        including zero for months with no logged calls. Available to the collaborator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Monthly call totals for up to six inclusive months.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [mes, chamadas]
+                  properties:
+                    mes: { type: string, example: '2026-06' }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company, employee or role. }
+  /api/v1/empresas/{empresaId}/meu-uso/ferramentas-modelos:
+    get:
+      summary: Get the authenticated collaborator's usage by AI tool and model
+      description: |
+        Groups request_count values by tool and model for the selected months. The
+        collaborator is derived from the authenticated identity; no employee selector
+        is accepted. Available to the collaborator only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Tool/model call totals for up to six inclusive months.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [ferramentaId, ferramentaNome, modeloId, modeloNome, chamadas]
+                  properties:
+                    ferramentaId: { type: string }
+                    ferramentaNome: { type: string }
+                    modeloId: { type: string }
+                    modeloNome: { type: string }
+                    chamadas: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid month range or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company, employee or role. }
+  /api/v1/empresas/{empresaId}/meu-uso/tokens-por-hora:
+    get:
+      summary: Hourly token use for the authenticated collaborator
+      description: |
+        Aggregates logged input and output tokens by recorded date and hour. An hourly
+        total is null when any record in that hour lacks token counts. The employee
+        identity comes from the bearer token; up to six inclusive months are accepted.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Hours containing usage in the requested period.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [dia, hora, tokens, registrosSemTokens]
+                  properties:
+                    dia: { type: string, format: date }
+                    hora: { type: integer, minimum: 0, maximum: 23 }
+                    tokens: { type: [integer, 'null'], format: int64, minimum: 0 }
+                    registrosSemTokens: { type: integer, format: int64, minimum: 0 }
+        '400': { description: Invalid company or month range. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company, employee or role. }
   /api/v1/consumos-ia/{usageId}/utilidade:
     post:
       summary: Register the authenticated collaborator's usefulness rating
