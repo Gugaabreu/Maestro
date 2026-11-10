@@ -44,7 +44,7 @@ public class PerfisIaController {
     @GetMapping("/me")
     public ResponseEntity<PessoalResposta> meuPerfil(@PathVariable String empresaId,
                                                       @RequestParam MultiValueMap<String, String> parametros) {
-        var periodo = periodo(empresaId, parametros);
+        var periodo = periodo(empresaId, parametros, clock);
         var consulta = perfis.consultarProprio(empresaId, periodo);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PessoalResposta(
                 empresaId, consulta.colaboradorId(), periodo, InferenciaResposta.de(consulta.resultado())));
@@ -53,7 +53,7 @@ public class PerfisIaController {
     @GetMapping("/distribuicao")
     public ResponseEntity<AgregadoResposta> distribuicao(@PathVariable String empresaId,
                                                          @RequestParam MultiValueMap<String, String> parametros) {
-        var periodo = periodo(empresaId, parametros);
+        var periodo = periodo(empresaId, parametros, clock);
         var consulta = perfis.consultarDistribuicao(empresaId, periodo);
         var grupos = consulta.distribuicao() == null ? null
                 : consulta.distribuicao().stream().map(GrupoResposta::de).toList();
@@ -62,7 +62,7 @@ public class PerfisIaController {
                 RELEASE_SCOPE, grupos));
     }
 
-    private LocalDate periodo(String empresaId, MultiValueMap<String, String> parametros) {
+    static LocalDate periodo(String empresaId, MultiValueMap<String, String> parametros, Clock clock) {
         var limite = LocalDate.now(clock).withDayOfMonth(1);
         if (!FormatoIdentificador.valido(empresaId, 64)) throw consultaInvalida();
         if (parametros.isEmpty()) return limite.minusMonths(1);
@@ -93,7 +93,7 @@ public class PerfisIaController {
                 "A consulta de métricas não é permitida para a identidade autenticada.");
     }
 
-    private static ProblemDetail problema(HttpStatus status, String codigo, String detalhe) {
+    static ProblemDetail problema(HttpStatus status, String codigo, String detalhe) {
         var resposta = ProblemDetail.forStatusAndDetail(status, detalhe);
         resposta.setType(URI.create("about:blank"));
         resposta.setProperty("codigo", codigo);

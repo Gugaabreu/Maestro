@@ -1,3 +1,5 @@
+import { projectAiRecommendations } from './projectAiRecommendations.js';
+
 const ALLOWED_METRICS = new Set(Array.from({ length: 11 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
 
 export class MetricsApiConfigurationError extends Error {
@@ -298,13 +300,11 @@ function projectAiProfiles(body, employeeId, companyId, period) {
 }
 
 export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, timeoutMs = 5000 }) {
-  return {
-    async getAiProfiles({ authorization, companyId, period, own }) {
+  async function getScopedAiSnapshot({ authorization, companyId, period, own }, path, project) {
       const expectedCompany = companyId ?? companyIdFromBearer(authorization);
       // Confere a resposta em relação à sessão. A autenticação do JWT continua no backend.
       const expectedEmployee = own ? identityClaimFromBearer(authorization, 'sub') : null;
-      const target = companyTarget(baseUrl, authorization, expectedCompany,
-        own ? '/perfis-ia/me' : '/perfis-ia/distribuicao');
+      const target = companyTarget(baseUrl, authorization, expectedCompany, path);
       target.searchParams.set('period', period);
       let response;
       try {
@@ -320,10 +320,21 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
       }
       if (!response.ok) throw new MetricsApiResponseError('Não foi possível carregar o dashboard.');
       try {
-        return projectAiProfiles(await response.json(), expectedEmployee, expectedCompany, period);
+        return project(await response.json(), expectedEmployee, expectedCompany, period);
       } catch {
         throw new MetricsApiResponseError('A API de métricas retornou um formato incompatível.');
       }
+  }
+
+  return {
+    getAiProfiles(consulta) {
+      return getScopedAiSnapshot(consulta, consulta.own ? '/perfis-ia/me' : '/perfis-ia/distribuicao', projectAiProfiles);
+    },
+    getAiRecommendations(consulta) {
+      return getScopedAiSnapshot(consulta, consulta.own ? '/recomendacoes-ia/me' : '/recomendacoes-ia/agregadas',
+        (body, employeeId, companyId, period) => projectAiRecommendations(body, {
+          companyId, period, employeeId, manager: consulta.manager,
+        }));
     },
     async getDashboardFilterOptions({ authorization, companyId: requestedCompanyId }) {
       const target = catalogTarget(baseUrl, authorization, requestedCompanyId);
