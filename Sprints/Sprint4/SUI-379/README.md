@@ -8,14 +8,14 @@ Na raiz do repositório, com Python 3.10 ou posterior:
 
     python Sprints/Sprint4/SUI-379/importar_base.py Sprints/Sprint4/SUI-378/SUI378_ENTREGA_COMPLETA_v1.1.0.zip backend/src/main/resources/processos/sui378-v1.1.0.json.gz
 
-O importador confere os hashes do plano, catálogo e log conforme o manifesto, verifica sequência e timestamps e preserva nulos. O recurso privado e comprimido entra no JAR. As referências de calibração e avaliação ficam no pacote original, separadas da entrada do motor. Nenhum evento é gravado nas tabelas de negócio.
+O importador limita a leitura de cada entrada, confere o hash do manifesto aprovado para a versão e verifica os hashes do plano, catálogo e log antes de ler os dados. Valida sequência e duração, preservando nulos. O recurso privado e comprimido entra no JAR. As referências de calibração e avaliação ficam no pacote original, separadas da entrada do motor. Nenhum evento é gravado nas tabelas de negócio.
 
 ## Homologação e interface
 
 1. Use um banco isolado e habilite o perfil Spring homologacao além do perfil do datasource. O piloto consulta apenas empresas marcadas em demo_tenants no banco de homologação.
 2. Prepare C01, C05 e C09 como tenants sintéticos e vincule um usuário ativo TENANT_ADMIN a cada um. A carga anterior da SUI-377 prepara somente C01. Preserve credenciais e vínculos locais e confirme o marcador de demonstração antes de abrir a tela.
 3. Entre em sessões separadas e abra Análises → Oportunidades de processo. C01 demonstra repetição predominante. C05 demonstra repetição parcial com rota especializada. C09 demonstra abstenção. As escolhas em Ação proposta são locais à sessão.
-4. A API usa GET /api/v1/empresas/{empresaId}/processos/{processoId}/diagnostico. O BFF consulta PROC-001, o processo presente no catálogo, e deriva a empresa da sessão. A API valida a identidade e o vínculo vigente. Não há filtros, séries temporais ou endpoint de decisão. Consulte o [OpenAPI](../../../backend/src/main/resources/static/openapi/diagnostico-processos-v1.yaml).
+4. A API usa GET /api/v1/empresas/{empresaId}/processos/{processoId}/diagnostico. O BFF consulta PROC-001, o processo presente no catálogo, e deriva a empresa da sessão. A API valida a identidade e o vínculo vigente. O BFF preserva o 404 quando o piloto está desabilitado. A tela distingue indisponibilidade do piloto de falha na consulta. Não há filtros, séries temporais ou endpoint de decisão. Consulte o [OpenAPI](../../../backend/src/main/resources/static/openapi/diagnostico-processos-v1.yaml).
 
 ## Critérios de análise
 

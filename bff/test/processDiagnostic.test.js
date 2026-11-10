@@ -43,4 +43,10 @@ test('deriva empresa da sessão, rejeita filtros e remove dados brutos da respos
   assert.equal((await fetch(url, options)).status, 502);
   status = 403;
   assert.equal((await fetch(url, options)).status, 403);
+  status = 404;
+  const inactive = await fetch(url, options);
+  assert.equal(inactive.status, 404);
+  assert.equal((await inactive.json()).code, 'NOT_FOUND');
+  status = 500;
+  assert.equal((await fetch(url, options)).status, 502);
 });

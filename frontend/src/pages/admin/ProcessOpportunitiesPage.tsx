@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
+import { ApiError } from '../../services/api';
 import { getProcessDiagnostic, type ProcessDiagnostic, type ProcessState } from '../../services/processOpportunities';
 import { useAuthStore } from '../../store/authStore';
 
@@ -29,18 +30,23 @@ export function ProcessOpportunitiesPage() {
 }
 
 function ProcessOpportunity() {
-  const [diagnostic, setDiagnostic] = useState<ProcessDiagnostic | null>();
+  const [diagnostic, setDiagnostic] = useState<ProcessDiagnostic | 'erro' | null>();
   const [showProposal, setShowProposal] = useState(false);
   const [decision, setDecision] = useState<'avaliar' | 'rejeitar' | null>(null);
   useEffect(() => {
     const request = new AbortController();
     getProcessDiagnostic(request.signal)
       .then(data => { if (!request.signal.aborted) setDiagnostic(data); })
-      .catch(() => { if (!request.signal.aborted) setDiagnostic(null); });
+      .catch((error) => {
+        if (!request.signal.aborted) setDiagnostic(error instanceof ApiError && error.status === 404 ? null : 'erro');
+      });
     return () => request.abort();
   }, []);
 
   if (diagnostic === undefined) return <p role="status" className="mt-6 text-sm">Carregando diagnóstico…</p>;
+  if (diagnostic === 'erro') {
+    return <p role="alert" className="mt-6 text-sm">Não foi possível carregar o diagnóstico. Tente novamente.</p>;
+  }
   if (!diagnostic?.fonte || !diagnostic.evidencias) {
     return <p role="status" className="mt-6 text-sm">Diagnóstico indisponível para esta empresa.</p>;
   }
