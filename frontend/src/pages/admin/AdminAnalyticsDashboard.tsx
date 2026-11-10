@@ -12,6 +12,8 @@ import { getPolicyTokenSeries, type PolicyTokenMonth } from '../../services/poli
 import { getDepartmentAdoption, type DepartmentAdoption } from '../../services/adoptionDepartments';
 import { getAdoptionHistory, type AdoptionHistory } from '../../services/adoptionHistory';
 import { adoptionBubbleLayout } from './adoptionBubbleLayout';
+import { getModelUsageCost, type ModelUsageCost } from '../../services/modelUsageCost';
+import { getEstimatedSpendEmployees, type EstimatedSpendEmployee } from '../../services/estimatedSpendEmployees';
 
 type MonthPoint = { month: string; calls: MetricSnapshot | null; tokens: MetricSnapshot | null };
 
@@ -138,6 +140,66 @@ function PolicyTokensChart({ months }: { months: PolicyTokenMonth[] }) {
   </div>;
 }
 
+function ModelUsageCostChart({ models }: { models: ModelUsageCost[] }) {
+  const billed = models.filter((item) => item.custoFaturadoUsd !== null);
+  const meanCalls = billed.length ? billed.reduce((sum, item) => sum + item.chamadas, 0) / billed.length : 0;
+  const meanCost = billed.length ? billed.reduce((sum, item) => sum + item.custoFaturadoUsd!, 0) / billed.length : 0;
+  const deviation = (values: number[], mean: number) => values.length > 1
+    ? Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length) : 0;
+  const sdCalls = deviation(billed.map((item) => item.chamadas), meanCalls);
+  const sdCost = deviation(billed.map((item) => item.custoFaturadoUsd!), meanCost);
+  const point = (value: number, mean: number, sd: number) => sd === 0 ? 0 : Math.max(-2.5, Math.min(2.5, (value - mean) / sd));
+  const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat('pt-BR');
+  const left = 92; const right = 740; const top = 38; const bottom = 350;
+  const x = (z: number) => left + (z + 2.5) / 5 * (right - left);
+  const y = (z: number) => bottom - (z + 2.5) / 5 * (bottom - top);
+  return <div className="rounded-2xl bg-white p-5 sm:p-6">
+    <p className="text-sm text-slate-600">Cada ponto representa um modelo. A posição compara chamadas e custo faturado em USD com a média dos modelos do período.</p>
+    {billed.length === 0 ? <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Não há modelos com chamadas e faturamento USD completo neste período.</p> : <>
+      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500"><span>Acima das médias</span><span>Centro = média dos modelos</span><span>Z-score limitado visualmente a ±2,5</span></div>
+      <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] lg:gap-7">
+      <div className="min-w-0 overflow-x-auto"><svg className="h-auto min-w-[620px] w-full" viewBox="0 0 800 410" role="img" aria-label={billed.map((item) => `${item.ferramentaNome}, ${item.modeloNome}: ${number.format(item.chamadas)} chamadas e ${money.format(item.custoFaturadoUsd!)} faturados`).join('; ')}>
+        <rect x={left} y={top} width={right-left} height={bottom-top} fill="#f8fafc" rx="8"/>
+        {[-2, -1, 0, 1, 2].map((tick) => <g key={tick}><line x1={x(tick)} x2={x(tick)} y1={top} y2={bottom} stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'} strokeDasharray={tick === 0 ? undefined : '4 5'}/><line x1={left} x2={right} y1={y(tick)} y2={y(tick)} stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'} strokeDasharray={tick === 0 ? undefined : '4 5'}/><text x={x(tick)} y={bottom+20} textAnchor="middle" fill="#64748b" fontSize="11">{tick > 0 ? `+${tick}` : tick}σ</text><text x={left-12} y={y(tick)+4} textAnchor="end" fill="#64748b" fontSize="11">{tick > 0 ? `+${tick}` : tick}σ</text></g>)}
+        <text x={(left+right)/2} y="402" textAnchor="middle" fill="#334155" fontSize="12">Chamadas · z-score vs média ({number.format(meanCalls)} chamadas)</text>
+        <text transform={`translate(18 ${(top+bottom)/2}) rotate(-90)`} textAnchor="middle" fill="#334155" fontSize="12">Custo faturado USD · z-score vs média ({money.format(meanCost)})</text>
+        {billed.map((item) => { const zx = point(item.chamadas, meanCalls, sdCalls); const zy = point(item.custoFaturadoUsd!, meanCost, sdCost); return <g key={`${item.ferramentaId}-${item.modeloId}`}>
+          <circle cx={x(zx)} cy={y(zy)} r="7" fill="#ffbc11" stroke="#002f2e" strokeWidth="2"><title>{item.ferramentaNome} · {item.modeloNome}: {number.format(item.chamadas)} chamadas; {money.format(item.custoFaturadoUsd!)}</title></circle>
+        </g>; })}
+      </svg></div>
+      <aside aria-label="Modelos e valores" className="border-t border-dashed border-slate-200 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Modelos no período</p>
+        <div className="mt-2">{billed.map((item) => <div key={`${item.ferramentaId}-${item.modeloId}`} className="flex min-w-0 items-start gap-3 border-b border-slate-100 py-3"><i className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full border border-maestro-navy/20 bg-[#ffbc11]"/><div className="min-w-0"><p className="break-words text-sm font-semibold text-maestro-navy">{item.modeloNome}</p><p className="mt-0.5 text-xs leading-relaxed text-slate-500">{item.ferramentaNome}<br/>{number.format(item.chamadas)} chamadas · {money.format(item.custoFaturadoUsd!)}</p></div></div>)}</div>
+      </aside>
+      </div>
+    </>}
+    {models.some((item) => item.custoFaturadoUsd === null) && <p className="mt-4 text-xs text-amber-800">{models.filter((item) => item.custoFaturadoUsd === null).length} modelo(s) sem faturamento USD atribuível e completo foram deixados fora da comparação de custo.</p>}
+    {models.some((item) => item.registrosFaturamentoSemModelo > 0) && <p className="mt-2 text-xs text-amber-800">Há faturas sem modelo associado no período; por isso, o custo por modelo da ferramenta afetada fica inconclusivo.</p>}
+    <p className="mt-2 text-xs text-slate-500">Faturamento é agregado por mês, ferramenta e modelo; não é custo por chamada. O filtro de departamento não se aplica às faturas. Os quadrantes comparam os modelos deste período, não limites de política.</p>
+  </div>;
+}
+
+function EstimatedSpendEmployeesChart({ employees }: { employees: EstimatedSpendEmployee[] }) {
+  const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat('pt-BR');
+  const priced = employees.filter((item) => item.custoEstimadoUsd !== null).slice(0, 10);
+  const maximum = Math.max(0, ...priced.map((item) => item.custoEstimadoUsd ?? 0));
+  return <div className="rounded-2xl bg-white p-5 sm:p-6">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-slate-600">Estimativa por colaborador no período selecionado, somando tokens de entrada e saída.</p><p className="mt-1 text-xs text-slate-500">Preço cadastrado por modelo × tokens registrados · USD</p></div><span className="rounded-full bg-[#e8f3ef] px-3 py-1 text-[11px] font-semibold text-[#176b58]">Estimado</span></div>
+    {priced.length === 0 ? <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Não há estimativas completas para exibir neste período.</p> : <>
+      <div className="mt-5 space-y-4">{priced.map((item, index) => <div key={item.colaboradorId}>
+        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><span className="min-w-0 truncate text-sm font-semibold text-maestro-navy"><span className="mr-2 text-xs font-medium tabular-nums text-slate-400">{String(index + 1).padStart(2, '0')}</span>{item.colaboradorNome}</span><strong className="shrink-0 text-sm tabular-nums text-maestro-navy">{money.format(item.custoEstimadoUsd!)}</strong></div>
+        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${item.colaboradorNome}: ${money.format(item.custoEstimadoUsd!)} estimados`}><div className="h-full rounded-full bg-maestro-teal transition-[width] duration-500" style={{ width: `${maximum > 0 ? item.custoEstimadoUsd! / maximum * 100 : 0}%` }}/></div>
+        <p className="mt-1 text-[11px] text-slate-500">{number.format(item.chamadas)} chamadas · {number.format(item.tokens)} tokens</p>
+      </div>)}</div>
+      {priced.length > 1 && <p className="mt-3 text-[11px] text-slate-400">Exibindo até os 10 maiores valores estimados.</p>}
+    </>}
+    {employees.some((item) => item.registrosSemPreco > 0) && <p className="mt-4 text-xs text-amber-800">{employees.filter((item) => item.registrosSemPreco > 0).length} colaborador(es) têm registros cujo preço do modelo está incompleto; esses valores não entram no ranking.</p>}
+    <p className="mt-2 text-xs text-slate-500">É uma estimativa com os preços atualmente cadastrados no catálogo, não o valor da fatura. O sistema não guarda histórico de preços; períodos passados usam o preço atual. Assinaturas, descontos e outros componentes podem fazer o faturado ser diferente.</p>
+  </div>;
+}
+
 function AdoptionBubbles({ departments }: { departments: DepartmentAdoption[] }) {
   const ordered = [...departments].sort((a, b) => (b.percentual ?? -1) - (a.percentual ?? -1));
   const chartRef = useRef<HTMLDivElement>(null);
@@ -217,6 +279,12 @@ export function AdminAnalyticsDashboard() {
   const [policyTokens, setPolicyTokens] = useState<PolicyTokenMonth[]>([]);
   const [policyLoading, setPolicyLoading] = useState(true);
   const [policyError, setPolicyError] = useState(false);
+  const [modelUsageCosts, setModelUsageCosts] = useState<ModelUsageCost[]>([]);
+  const [modelCostsLoading, setModelCostsLoading] = useState(true);
+  const [modelCostsError, setModelCostsError] = useState(false);
+  const [estimatedSpendEmployees, setEstimatedSpendEmployees] = useState<EstimatedSpendEmployee[]>([]);
+  const [estimatedSpendLoading, setEstimatedSpendLoading] = useState(true);
+  const [estimatedSpendError, setEstimatedSpendError] = useState(false);
   const [adoption, setAdoption] = useState<DepartmentAdoption[]>([]);
   const [adoptionLoading, setAdoptionLoading] = useState(true);
   const [adoptionError, setAdoptionError] = useState(false);
@@ -267,6 +335,29 @@ export function AdminAnalyticsDashboard() {
       .finally(() => { if (!controller.signal.aborted) setBudgetLoading(false); });
     return () => controller.abort();
   }, [user?.company?.id, referenceMonth, months]);
+
+  useEffect(() => {
+    if (!user?.company?.id) return;
+    const controller = new AbortController();
+    setModelCostsLoading(true); setModelCostsError(false); setModelUsageCosts([]);
+    void getModelUsageCost(user.company.id, shiftMonth(referenceMonth, 1 - months), referenceMonth, toolId, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setModelUsageCosts(result); })
+      .catch(() => { if (!controller.signal.aborted) setModelCostsError(true); })
+      .finally(() => { if (!controller.signal.aborted) setModelCostsLoading(false); });
+    return () => controller.abort();
+  }, [user?.company?.id, referenceMonth, months, toolId]);
+
+  useEffect(() => {
+    if (!user?.company?.id) return;
+    const controller = new AbortController();
+    setEstimatedSpendLoading(true); setEstimatedSpendError(false); setEstimatedSpendEmployees([]);
+    void getEstimatedSpendEmployees(user.company.id, shiftMonth(referenceMonth, 1 - months), referenceMonth,
+      departmentId, toolId, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setEstimatedSpendEmployees(result); })
+      .catch(() => { if (!controller.signal.aborted) setEstimatedSpendError(true); })
+      .finally(() => { if (!controller.signal.aborted) setEstimatedSpendLoading(false); });
+    return () => controller.abort();
+  }, [user?.company?.id, referenceMonth, months, departmentId, toolId]);
 
   useEffect(() => {
     if (!user?.company?.id) return;
@@ -322,6 +413,12 @@ export function AdminAnalyticsDashboard() {
     </section>
     <section className="mt-9" aria-labelledby="budget-title"><div className="mb-4 flex flex-wrap items-baseline justify-between gap-2"><div className="flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">03.</span><h2 id="budget-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Orçado × executado</h2></div><span className="text-xs text-slate-500">Empresa inteira · filtros de departamento e ferramenta não se aplicam</span></div>
       {budgetLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando orçamento…</p> : budgetError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar o orçamento.</p> : <BudgetChart months={budget}/>}
+    </section>
+    <section className="mt-9" aria-labelledby="models-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">04.</span><h2 id="models-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Quais modelos concentram uso e custo?</h2></div>
+      {modelCostsLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando uso e custo por modelo…</p> : modelCostsError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar uso e custo por modelo.</p> : <ModelUsageCostChart models={modelUsageCosts}/>}
+    </section>
+    <section className="mt-9" aria-labelledby="employee-spend-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">05.</span><h2 id="employee-spend-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Gasto estimado por colaborador</h2></div>
+      {estimatedSpendLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando estimativa por colaborador…</p> : estimatedSpendError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar a estimativa por colaborador.</p> : <EstimatedSpendEmployeesChart employees={estimatedSpendEmployees}/>}
     </section>
     <section className="mt-9" aria-labelledby="policy-tokens-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">06.</span><h2 id="policy-tokens-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Tokens em uso fora da política</h2></div>
       {policyLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando tokens…</p> : policyError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar os tokens fora da política.</p> : <PolicyTokensChart months={policyTokens}/>}

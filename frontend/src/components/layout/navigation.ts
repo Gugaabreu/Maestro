@@ -90,6 +90,7 @@ export const navigationByRole: Record<UserRole, NavigationItem[]> = {
   ],
   COLLABORATOR: [
     { label: 'Meu painel', icon: LayoutDashboard, to: '/colaborador/dashboard' },
+    { label: 'Detalhes de uso', icon: ChartNoAxesCombined, to: '/colaborador/detalhes-de-uso' },
     { label: 'Gateway de IA', icon: Bot, disabled: true },
     { label: 'Meus AI Credits', icon: CreditCard, disabled: true },
     { label: 'Missões e capacitação', icon: Trophy, disabled: true },
