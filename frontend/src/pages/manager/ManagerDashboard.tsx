@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, ChevronDown, HeartHandshake, ShieldAlert } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getManagerDashboard, type DashboardData, type DashboardPeriod } from '../../services/dashboards';
@@ -25,38 +25,79 @@ function tokens(data: DashboardData, previous = false) {
   const average = metric(data, 'MET-03', previous);
   return calls === null || average === null ? null : calls * average;
 }
-function comparison(current: number | null, previous: number | null, unit: string) {
-  if (current === null || previous === null) return 'Comparação indisponível';
+function comparison(data: DashboardData, current: number | null, previous: number | null, unit: '%' | 'tokens' | 'events' | 'score') {
+  if (current === null || previous === null || data.formulaVersion !== data.previousFormulaVersion) {
+    return { text: 'Sem comparação conclusiva', direction: 'same' as const };
+  }
   const delta = current - previous;
-  if (Math.abs(delta) < 0.05) return 'Sem mudança em relação ao período anterior';
-  return `${delta > 0 ? '+' : '−'}${format.format(Math.abs(delta))}${unit} em relação ao período anterior`;
+  if (Math.abs(delta) < 0.05) return { text: 'Sem mudança em relação ao período anterior', direction: 'same' as const };
+  const amount = unit === 'tokens' ? integer.format(Math.abs(delta)) : format.format(Math.abs(delta));
+  const suffix = unit === '%' ? ' p.p.' : unit === 'tokens' ? ' tokens'
+    : unit === 'events' ? ' eventos/10 mil chamadas' : ' ponto(s)';
+  return { text: `${delta > 0 ? '+' : '−'}${amount}${suffix} em relação ao período anterior`, direction: delta > 0 ? 'up' as const : 'down' as const };
 }
 
 function TeamIndicators({ data }: { data: DashboardData }) {
   const entries = [
-    { title: 'Adoção de IA', value: metric(data, 'MET-02'), previous: metric(data, 'MET-02', true), unit: '%', delta: ' p.p.', note: 'Pessoas elegíveis que usaram IA' },
-    { title: 'Tokens estimados', value: tokens(data), previous: tokens(data, true), unit: '', delta: ' tokens', note: 'Chamadas × média de tokens por chamada' },
-    { title: 'Uso fora da política', value: metric(data, 'MET-09'), previous: metric(data, 'MET-09', true), unit: '%', delta: ' p.p.', note: 'Parcela das chamadas classificadas' },
+    { title: 'Adoção de IA', value: metric(data, 'MET-02'), previous: metric(data, 'MET-02', true), unit: '%' as const, note: 'Colaboradores ativos hoje com uso no período' },
+    { title: 'Tokens estimados', value: tokens(data), previous: tokens(data, true), unit: 'tokens' as const, note: 'Total calculado a partir das chamadas e tokens por chamada' },
+    { title: 'Uso fora da política', value: metric(data, 'MET-09'), previous: metric(data, 'MET-09', true), unit: '%' as const, note: 'Parcela das chamadas classificadas fora da política' },
   ];
-  const display = (value: number | null, unit: string) => value === null ? 'Inconclusivo' : `${unit ? format.format(value) : integer.format(value)}${unit}`;
+  const display = (value: number | null, unit: '%' | 'tokens') => value === null
+    ? 'Inconclusivo' : `${unit === 'tokens' ? integer.format(value) : format.format(value)}${unit === '%' ? '%' : ''}`;
   return <>
-    <section aria-label="Indicadores da equipe" className="mt-7 overflow-hidden rounded-2xl bg-maestro-navy text-white">
-      <p className="px-6 pt-5 text-xs text-emerald-100">{data.currentPeriod.label} · equipe autorizada</p>
-      <div className="grid md:grid-cols-3">{entries.map((item) => <article key={item.title} className="border-b border-white/20 px-6 py-6 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0">
-        <h2 className="text-sm text-emerald-100">{item.title}</h2>
-        <p className="mt-2 font-poppins text-3xl font-semibold tabular-nums">{display(item.value, item.unit)}</p>
-        <p className="mt-2 text-xs text-emerald-100/80">{item.note}</p>
-      </article>)}</div>
-    </section>
-    <section aria-labelledby="team-change" className="mt-8"><h2 id="team-change" className="font-poppins text-xl font-semibold text-maestro-navy">O que mudou na sua equipe?</h2>
-      <div className="mt-3 grid gap-3 md:grid-cols-3">{entries.map((item) => <article key={item.title} className="rounded-2xl bg-white p-5">
-        <h3 className="text-sm font-semibold text-maestro-navy">{item.title}</h3>
-        <p className="mt-3 text-xs text-slate-500">Período anterior</p>
-        <p className="font-poppins text-lg font-semibold tabular-nums text-maestro-navy">{item.previous === null ? '—' : display(item.previous, item.unit)}</p>
-        <p className="mt-3 border-t border-slate-100 pt-3 text-sm text-maestro-teal">{comparison(item.value, item.previous, item.delta)}</p>
-      </article>)}</div>
+    <div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><CalendarRange size={16} className="text-maestro-teal" aria-hidden="true"/><span>{data.currentPeriod.label} · comparação automática com o período anterior</span></div>
+    <section aria-label="Indicadores da equipe" className="mt-3 grid gap-px overflow-hidden rounded-2xl bg-[#32605a] sm:grid-cols-3">
+    {entries.map((item) => {
+      const change = comparison(data, item.value, item.previous, item.unit);
+      const ChangeIcon = change.direction === 'up' ? ArrowUpRight : change.direction === 'down' ? ArrowDownRight : ArrowRight;
+      return <article key={item.title} className="bg-[#003b37] p-5 text-white sm:p-6">
+        <h2 className="text-sm text-white/75">{item.title}</h2>
+        <p className="mt-3 font-poppins text-3xl font-semibold tracking-tight tabular-nums">{display(item.value, item.unit)}</p>
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-[#d6e2b9]"><ChangeIcon size={14} className="mt-0.5 shrink-0" aria-hidden="true"/><span>{change.text}</span></p>
+        <p className="mt-2 text-xs text-white/60">{item.note}</p>
+      </article>;
+    })}
     </section>
   </>;
+}
+
+function DepartmentMetricCards({ data }: { data: DashboardData }) {
+  const entries = [
+    { id: 'MET-10', title: 'Eventos de segurança', description: 'Taxa de eventos por 10.000 chamadas.', Icon: ShieldAlert },
+    { id: 'MET-11', title: 'Utilidade das respostas', description: 'Média das avaliações feitas pela equipe.', Icon: HeartHandshake },
+  ] as const;
+  return <section aria-labelledby="department-metrics" className="mt-8">
+    <h2 id="department-metrics" className="font-poppins text-xl font-semibold text-maestro-navy">Segurança e utilidade</h2>
+    <div className="mt-3 grid gap-3 md:grid-cols-2">{entries.map(({ id, title, description, Icon }) => {
+      const entry = data.metrics.find((item) => item.metricId === id);
+      const current = entry?.atual;
+      const currentValue = current?.status === 'CONCLUSIVO' ? current.valor : null;
+      const available = currentValue !== null;
+      const value = !available ? 'Inconclusivo' : id === 'MET-11'
+        ? `${format.format(currentValue)} / 5`
+        : format.format(currentValue);
+      const trend = entry ? comparison(data, metric(data, id), metric(data, id, true), id === 'MET-11' ? 'score' : 'events') : null;
+      const TrendIcon = trend?.direction === 'up' ? ArrowUpRight : trend?.direction === 'down' ? ArrowDownRight : ArrowRight;
+      const coverage = current?.cobertura;
+      const detail = id === 'MET-11'
+        ? coverage && coverage.percentual !== null
+          ? `${integer.format(coverage.comDadosObrigatorios)} avaliações · ${format.format(coverage.percentual)}% de cobertura`
+          : 'O resultado exige pelo menos 10 avaliações e 20% de cobertura.'
+        : metric(data, 'MET-01') === 0
+          ? 'Sem chamadas suficientes para calcular a taxa neste período.'
+          : coverage?.completa === false
+            ? 'Parte dos eventos não pôde ser associada ao departamento.'
+            : 'Eventos identificados no período; não representam necessariamente incidentes.';
+      return <article key={id} className="rounded-2xl bg-white p-5 sm:p-6">
+        <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-maestro-teal/10 text-maestro-teal"><Icon size={19} aria-hidden="true"/></span><div><h3 className="font-semibold text-maestro-navy">{title}</h3><p className="mt-1 text-xs text-slate-500">{description}</p></div></div>
+        <p className={`mt-5 font-poppins text-2xl font-semibold tracking-tight ${available ? 'text-maestro-navy' : 'text-slate-400'}`}>{value}</p>
+        {id === 'MET-10' && available && <p className="text-xs text-slate-500">eventos por 10.000 chamadas</p>}
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-600"><TrendIcon size={14} className="mt-0.5 shrink-0 text-maestro-teal" aria-hidden="true"/><span>{trend?.text ?? 'Sem comparação conclusiva'}</span></p>
+        <p className="mt-3 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">{detail}</p>
+      </article>;
+    })}</div>
+  </section>;
 }
 
 function TeamRanking({ period, referenceMonth }: { period: DashboardPeriod; referenceMonth?: string }) {
@@ -91,7 +132,7 @@ function TeamRanking({ period, referenceMonth }: { period: DashboardPeriod; refe
 
 export function ManagerDashboard() {
   const user = useAuthStore((state) => state.user);
-  const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
+  const [period, setPeriod] = useState<DashboardPeriod>('MONTHLY');
   const [referenceMonth, setReferenceMonth] = useState('');
   const previous = new Date(); previous.setDate(1); previous.setMonth(previous.getMonth() - 1);
   const lastCompleteMonth = `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, '0')}`;
@@ -100,7 +141,9 @@ export function ManagerDashboard() {
   if (!user) return null;
   return <AppShell user={user}><main className="mx-auto max-w-[1120px] pb-10">
     <header className="flex flex-wrap items-end justify-between gap-5"><div><p className="text-sm font-semibold text-maestro-teal">Sua equipe em perspectiva</p><h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Olá, {user.name.split(' ')[0]}</h1></div><div className="flex flex-wrap gap-3"><label className="text-xs text-slate-500">Mês de referência<input aria-label="Mês de referência" type="month" max={lastCompleteMonth} value={referenceMonth || lastCompleteMonth} onChange={(event) => setReferenceMonth(event.target.value)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"/></label><label className="text-xs text-slate-500">Período<select aria-label="Período" value={period} onChange={(event) => setPeriod(event.target.value as DashboardPeriod)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy">{periods.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div></header>
-    {loading ? <p role="status" className="mt-7 rounded-2xl bg-white p-6 text-sm">Carregando indicadores…</p> : failure ? <div role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm"><p>{failure.message}</p>{failure.retry && <button type="button" onClick={() => void retry()} className="mt-3 font-semibold text-maestro-teal underline">Tentar novamente</button>}</div> : dashboard ? <TeamIndicators data={dashboard}/> : null}
+    {loading && <p role="status" className="mt-7 rounded-2xl bg-white p-6 text-sm">Carregando indicadores…</p>}
+    {!loading && failure && <div role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm"><p>{failure.message}</p>{failure.retry && <button type="button" onClick={() => void retry()} className="mt-3 font-semibold text-maestro-teal underline">Tentar novamente</button>}</div>}
+    {!loading && !failure && dashboard && <><TeamIndicators data={dashboard}/><DepartmentMetricCards data={dashboard}/></>}
     <TeamRanking period={period} referenceMonth={referenceMonth || undefined}/>
   </main></AppShell>;
 }
