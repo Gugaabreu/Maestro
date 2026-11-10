@@ -65,6 +65,7 @@ export const adminNavigationSections: AdminNavigationSection[] = [
       { label: 'Métricas', icon: ChartNoAxesCombined, to: '/admin/metricas' },
       { label: 'Dashboard', icon: BarChart3, to: '/admin/dashboard' },
       { label: 'Recomendações', icon: Lightbulb, disabled: true },
+      { label: 'Oportunidades de processo', icon: Lightbulb, to: '/admin/oportunidades-processos' },
       { label: 'Alertas FinOps', icon: TriangleAlert, to: '/admin/alertas-finops' },
     ],
   },
