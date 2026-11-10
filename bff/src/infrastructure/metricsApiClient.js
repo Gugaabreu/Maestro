@@ -1,4 +1,5 @@
 import { projectAiRecommendations } from './projectAiRecommendations.js';
+import { projectProcessDiagnostic } from './projectProcessDiagnostic.js';
 
 const ALLOWED_METRICS = new Set(Array.from({ length: 11 }, (_, index) => `MET-${String(index + 1).padStart(2, '0')}`));
 
@@ -300,12 +301,12 @@ function projectAiProfiles(body, employeeId, companyId, period) {
 }
 
 export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, timeoutMs = 5000 }) {
-  async function getScopedAiSnapshot({ authorization, companyId, period, own }, path, project) {
+  async function getScopedDashboardSnapshot({ authorization, companyId, period, own }, path, project) {
       const expectedCompany = companyId ?? companyIdFromBearer(authorization);
       // Confere a resposta em relação à sessão. A autenticação do JWT continua no backend.
       const expectedEmployee = own ? identityClaimFromBearer(authorization, 'sub') : null;
       const target = companyTarget(baseUrl, authorization, expectedCompany, path);
-      target.searchParams.set('period', period);
+      if (period !== undefined) target.searchParams.set('period', period);
       let response;
       try {
         response = await fetchImplementation(target, {
@@ -328,13 +329,18 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
 
   return {
     getAiProfiles(consulta) {
-      return getScopedAiSnapshot(consulta, consulta.own ? '/perfis-ia/me' : '/perfis-ia/distribuicao', projectAiProfiles);
+      return getScopedDashboardSnapshot(consulta, consulta.own ? '/perfis-ia/me' : '/perfis-ia/distribuicao', projectAiProfiles);
     },
     getAiRecommendations(consulta) {
-      return getScopedAiSnapshot(consulta, consulta.own ? '/recomendacoes-ia/me' : '/recomendacoes-ia/agregadas',
+      return getScopedDashboardSnapshot(consulta, consulta.own ? '/recomendacoes-ia/me' : '/recomendacoes-ia/agregadas',
         (body, employeeId, companyId, period) => projectAiRecommendations(body, {
           companyId, period, employeeId, manager: consulta.manager,
         }));
+    },
+    getProcessDiagnostic(consulta) {
+      const processId = 'PROC-001';
+      return getScopedDashboardSnapshot(consulta, `/processos/${processId}/diagnostico`,
+        (body, _employee, company) => projectProcessDiagnostic(body, company, processId));
     },
     async getDashboardFilterOptions({ authorization, companyId: requestedCompanyId }) {
       const target = catalogTarget(baseUrl, authorization, requestedCompanyId);
