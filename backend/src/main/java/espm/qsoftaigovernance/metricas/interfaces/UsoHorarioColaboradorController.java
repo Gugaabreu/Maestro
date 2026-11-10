@@ -39,14 +39,20 @@ public class UsoHorarioColaboradorController {
         var contexto = escopo.exigirConsultaMetricas(empresaId);
         if (contexto.funcionarioId() == null) throw new AcessoEmpresaNegadoException();
         var resultado = jdbc.sql("""
-                SELECT occurred_at::date AS dia, EXTRACT(HOUR FROM occurred_at)::int AS hora,
+                WITH usos AS (
+                    SELECT CAST(occurred_at AS DATE) AS dia,
+                           CAST(EXTRACT(HOUR FROM occurred_at) AS INTEGER) AS hora,
+                           input_tokens, output_tokens
+                    FROM ai_usage_logs
+                    WHERE company_id = :empresa AND employee_id = :colaborador
+                      AND occurred_at >= :inicio AND occurred_at < :fim
+                )
+                SELECT dia, hora,
                        COUNT(*) FILTER (WHERE input_tokens IS NULL OR output_tokens IS NULL) AS registros_sem_tokens,
                        CASE WHEN COUNT(*) FILTER (WHERE input_tokens IS NULL OR output_tokens IS NULL) = 0
                             THEN SUM(input_tokens + output_tokens) ELSE NULL END AS tokens
-                FROM ai_usage_logs
-                WHERE company_id = :empresa AND employee_id = :colaborador
-                  AND occurred_at >= :inicio AND occurred_at < :fim
-                GROUP BY occurred_at::date, EXTRACT(HOUR FROM occurred_at)
+                FROM usos
+                GROUP BY dia, hora
                 ORDER BY dia, hora
                 """)
                 .param("empresa", empresaId)

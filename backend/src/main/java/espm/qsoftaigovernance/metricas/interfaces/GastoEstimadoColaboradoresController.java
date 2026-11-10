@@ -35,11 +35,7 @@ public class GastoEstimadoColaboradoresController {
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth fim,
             @RequestParam(required = false) String departamentoId,
             @RequestParam(required = false) String ferramentaId) {
-        if (!FormatoIdentificador.valido(empresaId, 64) || inicio.isAfter(fim) || inicio.plusMonths(11).isBefore(fim)
-                || departamentoId != null && !FormatoIdentificador.valido(departamentoId, 64)
-                || ferramentaId != null && !FormatoIdentificador.valido(ferramentaId, 64)) {
-            throw new ConsultaMetricasSegurancaInvalidaException("Empresa, período ou filtro inválido.");
-        }
+        validarConsulta(empresaId, inicio, fim, departamentoId, ferramentaId);
         escopo.exigirConsultaMetricas(empresaId);
         var sql = """
                 WITH gastos AS (
@@ -82,6 +78,15 @@ public class GastoEstimadoColaboradoresController {
                 rs.getString("employee_id"), rs.getString("colaborador_nome"), rs.getLong("chamadas"),
                 rs.getLong("tokens"), rs.getBigDecimal("custo_estimado_usd"), rs.getLong("registros_sem_preco"))).list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+    }
+
+    private static void validarConsulta(String empresaId, YearMonth inicio, YearMonth fim,
+                                        String departamentoId, String ferramentaId) {
+        if (!FormatoIdentificador.valido(empresaId, 64) || inicio.isAfter(fim) || inicio.plusMonths(11).isBefore(fim)
+                || departamentoId != null && !FormatoIdentificador.valido(departamentoId, 64)
+                || ferramentaId != null && !FormatoIdentificador.valido(ferramentaId, 64)) {
+            throw new ConsultaMetricasSegurancaInvalidaException("Empresa, período ou filtro inválido.");
+        }
     }
 
     public record GastoEstimadoColaborador(String colaboradorId, String colaboradorNome, long chamadas,
