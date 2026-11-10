@@ -83,6 +83,7 @@ export const navigationByRole: Record<UserRole, NavigationItem[]> = {
   ],
   MANAGER: [
     { label: 'Painel do departamento', icon: LayoutDashboard, to: '/gestor/dashboard' },
+    { label: 'Detalhes de uso', icon: ChartNoAxesCombined, to: '/gestor/detalhes-de-uso' },
     { label: 'Equipe e ranking', icon: UsersRound, disabled: true },
     { label: 'Custos e ROI', icon: BarChart3, disabled: true },
     { label: 'Riscos', icon: TriangleAlert, disabled: true },

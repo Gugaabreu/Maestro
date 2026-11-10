@@ -37,9 +37,9 @@ describe('ManagerDashboard', () => {
   it('consulta somente a rota do gestor e propaga o período selecionado', async () => {
     render(<ManagerDashboard />);
 
-    expect(await screen.findByRole('heading', { name: 'O que mudou na sua equipe?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Segurança e utilidade' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Indicadores da equipe' })).toHaveTextContent('Tokens estimados');
-    expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'BIMONTHLY' }, expect.any(AbortSignal));
+    expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'MONTHLY' }, expect.any(AbortSignal));
     expect(screen.queryByLabelText('Departamento')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'SEMESTERLY' } });
