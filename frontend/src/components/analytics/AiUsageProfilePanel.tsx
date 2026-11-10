@@ -64,12 +64,13 @@ function SnapshotContent({ snapshot, mode }: { snapshot: AiUsageProfileSnapshot;
     return <div className="mt-3 text-sm text-slate-700">
       <p className="mb-1 text-xs text-slate-500">Demonstração com dados sintéticos.</p>
       <p className="font-semibold text-maestro-navy">{result.profile_name}</p>
+      <ProfileModelNote version={result.model_version} />
       <p className="mt-1">Na sua janela: {format(result.tokens_per_request_3m)} tokens por chamada,
         {' '}{format(result.distinct_tools_3m)} ferramentas e {formatRatio(result.success_rate_3m)} de sucesso técnico.</p>
     </div>;
   }
   return <>
-    <Distribution groups={snapshot.distribution} />
+    <Distribution groups={snapshot.distribution} version={snapshot.model_version} />
     {(mode === 'company-admin' || mode === 'platform-admin') &&
       <CompanyIndicators key={snapshot.period} mode={mode} companyId={snapshot.company_id} period={snapshot.period} />}
   </>;
@@ -77,19 +78,26 @@ function SnapshotContent({ snapshot, mode }: { snapshot: AiUsageProfileSnapshot;
 
 type DistributionSnapshot = Extract<AiUsageProfileSnapshot, { distribution: unknown }>;
 
-function Distribution({ groups }: { groups: DistributionSnapshot['distribution'] }) {
+function Distribution({ groups, version }: { groups: DistributionSnapshot['distribution']; version: string | null }) {
   if (!groups?.length) return <p className="mt-3 text-sm text-slate-600">{unavailable}</p>;
   if (groups[0].sample_decision === 'INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION') {
     return <p className="mt-3 text-sm text-slate-600">Amostra insuficiente para mostrar a distribuição de perfis.</p>;
   }
   return <>
     <p className="mt-3 text-xs text-slate-500">Demonstração com dados sintéticos.</p>
+    <ProfileModelNote version={version} />
     <ul className="mt-3 grid gap-2 text-sm text-slate-700">
       {groups.map(group => <li key={group.profile_id}>
         <strong>{formatRatio(group.profile_share)}</strong> · {group.profile_name} ({format(group.profile_count)} colaboradores)
       </li>)}
     </ul>
   </>;
+}
+
+function ProfileModelNote({ version }: { version: string | null }) {
+  return <p className="mt-1 text-xs text-slate-600">
+    {version && <span>Modelo {version}. </span>}O perfil descreve padrões de uso observados. Competência e produtividade exigem avaliação própria.
+  </p>;
 }
 
 const indicators = [
