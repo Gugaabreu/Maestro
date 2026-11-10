@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.metricas.interfaces;
 
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
@@ -39,6 +40,7 @@ public class ChamadasMensaisColaboradorController {
             throw new ConsultaMetricasSegurancaInvalidaException("Empresa ou período inválido.");
         }
         var contexto = escopo.exigirConsultaUsoPessoal(empresaId);
+        if (contexto.funcionarioId() == null) throw new AcessoEmpresaNegadoException();
 
         var inicioPeriodo = inicio.atDay(1).atStartOfDay();
         var fimPeriodo = fim.plusMonths(1).atDay(1).atStartOfDay();

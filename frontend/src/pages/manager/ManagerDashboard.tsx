@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, ChevronDown, HeartHandshake, ShieldAlert } from 'lucide-react';
+import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getManagerDashboard, type DashboardData, type DashboardPeriod } from '../../services/dashboards';
@@ -145,5 +146,6 @@ export function ManagerDashboard() {
     {!loading && failure && <div role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm"><p>{failure.message}</p>{failure.retry && <button type="button" onClick={() => void retry()} className="mt-3 font-semibold text-maestro-teal underline">Tentar novamente</button>}</div>}
     {!loading && !failure && dashboard && <><TeamIndicators data={dashboard}/><DepartmentMetricCards data={dashboard}/></>}
     <TeamRanking period={period} referenceMonth={referenceMonth || undefined}/>
+    {user.company?.id && <AiUsageProfilePanel key={user.id} mode="manager" companyId={user.company.id} />}
   </main></AppShell>;
 }

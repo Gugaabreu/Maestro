@@ -1,0 +1,30 @@
+{
+  "algorithm": "KMeans",
+  "clusters": 2,
+  "dependencies": {
+    "joblib": "1.5.3",
+    "numpy": "2.4.4",
+    "pandas": "3.0.2",
+    "scikit-learn": "1.8.0"
+  },
+  "development_period": "2026-03-01",
+  "distance_is_probability": false,
+  "evaluation_period": "2026-07-01",
+  "feature_set": "intensity_diversity",
+  "features": [
+    "tokens_per_request_3m",
+    "distinct_tools_3m",
+    "success_rate_3m"
+  ],
+  "model_sha256": "75a847fca81247866823f473f56255f5ebf0b1123bbf968e266f439eb8c26eb6",
+  "model_version": "sui376-kmeans-1.0.0",
+  "production_real_tenant_authorization": false,
+  "python": "3.14.3",
+  "real_tenant_validation": "INCONCLUSIVE",
+  "release_scope": "SYNTHETIC_DEMONSTRATION_ONLY",
+  "seed": 42,
+  "source_bundle_sha256": "404267d05b13c9dd1f2d317e9e545cf10b9a6bba18f9a2661ec84165f3079c20",
+  "source_dataset_version": "1.5.0",
+  "source_type": "SYNTHETIC",
+  "transform": "log1p on selected non-rate features, then StandardScaler fitted on development"
+}

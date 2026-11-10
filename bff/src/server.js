@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGetDashboard, DashboardRequestError } from './application/getDashboard.js';
+import { createGetAiProfiles } from './application/getAiProfiles.js';
 import { createDashboardClock } from './domain/dashboardPeriod.js';
 import { createGetDashboardFilterOptions } from './application/getDashboardFilterOptions.js';
 import { createGetRanking, createRankingWeights, RankingRequestError } from './application/getRanking.js';
@@ -54,6 +55,22 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
     now: dashboardNow,
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
+  for (const path of DASHBOARD_PATHS) {
+    const mode = path.split('/').at(-1);
+    dashboardQueries.set(`${path}/ai-profiles`, createGetAiProfiles(apiClient, {
+      now: dashboardNow, mode,
+    }));
+    dashboardQueries.set(`${path}/ai-recommendations`, createGetAiProfiles(apiClient, {
+      now: dashboardNow, mode, recommendations: true,
+    }));
+  }
+  dashboardQueries.set('/api/bff/dashboards/company-admin/process-opportunities', ({ searchParams, authorization }) => {
+    if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) {
+      throw new DashboardRequestError('Autenticação obrigatória.', 401);
+    }
+    if (searchParams.size > 0) throw new DashboardRequestError('Filtro não permitido.');
+    return apiClient.getProcessDiagnostic({ authorization });
+  });
   const dashboardFilterQueries = new Map(DASHBOARD_PATHS.map((path) => [`${path}/filters`, createGetDashboardFilterOptions(apiClient, {
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
@@ -260,8 +277,9 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
       const code = status === 401 ? 'UNAUTHORIZED'
         : status === 403 ? 'FORBIDDEN'
           : status === 400 ? 'INVALID_REQUEST'
-            : status === 503 ? 'UPSTREAM_UNAVAILABLE'
-              : 'DASHBOARD_ERROR';
+            : status === 404 ? 'NOT_FOUND'
+              : status === 503 ? 'UPSTREAM_UNAVAILABLE'
+                : 'DASHBOARD_ERROR';
       sendJson(response, status, { code, message: safeMessage });
     }
   };
