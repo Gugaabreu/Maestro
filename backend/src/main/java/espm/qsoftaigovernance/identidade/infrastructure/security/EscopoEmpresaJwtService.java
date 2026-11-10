@@ -185,6 +185,33 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     @Override
+    public ContextoUsoPessoal exigirConsultaUsoPessoal(String empresaId) {
+        var jwt = token();
+        var usuario = usuarioAtivoDaEmpresa(jwt, empresaId);
+        return switch (usuario.perfil()) {
+            case MANAGER -> {
+                var gerente = gerencia.consultar(empresaId, jwt.getSubject())
+                        .filter(item -> item.funcionario().ativo())
+                        .orElseThrow(() -> negarMetricas(
+                                jwt, empresaId, new AcessoEmpresaNegadoException(), "personal-usage-manager-scope"
+                        ));
+                yield new ContextoUsoPessoal(gerente.funcionario().id(), gerente.funcionario().departamento().id());
+            }
+            case COLLABORATOR -> {
+                var colaborador = estrutura.consultarColaborador(empresaId, jwt.getSubject())
+                        .filter(EstruturaOrganizacionalUseCase.Colaborador::ativo)
+                        .orElseThrow(() -> negarMetricas(
+                                jwt, empresaId, new AcessoEmpresaNegadoException(), "personal-usage-collaborator-scope"
+                        ));
+                yield new ContextoUsoPessoal(colaborador.id(), colaborador.departamento().id());
+            }
+            default -> throw negarMetricas(
+                    jwt, empresaId, new AcessoEmpresaNegadoException(), "personal-usage-scope"
+            );
+        };
+    }
+
+    @Override
     public ContextoMetricas exigirConsultaRanking(String empresaId, String departamentoSolicitado) {
         var jwt = token();
         var papeis = jwt.getClaimAsStringList("roles");

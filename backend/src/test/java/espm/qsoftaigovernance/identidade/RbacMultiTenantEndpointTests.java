@@ -86,6 +86,26 @@ class RbacMultiTenantEndpointTests {
     }
 
     @Test
+    void administradorDaEmpresaPromoveGerenteSomenteNoProprioEscopo() throws Exception {
+        jdbc.update("UPDATE auth_users SET access_role = 'TENANT_ADMIN' WHERE user_id = ? AND company_id = ?", id("A-E1"), id("A-C"));
+        var tenant = autenticar(email("A-E1"), SENHA);
+        var colaborador = autenticar(email("A-E2"), SENHA);
+
+        var promovido = enviar("POST", gerentes("A"), json.createObjectNode()
+                .put("funcionarioId", id("A-M1")).put("principal", true), tenant);
+        assertThat(promovido.statusCode()).isEqualTo(201);
+        assertThat(json.readTree(promovido.body()).get("perfil").asString()).isEqualTo("MANAGER");
+
+        var outraEmpresa = enviar("POST", gerentes("B"), json.createObjectNode()
+                .put("funcionarioId", id("B-M1")).put("principal", true), tenant);
+        assertThat(outraEmpresa.statusCode()).isEqualTo(403);
+
+        var semPermissao = enviar("POST", gerentes("A"), json.createObjectNode()
+                .put("funcionarioId", id("A-M2")).put("principal", false), colaborador);
+        assertThat(semPermissao.statusCode()).isEqualTo(403);
+    }
+
+    @Test
     void promoveFuncionarioSemDuplicarCadastroETrocaPrincipalAutomaticamente() throws Exception {
         var semPrincipal = enviar("POST", gerentes("A"), json.createObjectNode()
                 .put("funcionarioId", id("A-E1")), tokenAdmin);
