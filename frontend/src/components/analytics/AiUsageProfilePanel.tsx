@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AiRecommendationsPanel } from './AiRecommendationsPanel';
 import { getAiUsageProfile, type AiUsageInference, type AiUsageProfileSnapshot, type ProfileDashboard } from '../../services/aiProfiles';
 import { getAdminDashboard, getPlatformAdminDashboard, type DashboardData } from '../../services/dashboards';
 
@@ -49,6 +50,7 @@ function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: 
       {!selected ? <p className="mt-3 text-sm text-slate-500">Carregando perfil de uso…</p>
         : snapshot ? <SnapshotContent snapshot={snapshot} mode={mode} />
         : <p className="mt-3 text-sm text-slate-600">{unavailable}</p>}
+      <AiRecommendationsPanel key={month} mode={mode} companyId={companyId} month={month} />
     </section>
   );
 }
