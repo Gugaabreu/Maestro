@@ -80,7 +80,9 @@ components:
       type: object
       required: [chave, fonte, valor, unidade, versao, cobertura]
       properties:
-        chave: { type: string }
+        chave:
+          type: string
+          description: A evidência `eligible_count` informa o número de colaboradores elegíveis no recorte agregado publicável da SUI-377 a partir da regra 1.0.1.
         fonte: { enum: [SUI-377, ai_billing] }
         valor: { type: [number, string] }
         unidade: { type: [string, 'null'] }

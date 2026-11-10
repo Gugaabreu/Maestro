@@ -8,6 +8,7 @@ const labels: Record<string, string> = {
   tokens_per_request_3m: 'Tokens por chamada',
   distinct_tools_3m: 'Ferramentas distintas',
   success_rate_3m: 'Sucesso técnico',
+  eligible_count: 'Colaboradores elegíveis na amostra',
   profile_share_P01: 'Participação do perfil P01',
   profile_share_P02: 'Participação do perfil P02',
   'MET-08': 'Faturamento sem modelo identificado',

@@ -114,6 +114,7 @@ class PerfisIaEndpointTests {
         var p02 = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token("COLEGA", "C01", PapelAcesso.COLLABORATOR)).body());
         assertThat(p01.at("/acoes/0/regra_id").asString()).isEqualTo("EXPLORAR_CATALOGO_APROVADO");
         assertThat(p01.at("/acoes/0/profile_id").asString()).isEqualTo("P01");
+        assertThat(p01.at("/acoes/0/justificativa").asString()).contains("menor diversidade de ferramentas");
         assertThat(p02.at("/acoes/0/regra_id").asString()).isEqualTo("REVISAR_USO_PROPRIO");
         assertThat(p02.at("/acoes/0/profile_id").asString()).isEqualTo("P02");
         var persistido = jdbc.queryForObject("""
@@ -216,6 +217,8 @@ class PerfisIaEndpointTests {
         var pessoal = token("C01-COL", "C01", PapelAcesso.COLLABORATOR);
         var resultado = json.readTree(getRecomendacoes("C01", "agregadas" + ABRIL, admin).body());
         assertThat(resultado.at("/acoes/0/origem").asString()).isEqualTo("ML");
+        assertThat(resultado.at("/acoes/0/evidencias/0/chave").asString()).isEqualTo("eligible_count");
+        assertThat(resultado.at("/acoes/0/evidencias/0/valor").asInt()).isEqualTo(32);
         assertThat(resultado.at("/acoes/1/origem").asString()).isEqualTo("DETERMINISTICA");
         assertThat(resultado.at("/acoes/1/evidencias/0/chave").asString()).isEqualTo("MET-08");
         assertThat(resultado.at("/acoes/1/evidencias/0/valor").asInt()).isEqualTo(100);
@@ -233,6 +236,33 @@ class PerfisIaEndpointTests {
                 .path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
         assertThat(json.readTree(getRecomendacoes("C01", "me?period=2025-01-01", pessoal).body())
                 .path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+    }
+
+    @Test
+    void recusaRecomendacoesDeModeloAnteriorMesmoQuandoPerfisCoincidem() throws Exception {
+        recomendacoes.publicar(LocalDate.parse("2025-04-01"));
+        var lote = jdbc.queryForObject("""
+                SELECT MAX(publication_id) FROM ai_recommendation_batches
+                WHERE company_id = 'C01' AND period = DATE '2025-04-01'
+                """, Long.class);
+        var alterarVersao = """
+                UPDATE ai_recommendation_snapshots SET payload = REPLACE(payload, ?, ?)
+                WHERE publication_id = ?
+                """;
+        jdbc.update(alterarVersao, "sui376-kmeans-1.0.0", "sui376-kmeans-0.9.0", lote);
+        try {
+            var pessoal = json.readTree(getRecomendacoes("C01", "me" + ABRIL,
+                    token("C01-COL", "C01", PapelAcesso.COLLABORATOR)).body());
+            assertThat(pessoal.path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+            assertThat(pessoal.path("acoes").size()).isZero();
+            var empresa = json.readTree(getRecomendacoes("C01", "agregadas" + ABRIL,
+                    token("ADMIN", "C01", PapelAcesso.TENANT_ADMIN)).body());
+            assertThat(empresa.path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
+            assertThat(empresa.path("acoes").size()).isOne();
+            assertThat(empresa.at("/acoes/0/origem").asString()).isEqualTo("DETERMINISTICA");
+        } finally {
+            jdbc.update(alterarVersao, "sui376-kmeans-0.9.0", "sui376-kmeans-1.0.0", lote);
+        }
     }
 
     @Test
