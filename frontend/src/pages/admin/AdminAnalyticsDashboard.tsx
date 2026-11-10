@@ -13,6 +13,7 @@ import { getDepartmentAdoption, type DepartmentAdoption } from '../../services/a
 import { getAdoptionHistory, type AdoptionHistory } from '../../services/adoptionHistory';
 import { adoptionBubbleLayout } from './adoptionBubbleLayout';
 import { getModelUsageCost, type ModelUsageCost } from '../../services/modelUsageCost';
+import { getEstimatedSpendEmployees, type EstimatedSpendEmployee } from '../../services/estimatedSpendEmployees';
 
 type MonthPoint = { month: string; calls: MetricSnapshot | null; tokens: MetricSnapshot | null };
 
@@ -179,6 +180,26 @@ function ModelUsageCostChart({ models }: { models: ModelUsageCost[] }) {
   </div>;
 }
 
+function EstimatedSpendEmployeesChart({ employees }: { employees: EstimatedSpendEmployee[] }) {
+  const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat('pt-BR');
+  const priced = employees.filter((item) => item.custoEstimadoUsd !== null).slice(0, 10);
+  const maximum = Math.max(0, ...priced.map((item) => item.custoEstimadoUsd ?? 0));
+  return <div className="rounded-2xl bg-white p-5 sm:p-6">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-slate-600">Estimativa por colaborador no período selecionado, somando tokens de entrada e saída.</p><p className="mt-1 text-xs text-slate-500">Preço cadastrado por modelo × tokens registrados · USD</p></div><span className="rounded-full bg-[#e8f3ef] px-3 py-1 text-[11px] font-semibold text-[#176b58]">Estimado</span></div>
+    {priced.length === 0 ? <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Não há estimativas completas para exibir neste período.</p> : <>
+      <div className="mt-5 space-y-4">{priced.map((item, index) => <div key={item.colaboradorId}>
+        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><span className="min-w-0 truncate text-sm font-semibold text-maestro-navy"><span className="mr-2 text-xs font-medium tabular-nums text-slate-400">{String(index + 1).padStart(2, '0')}</span>{item.colaboradorNome}</span><strong className="shrink-0 text-sm tabular-nums text-maestro-navy">{money.format(item.custoEstimadoUsd!)}</strong></div>
+        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${item.colaboradorNome}: ${money.format(item.custoEstimadoUsd!)} estimados`}><div className="h-full rounded-full bg-maestro-teal transition-[width] duration-500" style={{ width: `${maximum > 0 ? item.custoEstimadoUsd! / maximum * 100 : 0}%` }}/></div>
+        <p className="mt-1 text-[11px] text-slate-500">{number.format(item.chamadas)} chamadas · {number.format(item.tokens)} tokens</p>
+      </div>)}</div>
+      {priced.length > 1 && <p className="mt-3 text-[11px] text-slate-400">Exibindo até os 10 maiores valores estimados.</p>}
+    </>}
+    {employees.some((item) => item.registrosSemPreco > 0) && <p className="mt-4 text-xs text-amber-800">{employees.filter((item) => item.registrosSemPreco > 0).length} colaborador(es) têm registros cujo preço do modelo está incompleto; esses valores não entram no ranking.</p>}
+    <p className="mt-2 text-xs text-slate-500">É uma estimativa com os preços atualmente cadastrados no catálogo, não o valor da fatura. O sistema não guarda histórico de preços; períodos passados usam o preço atual. Assinaturas, descontos e outros componentes podem fazer o faturado ser diferente.</p>
+  </div>;
+}
+
 function AdoptionBubbles({ departments }: { departments: DepartmentAdoption[] }) {
   const ordered = [...departments].sort((a, b) => (b.percentual ?? -1) - (a.percentual ?? -1));
   const chartRef = useRef<HTMLDivElement>(null);
@@ -261,6 +282,9 @@ export function AdminAnalyticsDashboard() {
   const [modelUsageCosts, setModelUsageCosts] = useState<ModelUsageCost[]>([]);
   const [modelCostsLoading, setModelCostsLoading] = useState(true);
   const [modelCostsError, setModelCostsError] = useState(false);
+  const [estimatedSpendEmployees, setEstimatedSpendEmployees] = useState<EstimatedSpendEmployee[]>([]);
+  const [estimatedSpendLoading, setEstimatedSpendLoading] = useState(true);
+  const [estimatedSpendError, setEstimatedSpendError] = useState(false);
   const [adoption, setAdoption] = useState<DepartmentAdoption[]>([]);
   const [adoptionLoading, setAdoptionLoading] = useState(true);
   const [adoptionError, setAdoptionError] = useState(false);
@@ -326,6 +350,18 @@ export function AdminAnalyticsDashboard() {
   useEffect(() => {
     if (!user?.company?.id) return;
     const controller = new AbortController();
+    setEstimatedSpendLoading(true); setEstimatedSpendError(false); setEstimatedSpendEmployees([]);
+    void getEstimatedSpendEmployees(user.company.id, shiftMonth(referenceMonth, 1 - months), referenceMonth,
+      departmentId, toolId, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setEstimatedSpendEmployees(result); })
+      .catch(() => { if (!controller.signal.aborted) setEstimatedSpendError(true); })
+      .finally(() => { if (!controller.signal.aborted) setEstimatedSpendLoading(false); });
+    return () => controller.abort();
+  }, [user?.company?.id, referenceMonth, months, departmentId, toolId]);
+
+  useEffect(() => {
+    if (!user?.company?.id) return;
+    const controller = new AbortController();
     setPolicyLoading(true); setPolicyError(false); setPolicyTokens([]);
     void getPolicyTokenSeries(user.company.id, shiftMonth(referenceMonth, 1 - months),
       referenceMonth, departmentId, toolId, controller.signal)
@@ -380,6 +416,9 @@ export function AdminAnalyticsDashboard() {
     </section>
     <section className="mt-9" aria-labelledby="models-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">04.</span><h2 id="models-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Quais modelos concentram uso e custo?</h2></div>
       {modelCostsLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando uso e custo por modelo…</p> : modelCostsError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar uso e custo por modelo.</p> : <ModelUsageCostChart models={modelUsageCosts}/>}
+    </section>
+    <section className="mt-9" aria-labelledby="employee-spend-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">05.</span><h2 id="employee-spend-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Gasto estimado por colaborador</h2></div>
+      {estimatedSpendLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando estimativa por colaborador…</p> : estimatedSpendError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar a estimativa por colaborador.</p> : <EstimatedSpendEmployeesChart employees={estimatedSpendEmployees}/>}
     </section>
     <section className="mt-9" aria-labelledby="policy-tokens-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">06.</span><h2 id="policy-tokens-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Tokens em uso fora da política</h2></div>
       {policyLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando tokens…</p> : policyError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar os tokens fora da política.</p> : <PolicyTokensChart months={policyTokens}/>}
