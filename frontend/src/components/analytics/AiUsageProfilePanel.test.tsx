@@ -26,6 +26,8 @@ it('preserva ausência e apresenta o perfil quando a nova janela tem inferência
   fireEvent.change(screen.getByLabelText('Mês final do perfil'), { target: { value: '2025-09' } });
   expect(await screen.findByText('Padrão observado')).toBeInTheDocument();
   expect(screen.getByText(/0% de sucesso técnico/)).toBeInTheDocument();
+  expect(screen.getByText(/Modelo sui376-kmeans-1\.0\.0/)).toBeInTheDocument();
+  expect(screen.getByText(/O perfil descreve padrões de uso observados/)).toBeInTheDocument();
 });
 
 it('mostra supressão departamental sem converter contagens em zero', async () => {
