@@ -67,6 +67,19 @@ public class MetricasController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(RespostaMetricas.de(resultado));
     }
 
+    @GetMapping(value = "/meu-uso", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RespostaMetricas> consultarMeuUso(
+            @PathVariable @NotBlank @Size(max = 64) String empresaId,
+            @RequestParam LocalDateTime inicio,
+            @RequestParam LocalDateTime fim
+    ) {
+        validarEmpresaId(empresaId);
+        var periodo = Periodo.resolver(inicio, fim, clock);
+        var resultado = metricas.consultarMeuUso(empresaId,
+                new ConsultaMetricasSeguranca(periodo.inicio(), periodo.fim(), null, null, null));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(RespostaMetricas.de(resultado));
+    }
+
     private static void validarEmpresaId(String empresaId) {
         if (!FormatoIdentificador.valido(empresaId, 64)) {
             throw new ConsultaMetricasSegurancaInvalidaException("Identificador de empresa invalido.");

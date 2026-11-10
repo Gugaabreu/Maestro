@@ -21,6 +21,7 @@ import { CollaboratorDashboard } from '../pages/collaborator/CollaboratorDashboa
 import { CollaboratorUsageDetails } from '../pages/collaborator/CollaboratorUsageDetails';
 import { ManagerDashboard } from '../pages/manager/ManagerDashboard';
 import { ManagerUsageDetails } from '../pages/manager/ManagerUsageDetails';
+import { ManagerMyUsage } from '../pages/manager/ManagerMyUsage';
 import { useAuthStore } from '../store/authStore';
 import { dashboardPathByRole } from '../types/auth';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -78,6 +79,10 @@ export function AppRoutes() {
           path="/gestor/detalhes-de-uso"
           element={<RoleRoute allowedRoles={['MANAGER']}><ManagerUsageDetails /></RoleRoute>}
         />
+      <Route
+        path="/gestor/meu-uso"
+        element={<RoleRoute allowedRoles={['MANAGER']}><ManagerMyUsage /></RoleRoute>}
+      />
       <Route
         path="/colaborador/dashboard"
         element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorDashboard /></RoleRoute>}

@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -62,7 +63,21 @@ public class DetalhesUsoGerenteController {
                 .param("inicio", inicioData).param("fim", fimData)
                 .query((rs,n) -> new UsoModelo(rs.getString("ai_tool_id"),rs.getString("tool_name"),
                     rs.getString("model_id"),rs.getString("model_name"),rs.getLong("chamadas"))).list();
-        var policy = new java.util.ArrayList<MesPolitica>();
+        var calls = jdbc.sql("""
+                SELECT CAST(EXTRACT(YEAR FROM occurred_at) AS INTEGER) AS ano,
+                       CAST(EXTRACT(MONTH FROM occurred_at) AS INTEGER) AS mes,
+                       COALESCE(SUM(request_count), 0) AS chamadas
+                FROM ai_usage_logs
+                WHERE company_id = :empresa AND department_id = :departamento
+                  AND occurred_at >= :inicio AND occurred_at < :fim
+                GROUP BY ano, mes
+                ORDER BY ano, mes
+                """).param("empresa", empresaId).param("departamento", departamento)
+                .param("inicio", inicioData).param("fim", fimData)
+                .query((rs,n) -> new MesChamadas(
+                        YearMonth.of(rs.getInt("ano"), rs.getInt("mes")).toString(), rs.getLong("chamadas")))
+                .list();
+        var policy = new ArrayList<MesPolitica>();
         for(var month=inicio; !month.isAfter(fim); month=month.plusMonths(1)) {
             var result=politica.mensal(empresaId,month.atDay(1).atStartOfDay(),
                     month.plusMonths(1).atDay(1).atStartOfDay(),departamento,null);
@@ -70,10 +85,12 @@ public class DetalhesUsoGerenteController {
                     result.chamadasFora(),result.chamadas()==result.chamadasCobertas()));
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new DetalhesUso(departamento,List.copyOf(hourly),List.copyOf(models),List.copyOf(policy)));
+                .body(new DetalhesUso(departamento,List.copyOf(hourly),List.copyOf(models),List.copyOf(calls),List.copyOf(policy)));
     }
-    public record DetalhesUso(String departamentoId,List<HoraUso> porHora,List<UsoModelo> modelos,List<MesPolitica> foraPolitica) {}
+    public record DetalhesUso(String departamentoId,List<HoraUso> porHora,List<UsoModelo> modelos,
+            List<MesChamadas> chamadasMensais,List<MesPolitica> foraPolitica) {}
     public record HoraUso(LocalDate dia,int hora,Long tokens,long registrosSemTokens) {}
     public record UsoModelo(String ferramentaId,String ferramentaNome,String modeloId,String modeloNome,long chamadas) {}
+    public record MesChamadas(String mes,long chamadas) {}
     public record MesPolitica(String mes,Long tokensForaPolitica,long chamadas,long chamadasForaPolitica,boolean classificacaoCompleta) {}
 }

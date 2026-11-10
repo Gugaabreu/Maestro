@@ -1,6 +1,5 @@
 package espm.qsoftaigovernance.metricas.interfaces;
 
-import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
@@ -20,7 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Monthly call counts for the authenticated collaborator only. */
+/** Monthly call counts for the authenticated employee's own usage. */
 @RestController
 @RequestMapping("/api/v1/empresas/{empresaId}/meu-uso/chamadas-mensais")
 public class ChamadasMensaisColaboradorController {
@@ -39,8 +38,7 @@ public class ChamadasMensaisColaboradorController {
         if (!FormatoIdentificador.valido(empresaId, 64) || inicio.isAfter(fim) || inicio.plusMonths(5).isBefore(fim)) {
             throw new ConsultaMetricasSegurancaInvalidaException("Empresa ou período inválido.");
         }
-        var contexto = escopo.exigirConsultaMetricas(empresaId);
-        if (contexto.funcionarioId() == null) throw new AcessoEmpresaNegadoException();
+        var contexto = escopo.exigirConsultaUsoPessoal(empresaId);
 
         var inicioPeriodo = inicio.atDay(1).atStartOfDay();
         var fimPeriodo = fim.plusMonths(1).atDay(1).atStartOfDay();

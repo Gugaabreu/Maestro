@@ -303,11 +303,12 @@ paths:
         '403': { description: Unauthorized company or role. }
   /api/v1/empresas/{empresaId}/meu-uso/chamadas-mensais:
     get:
-      summary: Get monthly AI calls for the authenticated collaborator
+      summary: Get monthly AI calls for the authenticated employee
       description: |
-        The collaborator is derived from the authenticated identity; the client cannot
+        The employee is derived from the authenticated identity; the client cannot
         select another employee. Returns request_count totals for each inclusive month,
-        including zero for months with no logged calls. Available to the collaborator only.
+        including zero for months with no logged calls. Available to managers and
+        collaborators for their own usage.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -340,11 +341,11 @@ paths:
         '403': { description: Unauthorized company, employee or role. }
   /api/v1/empresas/{empresaId}/meu-uso/ferramentas-modelos:
     get:
-      summary: Get the authenticated collaborator's usage by AI tool and model
+      summary: Get the authenticated employee's usage by AI tool and model
       description: |
         Groups request_count values by tool and model for the selected months. The
-        collaborator is derived from the authenticated identity; no employee selector
-        is accepted. Available to the collaborator only.
+        employee is derived from the authenticated identity; no employee selector
+        is accepted. Available to managers and collaborators for their own usage.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -380,11 +381,12 @@ paths:
         '403': { description: Unauthorized company, employee or role. }
   /api/v1/empresas/{empresaId}/meu-uso/tokens-por-hora:
     get:
-      summary: Hourly token use for the authenticated collaborator
+      summary: Hourly token use for the authenticated employee
       description: |
         Aggregates logged input and output tokens by recorded date and hour. An hourly
         total is null when any record in that hour lacks token counts. The employee
         identity comes from the bearer token; up to six inclusive months are accepted.
+        Available to managers and collaborators for their own usage.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -495,6 +497,112 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /api/v1/empresas/{empresaId}/metricas/meu-uso:
+    get:
+      summary: Query indicators for the authenticated employee's own usage
+      description: |
+        The employee identifier is resolved from the authenticated user. Managers and
+        collaborators can query only their own records; manager department scope does
+        not change. The same metric definitions and coverage rules as the general
+        metrics endpoint are used. Cost indicators without an employee-level billing
+        dimension remain inconclusive.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, format: date-time }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Personal metrics and coverage for the requested period.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricasResponse' }
+        '400': { description: Invalid period or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or profile. }
+  /api/v1/empresas/{empresaId}/gerencia/detalhes-uso:
+    get:
+      summary: Query usage details for the manager's assigned department
+      description: |
+        Returns hourly tokens, tool/model usage, monthly calls, and policy-classified
+        tokens for the department resolved from the authenticated manager. The client
+        cannot select a department. The period accepts up to six inclusive months.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: empresaId
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: inicio
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: fim
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Department usage charts data.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [departamentoId, porHora, modelos, chamadasMensais, foraPolitica]
+                properties:
+                  departamentoId: { type: string }
+                  porHora:
+                    type: array
+                    items:
+                      type: object
+                      required: [dia, hora, tokens, registrosSemTokens]
+                      properties:
+                        dia: { type: string, format: date }
+                        hora: { type: integer, minimum: 0, maximum: 23 }
+                        tokens: { type: [integer, 'null'], format: int64, minimum: 0 }
+                        registrosSemTokens: { type: integer, format: int64, minimum: 0 }
+                  modelos:
+                    type: array
+                    items:
+                      type: object
+                      required: [ferramentaId, ferramentaNome, modeloId, modeloNome, chamadas]
+                      properties:
+                        ferramentaId: { type: string }
+                        ferramentaNome: { type: string }
+                        modeloId: { type: string }
+                        modeloNome: { type: string }
+                        chamadas: { type: integer, format: int64, minimum: 0 }
+                  chamadasMensais:
+                    type: array
+                    items:
+                      type: object
+                      required: [mes, chamadas]
+                      properties:
+                        mes: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+                        chamadas: { type: integer, format: int64, minimum: 0 }
+                  foraPolitica:
+                    type: array
+                    items:
+                      type: object
+                      required: [mes, tokensForaPolitica, chamadas, chamadasForaPolitica, classificacaoCompleta]
+                      properties:
+                        mes: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+                        tokensForaPolitica: { type: [integer, 'null'], format: int64, minimum: 0 }
+                        chamadas: { type: integer, format: int64, minimum: 0 }
+                        chamadasForaPolitica: { type: integer, format: int64, minimum: 0 }
+                        classificacaoCompleta: { type: boolean }
+        '400': { description: Invalid month range or company identifier. }
+        '401': { description: Missing or invalid bearer token. }
+        '403': { description: Unauthorized company or role. }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
