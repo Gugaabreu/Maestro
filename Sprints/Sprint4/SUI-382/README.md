@@ -83,13 +83,15 @@ Para reproduzir, use o SHA completo em um checkout limpo com os dados de teste v
 | `RegistrarConsumoIaService` | 27/27 | 2/2 | 2 |
 | `DetalhesUsoGerenteController` | 3/37 | 0/14 | 7 |
 
-O [resumo do JaCoCo](jacoco-resumo.json) registra os contadores, o SHA e o SHA-256 do XML. Os logs originais do Maven, Failsafe, BFF e frontend e o `jacoco.xml` ficam no diretório de evidências local da SUI-382. A cobertura é da suíte Maven padrão. Os resultados do perfil PostgreSQL foram registrados separadamente.
+O [pacote de evidências](evidencias-baseline.zip) contém o relatório JaCoCo em XML e os trechos dos logs que registram os resultados das suítes. A cópia do XML remove apenas o metadado de sessão da máquina. Para conferir a cópia, extraia o pacote e compare `Get-FileHash -Algorithm SHA256 ./jacoco.xml` com `evidenciaVersionada.relatorioSha256` no [resumo do JaCoCo](jacoco-resumo.json). O campo `jacocoSha256` registra o hash do XML original. A cobertura é da suíte Maven padrão. Os resultados do perfil PostgreSQL foram registrados separadamente.
 
 ### Falhas de preparação e regressão histórica
 
 - O Maven inicial encontrou restrição de rede ao resolver o POM pai. A execução em ambiente com dependências e loopback disponíveis compilou e passou 945 dos 946 testes. A primeira cópia de trabalho omitiu a fixture dos 17 CSVs, o que causou a única falha. Com os CSVs do mesmo SHA incluídos, o `clean verify` inteiro passou e gerou o XML. A preparação não alterou a revisão medida.
 - A SUI-380 registrou Jenkins verde no commit `a55a3c95`, com 92,97% de linhas, 90,82% de branches e complexidade máxima 10. A SUI-381 registra 93,38%, 90,59% e 10 na candidata anterior. Comparados a essa candidata, os valores de hoje são menores em cerca de 0,80 p.p. em linhas e 0,52 p.p. em branches. São revisões diferentes. O `main #15`, em `027ac455`, já falhou no delta de branches de −0,15 p.p. contra `main #14`. O gate de regressão do Jenkins precisa de execução no SHA atual e a referência deve ser registrada antes de declarar o pipeline aprovado.
-- A evidência da curadoria foi registrada nas descrições de SUI-375, SUI-312 e SUI-313. A validação visual em navegador, a prova real de chamada OpenAI na SUI-386 e a revisão humana da priorização são pendências distintas.
+- A evidência da curadoria foi registrada na [SUI-382][sui382] e nas descrições de [SUI-375][sui375], [SUI-312][sui312] e [SUI-313][sui313]. A validação visual em navegador, a prova real de chamada OpenAI na SUI-386 e a revisão humana da priorização são pendências distintas.
+
+O catálogo MET-01 a MET-10 e as limitações sobre moeda, licenças e eventos de segurança estão no [contrato de métricas da Sprint 3](../../Sprint3/SUI-352/CONTRATO_METRICAS_MVP1_v1.0-rc13.md). O OpenAPI apontado nesta análise descreve a rota gerencial no SHA da baseline.
 
 [detalhes]: https://github.com/DPFNeiland/Projeto-Integrado-IV/blob/8ce72fa22ab203273e81799758c58ba4372d9e02/backend/src/main/java/espm/qsoftaigovernance/metricas/interfaces/DetalhesUsoGerenteController.java#L29
 [gateway]: https://github.com/DPFNeiland/Projeto-Integrado-IV/blob/8ce72fa22ab203273e81799758c58ba4372d9e02/backend/src/main/java/espm/qsoftaigovernance/gatewayia/infrastructure/openai/OpenAiResponsesAdapter.java#L39
@@ -123,3 +125,7 @@ O [resumo do JaCoCo](jacoco-resumo.json) registra os contadores, o SHA e o SHA-2
 [jenkins]: https://github.com/DPFNeiland/Projeto-Integrado-IV/blob/8ce72fa22ab203273e81799758c58ba4372d9e02/Jenkinsfile
 [pg-ci]: https://github.com/DPFNeiland/Projeto-Integrado-IV/blob/8ce72fa22ab203273e81799758c58ba4372d9e02/.github/workflows/database-integration.yml
 [aceite]: https://github.com/DPFNeiland/Projeto-Integrado-IV/blob/8ce72fa22ab203273e81799758c58ba4372d9e02/Sprints/Sprint4/SUI-381/aceite.md
+[sui382]: https://icarodias1978-1786100621291.atlassian.net/browse/SUI-382
+[sui375]: https://icarodias1978-1786100621291.atlassian.net/browse/SUI-375
+[sui312]: https://icarodias1978-1786100621291.atlassian.net/browse/SUI-312
+[sui313]: https://icarodias1978-1786100621291.atlassian.net/browse/SUI-313
