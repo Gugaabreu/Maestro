@@ -1,0 +1,61 @@
+{
+  "sha": "8ce72fa22ab203273e81799758c58ba4372d9e02",
+  "totals": [
+    {
+      "type": "BRANCH",
+      "covered": 2685,
+      "total": 2981,
+      "percent": 90.0704
+    },
+    {
+      "type": "LINE",
+      "covered": 6587,
+      "total": 7115,
+      "percent": 92.5791
+    }
+  ],
+  "maxMethod": 10.0,
+  "methods": 1984,
+  "above10": 0,
+  "focus": [
+    {
+      "name": "FluxoImportacaoService",
+      "lineCovered": 121,
+      "lineMissed": 4,
+      "branchCovered": 64,
+      "branchMissed": 2,
+      "maxMethod": 7.0
+    },
+    {
+      "name": "OpenAiResponsesAdapter",
+      "lineCovered": 69,
+      "lineMissed": 8,
+      "branchCovered": 12,
+      "branchMissed": 2,
+      "maxMethod": 3.0
+    },
+    {
+      "name": "RegistrarConsumoIaService",
+      "lineCovered": 27,
+      "lineMissed": 0,
+      "branchCovered": 2,
+      "branchMissed": 0,
+      "maxMethod": 2.0
+    },
+    {
+      "name": "DetalhesUsoGerenteController",
+      "lineCovered": 3,
+      "lineMissed": 34,
+      "branchCovered": 0,
+      "branchMissed": 14,
+      "maxMethod": 7.0
+    }
+  ],
+  "jacocoSha256": "5196C7F4BE20350AD01AB03CB81E86FDFC2859C5767B21196E952DDD3179866A",
+  "evidenciaVersionada": {
+    "arquivo": "evidencias-baseline.zip",
+    "relatorio": "jacoco.xml",
+    "relatorioSha256": "5A17106720CCA3D875FF1617350702E579E74DC86FA20C45BCEBBB102B8D90A0",
+    "resultados": "resultados.txt"
+  }
+}
