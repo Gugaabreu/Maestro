@@ -59,7 +59,7 @@ export const adminNavigationSections: AdminNavigationSection[] = [
       { label: 'Página inicial', icon: LayoutDashboard, to: '/admin/inicio' },
       { label: 'Métricas', icon: ChartNoAxesCombined, to: '/admin/metricas' },
       { label: 'Dashboard', icon: BarChart3, to: '/admin/dashboard' },
-      { label: 'Recomendações do agente', icon: Lightbulb, to: '/admin/oportunidades-processos' },
+      { label: 'Recomendações', icon: Lightbulb, to: '/admin/oportunidades-processos' },
       { label: 'Alertas FinOps', icon: TriangleAlert, to: '/admin/alertas-finops' },
     ],
   },
