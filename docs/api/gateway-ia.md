@@ -116,6 +116,26 @@ Chamadas concluídas e falhas normalizadas são registradas automaticamente pelo
 uso. `RegistrarBloqueioIaUseCase` registra a decisão de risco por uma operação que sequer
 recebe o conteúdo bloqueado.
 
+## Composição do provedor
+
+`OpenAiConfiguration` cria o cliente HTTP dedicado `openAiHttpClient` com o timeout
+de conexão de `OpenAiProperties` e o fornece pelo construtor de `OpenAiResponsesAdapter`.
+O adapter continua responsável pelo protocolo Responses e mantém o mapeamento de
+resposta e erros e a política de resiliência no seu escopo. A política conserva o estado
+do circuito entre as chamadas da mesma instância.
+
+Ao fechar o contexto, o Spring chama `shutdown()` no cliente HTTP. As requisições
+já aceitas podem concluir enquanto o contexto termina de fechar.
+
+O caso de uso recebe `ProvedorIa` e usa os tipos do domínio. A troca do adapter ocorre
+na composição, sem uma nova interface de transporte ou alterações no caso de uso.
+`OpenAiResponsesAdapterTests` usa a montagem da configuração com servidor HTTP local.
+O teste de encerramento fecha o contexto Spring com uma requisição em andamento
+e confirma que ela ainda recebe a resposta.
+`TraceIdLoggingIntegrationTests` exercita o mesmo caso de uso com um provedor controlado
+e verifica a resposta do substituto e o sigilo dos logs. A evidência da chamada real
+à OpenAI pertence à SUI-386.
+
 ## Configuração
 
 | Variável | Obrigatória | Padrão |
