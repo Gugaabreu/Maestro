@@ -1,3 +1,4 @@
+import { projectRecurrenceOpportunities } from './projectRecurrenceOpportunities.js';
 import { projectAiRecommendations } from './projectAiRecommendations.js';
 import { projectProcessDiagnostic } from './projectProcessDiagnostic.js';
 
@@ -301,7 +302,7 @@ function projectAiProfiles(body, employeeId, companyId, period) {
 }
 
 export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, timeoutMs = 5000 }) {
-  async function getScopedDashboardSnapshot({ authorization, companyId, period, own, preserveNotFound }, path, project) {
+  async function getScopedDashboardSnapshot({ authorization, companyId, period, own, preserveNotFound, preserveUnavailable }, path, project) {
       const expectedCompany = companyId ?? companyIdFromBearer(authorization);
       // Confere a resposta em relação à sessão. A autenticação do JWT continua no backend.
       const expectedEmployee = own ? identityClaimFromBearer(authorization, 'sub') : null;
@@ -318,6 +319,9 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
       }
       if ([400, 401, 403].includes(response.status)) {
         throw new MetricsApiResponseError('A API de métricas recusou a consulta.', response.status);
+      }
+      if (preserveUnavailable && response.status === 503) {
+        throw new MetricsApiResponseError('A API de métricas está indisponível.', 503);
       }
       if (preserveNotFound && response.status === 404) {
         throw new MetricsApiResponseError('Recurso não encontrado.', 404);
@@ -344,6 +348,14 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
       const processId = 'PROC-001';
       return getScopedDashboardSnapshot({ ...consulta, preserveNotFound: true }, `/processos/${processId}/diagnostico`,
         (body, _employee, company) => projectProcessDiagnostic(body, company, processId));
+    },
+    getRecurrenceOpportunities(consulta) {
+      const contextId = consulta.contextId;
+      const path = contextId === undefined
+        ? '/oportunidades-recorrencia'
+        : `/oportunidades-recorrencia/${encodeURIComponent(contextId)}`;
+      return getScopedDashboardSnapshot({ ...consulta, preserveNotFound: contextId !== undefined, preserveUnavailable: true },
+        path, (body, _employee, company, period) => projectRecurrenceOpportunities(body, company, period, contextId));
     },
     async getDashboardFilterOptions({ authorization, companyId: requestedCompanyId }) {
       const target = catalogTarget(baseUrl, authorization, requestedCompanyId);
