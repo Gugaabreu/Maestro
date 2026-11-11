@@ -71,6 +71,20 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
     if (searchParams.size > 0) throw new DashboardRequestError('Filtro não permitido.');
     return apiClient.getProcessDiagnostic({ authorization });
   });
+  const recurrencePath = '/api/bff/dashboards/company-admin/recurrence-opportunities';
+  function queryRecurrence({ searchParams, authorization, contextId }) {
+    if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) {
+      throw new DashboardRequestError('Autenticação obrigatória.', 401);
+    }
+    const periods = searchParams.getAll('period');
+    if (searchParams.size !== periods.length || periods.length > 1
+      || (contextId !== undefined && !/^[a-f0-9]{64}$/.test(contextId))) {
+      throw new DashboardRequestError('Filtro não permitido.');
+    }
+    return apiClient.getRecurrenceOpportunities({ authorization, period: periods[0], contextId });
+  }
+
+  dashboardQueries.set(recurrencePath, queryRecurrence);
   const dashboardFilterQueries = new Map(DASHBOARD_PATHS.map((path) => [`${path}/filters`, createGetDashboardFilterOptions(apiClient, {
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
@@ -255,7 +269,13 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
       return;
     }
 
-    const dashboardQuery = dashboardQueries.get(requestUrl.pathname);
+    const recurrenceDetail = requestUrl.pathname.startsWith(`${recurrencePath}/`)
+      ? requestUrl.pathname.slice(recurrencePath.length + 1)
+      : undefined;
+    const dashboardQuery = dashboardQueries.get(requestUrl.pathname)
+      ?? (recurrenceDetail && !recurrenceDetail.includes('/')
+        ? (options) => queryRecurrence({ ...options, contextId: recurrenceDetail })
+        : undefined);
     if (request.method !== 'GET' || !dashboardQuery) {
       sendJson(response, 404, { code: 'NOT_FOUND', message: 'Recurso não encontrado.' });
       return;

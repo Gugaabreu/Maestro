@@ -1,0 +1,137 @@
+package espm.qsoftaigovernance.dashboards.application.internal;
+
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
+import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
+import espm.qsoftaigovernance.metricas.application.ConsultarUsoRecorrente;
+import org.springframework.stereotype.Service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class ConsultarOportunidadesRecorrencia {
+
+    private static final String FONTE = "AI_USAGE_LOGS";
+    private static final String VERSAO = "recorrencia-contexto-v1";
+    private static final int MINIMO = 10;
+    private static final String TITULO = "Contexto recorrente de uso de IA";
+
+    private final EscopoEmpresaUseCase escopo;
+    private final ConsultarUsoRecorrente historico;
+    private final IdentificadorContextoRecorrente identificador;
+    private final Clock clock;
+
+    ConsultarOportunidadesRecorrencia(EscopoEmpresaUseCase escopo, ConsultarUsoRecorrente historico,
+                                     IdentificadorContextoRecorrente identificador, Clock clock) {
+        this.escopo = escopo;
+        this.historico = historico;
+        this.identificador = identificador;
+        this.clock = clock;
+    }
+
+    public Lista listar(String empresaId, YearMonth mes) {
+        var analise = analisar(empresaId, mes);
+        return new Lista(empresaId, analise.periodo(), FONTE, VERSAO, MINIMO, analise.estado(),
+                analise.cobertura(), analise.contextos().stream().map(Contexto::resumo).toList());
+    }
+
+    public Optional<Detalhe> detalhar(String empresaId, YearMonth mes, String contextoId) {
+        var analise = analisar(empresaId, mes);
+        return analise.contextos().stream()
+                .filter(contexto -> contexto.resumo().contextoId().equals(contextoId))
+                .findFirst()
+                .map(contexto -> new Detalhe(empresaId, analise.periodo(), FONTE, VERSAO, MINIMO,
+                        analise.cobertura(), detalhar(contexto)));
+    }
+
+    private Analise analisar(String empresaId, YearMonth mes) {
+        exigirAdministradorDaEmpresa(empresaId);
+        var periodo = periodo(mes, clock.instant());
+        var mac = identificador.iniciar().orElseThrow(Indisponivel::new);
+        var inicio = LocalDateTime.ofInstant(periodo.inicioInclusivo(), ZoneOffset.UTC);
+        var fim = LocalDateTime.ofInstant(periodo.fimExclusivo(), ZoneOffset.UTC);
+        var grupos = historico.consultar(empresaId, inicio, fim);
+        var contextos = new ArrayList<Contexto>();
+        long elegiveis = 0;
+        long contextualizadas = 0;
+        for (var grupo : grupos) {
+            elegiveis += grupo.chamadas();
+            if (!grupo.possuiContexto()) {
+                continue;
+            }
+            contextualizadas += grupo.chamadas();
+            if (grupo.chamadas() >= MINIMO) {
+                var id = identificador.identificar(mac, VERSAO, empresaId, grupo.projetoId(), grupo.aplicacao());
+                contextos.add(new Contexto(new Resumo(id, TITULO, grupo.chamadas()), grupo.registros()));
+            }
+        }
+        contextos.sort(Comparator.comparing(contexto -> contexto.resumo().contextoId()));
+        return new Analise(periodo, estado(contextos, contextualizadas),
+                new Cobertura(elegiveis, contextualizadas), contextos);
+    }
+
+    private void exigirAdministradorDaEmpresa(String empresaId) {
+        var contexto = escopo.exigirConsultaMetricas(empresaId);
+        if (contexto.funcionarioId() != null || contexto.departamentoPermitidoId() != null
+                || contexto.usuarioIdAuditoria() != null) {
+            throw new AcessoEmpresaNegadoException();
+        }
+    }
+
+    private static Periodo periodo(YearMonth solicitado, Instant agora) {
+        var atual = YearMonth.from(agora.atOffset(ZoneOffset.UTC));
+        var mes = solicitado == null ? atual : solicitado;
+        if (mes.isAfter(atual)) {
+            throw new ConsultaMetricasSegurancaInvalidaException("Verifique período e filtros da consulta de métricas.");
+        }
+        var inicio = mes.atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+        var fim = mes.equals(atual) ? agora : mes.plusMonths(1).atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+        return new Periodo(inicio, fim);
+    }
+
+    private static Estado estado(List<Contexto> contextos, long contextualizadas) {
+        if (!contextos.isEmpty()) {
+            return Estado.OPORTUNIDADE_DISPONIVEL;
+        }
+        return contextualizadas < MINIMO ? Estado.DADOS_INSUFICIENTES : Estado.NENHUMA_OPORTUNIDADE;
+    }
+
+    private static Oportunidade detalhar(Contexto contexto) {
+        var resumo = contexto.resumo();
+        return new Oportunidade(resumo.contextoId(), resumo.titulo(), resumo.chamadas(),
+                new Evidencias(contexto.registros()),
+                new Proposta("SKILL_CORPORATIVA",
+                        "Avaliar com a equipe se uma Skill corporativa atende às necessidades desse contexto."),
+                "O contexto reuniu %d chamadas elegíveis no período e atingiu o mínimo de %d."
+                        .formatted(resumo.chamadas(), MINIMO),
+                List.of("A recorrência descreve o uso associado ao projeto e à aplicação.",
+                        "A atividade e a viabilidade da proposta exigem confirmação pela equipe."));
+    }
+
+    public enum Estado { OPORTUNIDADE_DISPONIVEL, NENHUMA_OPORTUNIDADE, DADOS_INSUFICIENTES }
+
+    public static final class Indisponivel extends RuntimeException {}
+
+    public record Periodo(Instant inicioInclusivo, Instant fimExclusivo) {}
+    public record Cobertura(long chamadasElegiveis, long chamadasContextualizadas) {}
+    public record Resumo(String contextoId, String titulo, long chamadas) {}
+    public record Evidencias(long registrosConsolidados) {}
+    public record Proposta(String tipo, String acao) {}
+    public record Oportunidade(String contextoId, String titulo, long chamadas, Evidencias evidencias,
+                               Proposta proposta, String justificativa, List<String> limitacoes) {}
+    public record Lista(String empresaId, Periodo periodo, String fonte, String versaoRegra, int minimoChamadas,
+                        Estado estado, Cobertura cobertura, List<Resumo> oportunidades) {}
+    public record Detalhe(String empresaId, Periodo periodo, String fonte, String versaoRegra, int minimoChamadas,
+                           Cobertura cobertura, Oportunidade oportunidade) {}
+
+    private record Contexto(Resumo resumo, long registros) {}
+    private record Analise(Periodo periodo, Estado estado, Cobertura cobertura, List<Contexto> contextos) {}
+}
