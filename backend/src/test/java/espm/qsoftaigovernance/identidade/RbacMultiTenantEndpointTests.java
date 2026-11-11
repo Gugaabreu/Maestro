@@ -334,6 +334,33 @@ class RbacMultiTenantEndpointTests {
                 .statusCode()).isEqualTo(403);
     }
 
+    @Test
+    void detalhesGerenciaisSeparamUsoDoDepartamentoDeMesSemAtividade() throws Exception {
+        corpo(promover("A", "M1", true), 201);
+        var gerente = autenticar(email("A-M1"), SENHA);
+        criarConsumos();
+
+        var resposta = enviar("GET", empresa("A") + "/gerencia/detalhes-uso?inicio=2026-01&fim=2026-02",
+                null, gerente);
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.headers().firstValue("Cache-Control")).contains("no-store");
+        assertThat(json.readTree(resposta.body())).isEqualTo(json.readTree("""
+                {
+                  "departamentoId": "%s",
+                  "porHora": [{"dia":"2026-01-15","hora":10,"tokens":15,"registrosSemTokens":0}],
+                  "modelos": [{"ferramentaId":"%s","ferramentaNome":"Ferramenta %s",
+                               "modeloId":"%s","modeloNome":"Modelo %s","chamadas":1}],
+                  "chamadasMensais": [{"mes":"2026-01","chamadas":1}],
+                  "foraPolitica": [
+                    {"mes":"2026-01","tokensForaPolitica":15,"chamadas":1,
+                     "chamadasForaPolitica":1,"classificacaoCompleta":false},
+                    {"mes":"2026-02","tokensForaPolitica":0,"chamadas":0,
+                     "chamadasForaPolitica":0,"classificacaoCompleta":true}
+                  ]
+                }
+                """.formatted(id("A-D1"), id("TOOL"), prefixo, id("MODEL"), prefixo)));
+    }
+
     private void criarEstrutura(String grupo) throws Exception {
         corpo(enviar("POST", "/api/v1/empresas", json.createObjectNode()
                 .put("id", id(grupo + "-C")).put("nome", "Empresa " + id(grupo))
