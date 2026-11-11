@@ -1,0 +1,199 @@
+openapi: 3.1.0
+info:
+  title: Maestro — Oportunidades por recorrência de uso de IA
+  version: 1.0.0
+  description: >
+    Sugestões para revisão humana, baseadas no histórico consolidado de uma empresa.
+    O BFF projeta as mesmas respostas em /api/bff/dashboards/company-admin/recurrence-opportunities
+    e /api/bff/dashboards/company-admin/recurrence-opportunities/{contextoId}.
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/empresas/{empresaId}/oportunidades-recorrencia:
+    parameters:
+      - $ref: '#/components/parameters/Empresa'
+      - $ref: '#/components/parameters/Periodo'
+    get:
+      operationId: listarOportunidadesRecorrencia
+      summary: Lista os contextos que atingiram o limiar de chamadas no mês
+      description: Exclusivo ao administrador da empresa indicada no JWT.
+      responses:
+        '200':
+          description: Análise concluída, com oportunidades ou estado de ausência.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lista' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/empresas/{empresaId}/oportunidades-recorrencia/{contextoId}:
+    parameters:
+      - $ref: '#/components/parameters/Empresa'
+      - $ref: '#/components/parameters/Periodo'
+      - name: contextoId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ContextoId' }
+    get:
+      operationId: detalharOportunidadeRecorrencia
+      summary: Retorna as evidências e a proposta de um contexto elegível
+      description: Exclusivo ao administrador da empresa indicada no JWT. Use o mesmo período da lista.
+      responses:
+        '200':
+          description: Oportunidade no recorte solicitado.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Detalhe' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Contexto sem oportunidade no recorte autorizado. Código RECURSO_NAO_ENCONTRADO.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Empresa:
+      name: empresaId
+      in: path
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 64 }
+    Periodo:
+      name: period
+      in: query
+      description: >
+        Primeiro dia do mês calendário, em UTC. O padrão é o mês em curso e
+        cada chamada consulta um mês. Meses futuros, parâmetros extras ou
+        repetidos são inválidos.
+      schema: { type: string, format: date, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-01$' }
+  responses:
+    Invalid:
+      description: Empresa, contexto, período ou query inválidos. Código CONSULTA_METRICAS_INVALIDA.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthenticated:
+      description: Bearer ausente ou inválido.
+    Forbidden:
+      description: Papel indevido ou empresa fora do escopo. A negativa da aplicação usa ACESSO_NEGADO.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Error:
+      description: Falha interna. Código ERRO_INTERNO.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: A chave de identificação do recurso está ausente ou inválida. Código ERRO_INTERNO.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    ContextoId:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
+      description: Identificador opaco por empresa e versão da regra.
+    Contagem:
+      type: integer
+      format: int64
+      minimum: 0
+    Escopo:
+      type: object
+      required: [empresaId, periodo, fonte, versaoRegra, minimoChamadas, cobertura]
+      properties:
+        empresaId: { type: string }
+        periodo:
+          type: object
+          additionalProperties: false
+          required: [inicioInclusivo, fimExclusivo]
+          properties:
+            inicioInclusivo: { type: string, format: date-time }
+            fimExclusivo: { type: string, format: date-time }
+        fonte: { type: string, const: AI_USAGE_LOGS }
+        versaoRegra: { type: string, const: recorrencia-contexto-v1 }
+        minimoChamadas: { type: integer, const: 10 }
+        cobertura:
+          type: object
+          additionalProperties: false
+          required: [chamadasElegiveis, chamadasContextualizadas]
+          properties:
+            chamadasElegiveis: { $ref: '#/components/schemas/Contagem' }
+            chamadasContextualizadas: { $ref: '#/components/schemas/Contagem' }
+    Resumo:
+      type: object
+      required: [contextoId, titulo, chamadas]
+      properties:
+        contextoId: { $ref: '#/components/schemas/ContextoId' }
+        titulo: { type: string }
+        chamadas: { type: integer, format: int64, minimum: 10 }
+    Lista:
+      allOf:
+        - $ref: '#/components/schemas/Escopo'
+        - type: object
+          required: [estado, oportunidades]
+          properties:
+            estado:
+              type: string
+              enum: [OPORTUNIDADE_DISPONIVEL, NENHUMA_OPORTUNIDADE, DADOS_INSUFICIENTES]
+            oportunidades:
+              type: array
+              items:
+                $ref: '#/components/schemas/Resumo'
+                unevaluatedProperties: false
+      unevaluatedProperties: false
+    Detalhe:
+      allOf:
+        - $ref: '#/components/schemas/Escopo'
+        - type: object
+          required: [oportunidade]
+          properties:
+            oportunidade:
+              allOf:
+                - $ref: '#/components/schemas/Resumo'
+                - type: object
+                  required: [evidencias, proposta, justificativa, limitacoes]
+                  properties:
+                    evidencias:
+                      type: object
+                      additionalProperties: false
+                      required: [registrosConsolidados]
+                      properties:
+                        registrosConsolidados: { type: integer, format: int64, minimum: 1 }
+                    proposta:
+                      type: object
+                      additionalProperties: false
+                      required: [tipo, acao]
+                      properties:
+                        tipo: { type: string, const: SKILL_CORPORATIVA }
+                        acao: { type: string }
+                    justificativa: { type: string }
+                    limitacoes:
+                      type: array
+                      items: { type: string }
+              unevaluatedProperties: false
+      unevaluatedProperties: false
+    Problem:
+      type: object
+      required: [type, title, status, detail, codigo]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        codigo: { type: string }
+        traceId: { type: string }

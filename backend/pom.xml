@@ -389,6 +389,7 @@
                                 <include>**/RbacMultiTenantPostgreSqlIT.java</include>
                                 <include>**/ImportacaoPostgreSqlIT.java</include>
                                 <include>**/MetricasSegurancaPostgreSqlIT.java</include>
+                                <include>**/OportunidadesRecorrenciaPostgreSqlIT.java</include>
                             </includes>
                         </configuration>
                         <executions>

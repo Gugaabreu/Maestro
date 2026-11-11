@@ -12,6 +12,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: dev,homologacao
       OPENAI_API_KEY: ""
+      OPORTUNIDADES_RECORRENCIA_HMAC_KEY: ${OPORTUNIDADES_RECORRENCIA_HMAC_KEY:-}
       FINOPS_ALERTS_SCHEDULING_ENABLED: "false"
   initial-data:
     build: !reset null
