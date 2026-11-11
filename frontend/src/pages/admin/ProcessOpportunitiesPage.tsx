@@ -1,115 +1,52 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowRight, FileSearch, Lightbulb, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { ApiError } from '../../services/api';
-import { getProcessDiagnostic, type ProcessDiagnostic, type ProcessState } from '../../services/processOpportunities';
+import { getProcessDiagnostic, type ProcessDiagnostic } from '../../services/processOpportunities';
 import { useAuthStore } from '../../store/authStore';
 
-const titles: Record<ProcessState, string> = {
-  REPETICAO_PREDOMINANTE: 'Repetição predominante',
-  REPETICAO_PARCIAL_COM_EXCECOES: 'Repetição parcial com exceções',
-  REPETICAO_PARCIAL: 'Repetição parcial',
-  DUPLA_CONFERENCIA_OBSERVADA: 'Dupla conferência observada',
-  ROTA_EXCEPCIONAL_OBSERVADA: 'Rota excepcional observada',
-  SEM_PADRAO_OBSERVADO: 'Nenhum padrão de repetição observado',
-  AMOSTRA_INSUFICIENTE: 'Amostra insuficiente',
-  DADOS_INCOMPLETOS: 'Evidência de sequência insuficiente',
-  INDISPONIVEL: 'Diagnóstico indisponível',
-};
-
 export function ProcessOpportunitiesPage() {
-  const user = useAuthStore((state) => state.user);
+  const user = useAuthStore(state => state.user);
   if (!user) return null;
-
-  return <AppShell user={user}>
-    <main className="mx-auto max-w-[1120px] pb-10">
-      <h1 className="font-poppins text-2xl font-semibold text-maestro-navy">Oportunidades de processo</h1>
-      <p className="mt-1 text-sm text-slate-600">Examine as evidências e decida se vale avaliar uma proposta de melhoria.</p>
-      <ProcessOpportunity key={user.id + ':' + user.company?.id} />
-    </main>
-  </AppShell>;
+  return <AppShell user={user}><div className="mx-auto max-w-[1260px] pb-10"><Recommendations key={`${user.id}:${user.company?.id}`} /></div></AppShell>;
 }
 
-function ProcessOpportunity() {
-  const [diagnostic, setDiagnostic] = useState<ProcessDiagnostic | 'erro' | null>();
-  const [showProposal, setShowProposal] = useState(false);
-  const [decision, setDecision] = useState<'avaliar' | 'rejeitar' | null>(null);
+function Recommendations() {
+  const [data, setData] = useState<ProcessDiagnostic | 'error' | null>();
+  const [attempt, setAttempt] = useState(0);
+  const [decision, setDecision] = useState<'review' | 'reject' | null>(null);
   useEffect(() => {
-    const request = new AbortController();
-    getProcessDiagnostic(request.signal)
-      .then(data => { if (!request.signal.aborted) setDiagnostic(data); })
-      .catch((error) => {
-        if (!request.signal.aborted) setDiagnostic(error instanceof ApiError && error.status === 404 ? null : 'erro');
-      });
-    return () => request.abort();
-  }, []);
+    const controller = new AbortController();
+    getProcessDiagnostic(controller.signal).then(value => { if (!controller.signal.aborted) setData(value); })
+      .catch(error => { if (!controller.signal.aborted) setData(error instanceof ApiError && error.status === 404 ? null : 'error'); });
+    return () => controller.abort();
+  }, [attempt]);
 
-  if (diagnostic === undefined) return <p role="status" className="mt-6 text-sm">Carregando diagnóstico…</p>;
-  if (diagnostic === 'erro') {
-    return <p role="alert" className="mt-6 text-sm">Não foi possível carregar o diagnóstico. Tente novamente.</p>;
-  }
-  if (!diagnostic?.fonte || !diagnostic.evidencias) {
-    return <p role="status" className="mt-6 text-sm">Diagnóstico indisponível para esta empresa.</p>;
-  }
-  const { fonte, evidencias, proposta } = diagnostic;
-  return <article className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
-    <p className="text-xs font-semibold uppercase text-maestro-teal">Demonstração com dados sintéticos</p>
-    <h2 className="mt-2 font-poppins text-lg font-semibold text-maestro-navy">{diagnostic.processo}</h2>
-    <p className="mt-1 font-medium text-slate-700">{titles[diagnostic.estado]}</p>
-    <nav aria-label="Detalhes do diagnóstico" className="my-4 flex flex-wrap gap-3 border-b border-slate-200 pb-3">
-      <button type="button" aria-pressed={!showProposal} onClick={() => setShowProposal(false)}
-        className="rounded-lg border px-3 py-2 text-sm aria-pressed:bg-slate-100">Evidências</button>
-      <button type="button" aria-pressed={showProposal} onClick={() => setShowProposal(true)}
-        className="rounded-lg border px-3 py-2 text-sm aria-pressed:bg-slate-100">Ação proposta</button>
-    </nav>
-    {showProposal ? <section aria-label="Ação proposta" className="space-y-3 text-sm text-slate-700">
-      {proposta ? <>
-        <h3 className="font-semibold text-maestro-navy">{proposta.acao}</h3>
-        <p>{proposta.hipotese}</p>
-        <dl className="space-y-2">
-          <div><dt className="font-semibold">Experimento</dt><dd>{proposta.experimento}</dd></div>
-          <div><dt className="font-semibold">Métrica de avaliação</dt><dd>{proposta.metrica}</dd></div>
-          <div><dt className="font-semibold">Restrição</dt><dd>{proposta.restricao}</dd></div>
-        </dl>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" aria-pressed={decision === 'avaliar'} onClick={() => setDecision('avaliar')}
-            className="rounded-lg bg-maestro-teal px-4 py-2 font-semibold text-white">Marcar para avaliação</button>
-          <button type="button" aria-pressed={decision === 'rejeitar'} onClick={() => setDecision('rejeitar')}
-            className="rounded-lg border px-4 py-2 font-semibold">Rejeitar proposta</button>
-        </div>
-        {decision && <p role="status">{decision === 'avaliar' ? 'Marcada para avaliação nesta sessão.' : 'Proposta rejeitada nesta sessão.'}</p>}
-      </> : <p>{diagnostic.estado === 'DUPLA_CONFERENCIA_OBSERVADA'
-        ? 'Preserve as conferências por papéis distintos até revisar a finalidade desse controle.'
-        : 'Nenhum experimento proposto para a evidência disponível.'}</p>}
-    </section> : <Evidence evidence={evidencias} minimum={fonte.minimoCasos} />}
-    <footer className="mt-5 border-t pt-3 text-xs text-slate-600">
-      SUI-378 v{fonte.versao} · Regras {fonte.versaoRegras}. A análise descreve padrões observados. Economia e produtividade exigem medição própria.
-    </footer>
-  </article>;
+  const diagnostic = data && data !== 'error' ? data : null;
+  const evidence = diagnostic?.evidencias;
+  const available = Boolean(diagnostic?.fonte && evidence && !['SEM_PADRAO_OBSERVADO', 'AMOSTRA_INSUFICIENTE', 'DADOS_INCOMPLETOS', 'INDISPONIVEL'].includes(diagnostic.estado));
+  return <>
+    <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Análises / Recomendações do agente</p><h1 className="mt-2 font-poppins text-3xl font-semibold text-maestro-navy">Oportunidades de processo</h1><p className="mt-2 text-sm text-slate-600">Leia o padrão observado, confira as evidências e decida o próximo passo.</p></header>
+    {data === undefined && <p role="status" className="rounded-2xl bg-white p-8">Carregando diagnóstico…</p>}
+    {data === 'error' && <State icon={<TriangleAlert />} title="Não conseguimos carregar as recomendações" description="Tente novamente para consultar o diagnóstico." retry={() => setAttempt(value => value + 1)} />}
+    {data === null && <State icon={<FileSearch />} title="Diagnóstico indisponível para esta empresa." description="Ainda não há um diagnóstico disponível neste contexto." />}
+    {diagnostic && !available && <State icon={diagnostic.estado === 'SEM_PADRAO_OBSERVADO' ? <Sparkles /> : <FileSearch />} title={diagnostic.estado === 'SEM_PADRAO_OBSERVADO' ? 'Nenhuma oportunidade observada' : diagnostic.estado === 'AMOSTRA_INSUFICIENTE' ? 'Amostra insuficiente' : 'Dados insuficientes para recomendar'} description={diagnostic.estado === 'SEM_PADRAO_OBSERVADO' ? 'A análise não identificou repetição que sustente uma proposta neste processo.' : evidence && diagnostic.fonte ? `${evidence.casosComSequenciaValida} de ${evidence.casos} casos têm sequência válida. São necessários pelo menos ${diagnostic.fonte.minimoCasos} casos válidos para classificar a sequência.` : 'Os registros disponíveis não permitem uma recomendação fundamentada.'} />}
+    {available && diagnostic && evidence && diagnostic.fonte && <>
+      <section className="grid gap-6 overflow-hidden rounded-3xl bg-[#003b37] p-7 text-white lg:grid-cols-[1fr_270px]" aria-label="Síntese da oportunidade"><div><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#dce9bd]"><Sparkles size={15} /> Síntese do agente Maestro</p><h2 className="mt-6 font-poppins text-3xl font-semibold">{diagnostic.processo ?? 'Processo analisado'}</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#d1e4df]">{stateTitle(diagnostic.estado)}. Inspecione as sequências observadas antes de avaliar a proposta.</p><a href="#inspecao" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[#dce9bd] px-5 py-3 text-sm font-semibold text-maestro-navy">Examinar evidências <ArrowRight size={16} /></a></div><div className="rounded-2xl bg-[#002c2b] p-5"><div className="flex items-center gap-3"><img src="/mascote-batuta-joy.png" alt="" className="h-12 w-12 object-contain" /><p className="flex items-center gap-2 text-xs font-semibold uppercase text-[#a5d7ce]"><Lightbulb size={16} /> Leitura do agente</p></div><p className="mt-3 text-sm leading-6">{evidence.atividadeRecorrente ? `A atividade “${evidence.atividadeRecorrente}” aparece nas sequências observadas.` : 'Um padrão observado merece inspeção.'}</p><p className="mt-5 border-t border-white/20 pt-4 text-xs text-[#a5d7ce]">{evidence.casos} casos analisados · {evidence.casosComSequenciaValida} com sequência válida</p></div></section>
+      <section className="mt-10"><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Matriz de oportunidades corporativas</p><h2 className="mt-1 font-poppins text-2xl font-semibold text-maestro-navy">Processo disponível para análise</h2><p className="mt-2 text-sm text-slate-600">A API atual retorna um diagnóstico por consulta. Outros processos poderão aparecer aqui quando estiverem disponíveis.</p><a href="#inspecao" className="mt-5 block max-w-sm rounded-2xl border-2 border-maestro-teal bg-white p-5 shadow-sm"><span className="rounded-full bg-[#dce9bd] px-3 py-1 text-xs font-semibold text-maestro-navy">Em inspeção</span><h3 className="mt-5 font-poppins text-lg font-semibold text-maestro-navy">{diagnostic.processo ?? diagnostic.processoId}</h3><p className="mt-2 text-sm text-slate-600">{stateTitle(diagnostic.estado)}</p><p className="mt-5 border-t border-slate-100 pt-4 text-sm text-maestro-navy"><strong className="text-2xl">{evidence.casos}</strong> casos analisados <span className="float-right text-maestro-teal">Inspecionar →</span></p></a></section>
+      <section id="inspecao" className="mt-10 scroll-mt-6"><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Workspace de inspeção</p><h2 className="mt-1 font-poppins text-2xl font-semibold text-maestro-navy">Da descoberta à decisão</h2><div className="mt-5 rounded-2xl bg-white px-6">
+        <Step number="01" title="Descoberta inicial"><p>{stateTitle(diagnostic.estado)} em {diagnostic.processo ?? diagnostic.processoId}.</p>{evidence.atividadeRecorrente && <p>Atividade recorrente mais frequente: <strong>{evidence.atividadeRecorrente}</strong>.</p>}</Step>
+        <Step number="02" title="Evidências auditadas"><div className="grid gap-3 sm:grid-cols-3"><Fact label="Casos analisados" value={evidence.casos} /><Fact label="Sequência válida" value={`${evidence.casosComSequenciaValida} de ${evidence.casos}`} /><Fact label="Duração completa" value={`${evidence.casosComDuracaoValida} de ${evidence.casos}`} /></div><p>Eventos incompletos: <strong>{evidence.eventosIncompletos}</strong>.</p>{evidence.casosComRepeticao !== null && <p>Repetição pelo mesmo papel: <strong>{evidence.casosComRepeticao} de {evidence.casosComSequenciaValida}</strong>. Rota excepcional: <strong>{evidence.casosComRotaExcepcional} de {evidence.casosComSequenciaValida}</strong>. Conferência por papéis distintos: <strong>{evidence.casosComDuplaConferencia} de {evidence.casosComSequenciaValida}</strong>.</p>}{evidence.variantes.length > 0 && <details><summary className="cursor-pointer font-semibold text-maestro-teal">Ver variantes observadas</summary><ul className="mt-2 space-y-2">{evidence.variantes.map((variant, index) => <li key={index} className="rounded-lg bg-slate-50 p-3">{variant.casos} casos: {variant.etapas.map(step => `${step.atividade} (${step.papel})`).join(' → ')}</li>)}</ul></details>}</Step>
+        <Step number="03" title="Proposta">{diagnostic.proposta ? <><h3 className="font-semibold">{diagnostic.proposta.acao}</h3><p>{diagnostic.proposta.hipotese}</p><p><strong>Experimento:</strong> {diagnostic.proposta.experimento}</p></> : <p>Nenhuma proposta produzida para esta evidência.</p>}</Step>
+        <Step number="04" title="Racional de governança"><p>{diagnostic.proposta ? `Métrica de avaliação: ${diagnostic.proposta.metrica}` : 'A decisão requer análise humana das evidências.'}</p><p>Os dados não demonstram economia nem produtividade.</p></Step>
+        <Step number="05" title="Fronteiras e limitações"><p>{diagnostic.proposta?.restricao ?? 'Não há ação proposta sem evidência suficiente.'}</p><p className="text-xs text-slate-500">Demonstração com dados sintéticos · regras {diagnostic.fonte.versaoRegras} · versão {diagnostic.fonte.versao}</p></Step>
+        <Step number="06" title="Próximo passo"><div className="flex flex-wrap gap-3"><button type="button" disabled={!diagnostic.proposta} aria-pressed={decision === 'review'} onClick={() => setDecision('review')} className="rounded-lg bg-maestro-teal px-4 py-2 font-semibold text-white disabled:opacity-50">Marcar para avaliação</button><button type="button" disabled={!diagnostic.proposta} aria-pressed={decision === 'reject'} onClick={() => setDecision('reject')} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">Rejeitar proposta</button></div>{decision && <p role="status">{decision === 'review' ? 'Marcada para avaliação nesta sessão.' : 'Proposta rejeitada nesta sessão.'}</p>}</Step>
+      </div></section>
+    </>}
+  </>;
 }
 
-function Evidence({ evidence, minimum }: { evidence: NonNullable<ProcessDiagnostic['evidencias']>; minimum: number }) {
-  const { casos, casosComSequenciaValida: denominator } = evidence;
-  return <section aria-label="Evidências" className="space-y-3 text-sm text-slate-700">
-    <ul className="grid gap-2 sm:grid-cols-2">
-      <li>Sequência válida em <strong>{denominator} de {casos}</strong> casos</li>
-      <li>Duração completa em <strong>{evidence.casosComDuracaoValida} de {casos}</strong> casos</li>
-      <li>Eventos incompletos <strong>{evidence.eventosIncompletos}</strong></li>
-    </ul>
-    {evidence.casosComRepeticao === null ?
-      <p>São necessários pelo menos {minimum} casos válidos para classificar a sequência.</p> : <>
-        <dl className="grid gap-2 sm:grid-cols-3">
-          <div><dt>Repetição pelo mesmo papel</dt><dd>{evidence.casosComRepeticao} de {denominator}</dd></div>
-          <div><dt>Rota excepcional</dt><dd>{evidence.casosComRotaExcepcional} de {denominator}</dd></div>
-          <div><dt>Conferência por papéis distintos</dt><dd>{evidence.casosComDuplaConferencia} de {denominator}</dd></div>
-        </dl>
-        {evidence.atividadeRecorrente && <p>Atividade recorrente mais frequente <strong>{evidence.atividadeRecorrente}</strong></p>}
-        <h3 className="font-semibold text-maestro-navy">Variantes observadas</h3>
-        <ul className="space-y-2">{evidence.variantes.map(({ casos: count, etapas }) => {
-          const sequence = etapas.map(etapa => etapa.atividade + ' (' + etapa.papel + ')').join(' → ');
-          return <li key={sequence} className="rounded-lg border border-slate-200 p-3">
-            <strong>{count} de {denominator} casos</strong><p className="mt-1">{sequence}</p>
-          </li>;
-        })}</ul>
-      </>}
-  </section>;
-}
+function stateTitle(state: ProcessDiagnostic['estado']) { return ({ REPETICAO_PREDOMINANTE: 'Repetição predominante', REPETICAO_PARCIAL_COM_EXCECOES: 'Repetição parcial com exceções', REPETICAO_PARCIAL: 'Repetição parcial', DUPLA_CONFERENCIA_OBSERVADA: 'Dupla conferência observada', ROTA_EXCEPCIONAL_OBSERVADA: 'Rota excepcional observada', SEM_PADRAO_OBSERVADO: 'Nenhum padrão observado', AMOSTRA_INSUFICIENTE: 'Amostra insuficiente', DADOS_INCOMPLETOS: 'Dados incompletos', INDISPONIVEL: 'Indisponível' })[state]; }
+function Step({ number, title, children }: { number: string; title: string; children: ReactNode }) { return <div className="grid gap-3 border-b border-slate-100 py-6 last:border-0 sm:grid-cols-[220px_1fr]"><h3 className="flex items-start gap-3 font-semibold text-maestro-navy"><span className="rounded-md bg-[#003b37] px-2 py-1 text-xs text-white">{number}</span>{title}</h3><div className="space-y-2 text-sm leading-6 text-slate-700">{children}</div></div>; }
+function Fact({ label, value }: { label: string; value: number | string }) { return <div className="rounded-xl bg-[#f2f2f1] p-4"><p className="text-xs text-slate-600">{label}</p><strong className="mt-2 block font-poppins text-xl text-maestro-navy">{value}</strong></div>; }
+function State({ icon, title, description, retry }: { icon: ReactNode; title: string; description: string; retry?: () => void }) { return <section className="mt-6 flex min-h-[320px] flex-col items-center justify-center rounded-2xl bg-white p-8 text-center"><span className="rounded-full bg-[#dce9bd] p-5 text-maestro-teal">{icon}</span><h2 className="mt-5 font-poppins text-xl font-semibold text-maestro-navy">{title}</h2><p className="mt-2 max-w-lg text-sm leading-6 text-slate-600">{description}</p>{retry && <button type="button" onClick={retry} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-maestro-teal px-4 py-2 text-sm font-semibold text-white"><RotateCcw size={16} /> Tentar novamente</button>}</section>; }
