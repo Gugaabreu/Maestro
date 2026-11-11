@@ -35,7 +35,7 @@ class OportunidadesRecorrenciaEndpointTests {
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private static final String PERIODO = "?period=2025-06-01";
-    private static final String APLICACAO = "Aplicacao interna restrita";
+    private static final String APLICACAO = "Aplicação interna restrita";
 
     @Value("${local.server.port}")
     private int porta;
@@ -74,13 +74,13 @@ class OportunidadesRecorrenciaEndpointTests {
     @Test
     void soAtivaComDezChamadasPermitidasDoMesmoContextoEPublicaDetalheAgregado() throws Exception {
         uso("A", "A-P", "T", APLICACAO, 4, "SUCCESS", "2025-06-01T00:00:00");
-        uso("A", "A-P", "T", "  APLICACAO INTERNA RESTRITA ", 5, "success", "2025-06-30T23:59:59");
+        uso("A", "A-P", "T", "\tAPLICAÇÃO INTERNA RESTRITA ", 5, "success", "2025-06-30T23:59:59");
         uso("B", "B-P", "T", APLICACAO, 15, "success", "2025-06-16T10:00:00");
         uso("A", "A-P", "SEM-APROVACAO", APLICACAO, 20, "success", "2025-06-16T10:00:00");
         uso("A", "A-P", "T", APLICACAO, 18, "error", "2025-06-16T10:00:00");
         uso("A", "A-P", "T", APLICACAO, 40, "success", "2025-07-01T00:00:00");
         uso("A", null, "T", APLICACAO, 12, "success", "2025-06-16T10:00:00");
-        uso("A", "A-P", "T", "   ", 20, "success", "2025-06-16T10:00:00");
+        uso("A", "A-P", "T", "\t \t", 20, "success", "2025-06-16T10:00:00");
 
         var admin = token("A", PapelAcesso.TENANT_ADMIN);
         var caminho = caminho("A");
