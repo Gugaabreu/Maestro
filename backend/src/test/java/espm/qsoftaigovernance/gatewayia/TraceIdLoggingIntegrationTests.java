@@ -44,10 +44,16 @@ class TraceIdLoggingIntegrationTests {
         var http = capturar(TraceIdFilter.class);
         var gateway = capturar(GerarRespostaIaService.class);
         try {
-            filtro.doFilter(request, response, (requisicao, resposta) -> servico.gerar(
-                    new ContextoUsoIa("TENANT-1", "USER-1", null),
-                    new SolicitacaoIa(CHAVE_API, PROMPT, 20)
-            ));
+            filtro.doFilter(request, response, (requisicao, resposta) -> {
+                var resultado = servico.gerar(
+                        new ContextoUsoIa("TENANT-1", "USER-1", null),
+                        new SolicitacaoIa(CHAVE_API, PROMPT, 20)
+                );
+                assertThat(resultado.provedor()).isEqualTo("provedor-controlado");
+                assertThat(resultado.requisicaoId()).isEqualTo("req-1");
+                assertThat(resultado.resultado()).isEqualTo(RespostaIa.Resultado.CONCLUIDA);
+                assertThat(resultado.texto()).isEqualTo(RESPOSTA);
+            });
 
             var eventos = java.util.stream.Stream.concat(
                     http.appender().list.stream(), gateway.appender().list.stream()).toList();
