@@ -6,8 +6,6 @@ import espm.qsoftaigovernance.gatewayia.application.spi.ProvedorIa;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
 import espm.qsoftaigovernance.governanca.application.TraceContext;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -24,7 +22,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Adapter da Responses API. Nenhum tipo do fornecedor ultrapassa esta classe. */
-@Component
 public class OpenAiResponsesAdapter implements ProvedorIa {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OpenAiResponsesAdapter.class);
@@ -35,13 +32,6 @@ public class OpenAiResponsesAdapter implements ProvedorIa {
     private final PoliticaResilienciaOpenAi resiliencia;
     private final RespostaOpenAiMapper respostas;
     private final ErroOpenAiMapper erros;
-
-    @Autowired
-    public OpenAiResponsesAdapter(OpenAiProperties properties) {
-        this(properties, JsonMapper.builder().build(), HttpClient.newBuilder()
-                .connectTimeout(properties.timeout())
-                .build());
-    }
 
     OpenAiResponsesAdapter(OpenAiProperties properties, JsonMapper jsonMapper, HttpClient httpClient) {
         this.properties = Objects.requireNonNull(properties, "As configurações da OpenAI são obrigatórias");

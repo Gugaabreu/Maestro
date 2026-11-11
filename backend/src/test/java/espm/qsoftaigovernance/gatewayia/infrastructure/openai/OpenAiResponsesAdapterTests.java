@@ -24,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -132,6 +133,7 @@ class OpenAiResponsesAdapterTests {
     private final AtomicReference<String> traceIdRecebido = new AtomicReference<>();
     private final ConcurrentLinkedQueue<String> idempotenciasRecebidas = new ConcurrentLinkedQueue<>();
     private HttpServer servidor;
+    private HttpClient clienteHttp;
     private URI baseUrl;
     private GerarRespostaIaService servico;
 
@@ -148,6 +150,9 @@ class OpenAiResponsesAdapterTests {
     void encerrarServidor() {
         MDC.clear();
         servidor.stop(0);
+        if (clienteHttp != null) {
+            clienteHttp.close();
+        }
     }
 
     @Test
@@ -202,6 +207,7 @@ class OpenAiResponsesAdapterTests {
 
         var resposta = gerar(new SolicitacaoIa(null, "Resuma o relatório", 120));
 
+        assertThat(clienteHttp.connectTimeout()).contains(Duration.ofSeconds(2));
         assertThat(resposta.provedor()).isEqualTo("openai");
         assertThat(resposta.requisicaoId()).isEqualTo("resp_123");
         assertThat(resposta.modelo()).isEqualTo("gpt-4o-mini-2024-07-18");
@@ -512,8 +518,14 @@ class OpenAiResponsesAdapterTests {
                 limiarFalhasCircuito,
                 duracaoCircuitoAberto
         );
+        if (clienteHttp != null) {
+            clienteHttp.close();
+        }
+        var configuracao = new OpenAiConfiguration();
+        clienteHttp = configuracao.openAiHttpClient(properties);
+        var adapter = configuracao.openAiResponsesAdapter(properties, clienteHttp);
         servico = new GerarRespostaIaService(
-                new OpenAiResponsesAdapter(properties), metadado -> { }, Clock.systemUTC(),
+                adapter, metadado -> { }, Clock.systemUTC(),
                 (empresa, ferramenta, modeloId, provedor, modelo) -> { },
                 (contexto, solicitacao) -> { }, (contexto, solicitacao) -> { },
                 new espm.qsoftaigovernance.governanca.application.MetricasOperacionais(
