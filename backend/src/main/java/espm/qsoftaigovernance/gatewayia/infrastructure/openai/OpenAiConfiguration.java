@@ -12,7 +12,7 @@ import java.net.http.HttpClient;
 @EnableConfigurationProperties(OpenAiProperties.class)
 class OpenAiConfiguration {
 
-    @Bean
+    @Bean(destroyMethod = "shutdown")
     HttpClient openAiHttpClient(OpenAiProperties properties) {
         return HttpClient.newBuilder()
                 .connectTimeout(properties.timeout())

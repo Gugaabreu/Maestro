@@ -10,6 +10,7 @@ import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException.Tipo;
 import espm.qsoftaigovernance.gatewayia.application.internal.GerarRespostaIaService;
+import espm.qsoftaigovernance.gatewayia.application.spi.ProvedorIa;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.MotivoTermino;
 import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.Resultado;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.test.util.TestPropertyValues;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -28,7 +31,10 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -227,6 +233,55 @@ class OpenAiResponsesAdapterTests {
         assertThat(requisicao.path("input").asString()).isEqualTo("Resuma o relatório");
         assertThat(requisicao.path("max_output_tokens").asInt()).isEqualTo(120);
         assertThat(requisicao.path("store").asBoolean()).isFalse();
+    }
+
+    @Test
+    void deveFecharContextoSemEsperarRespostaEmAndamento() throws Exception {
+        var chamadaRecebida = new CountDownLatch(1);
+        var liberarResposta = new CountDownLatch(1);
+        servidor.createContext("/v1/responses", exchange -> {
+            chamadaRecebida.countDown();
+            try {
+                if (liberarResposta.await(15, TimeUnit.SECONDS)) {
+                    responder(exchange, 200, respostaConcluida("resp_em_andamento"));
+                }
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+
+        try (var contexto = new AnnotationConfigApplicationContext()) {
+            TestPropertyValues.of(
+                    "gateway.ia.openai.base-url=" + baseUrl,
+                    "gateway.ia.openai.api-key=" + CHAVE,
+                    "gateway.ia.openai.modelo=gpt-4o-mini",
+                    "gateway.ia.openai.timeout=PT30S",
+                    "gateway.ia.openai.maximo-caracteres-entrada=50000",
+                    "gateway.ia.openai.maximo-tokens-saida=4096",
+                    "gateway.ia.openai.maximo-tentativas=1",
+                    "gateway.ia.openai.backoff-inicial=PT0.005S",
+                    "gateway.ia.openai.limiar-falhas-circuito=5",
+                    "gateway.ia.openai.duracao-circuito-aberto=PT0.1S"
+            ).applyTo(contexto);
+            contexto.register(OpenAiConfiguration.class);
+            contexto.refresh();
+            var cliente = contexto.getBean(HttpClient.class);
+            var provedor = contexto.getBean(ProvedorIa.class);
+            var chamada = CompletableFuture.supplyAsync(() -> provedor.gerar(new SolicitacaoIa(null, "Entrada", 10)));
+
+            try {
+                assertThat(chamadaRecebida.await(5, TimeUnit.SECONDS)).isTrue();
+                CompletableFuture.runAsync(contexto::close).get(3, TimeUnit.SECONDS);
+                assertThat(chamada).isNotDone();
+            } finally {
+                liberarResposta.countDown();
+            }
+
+            assertThat(chamada.get(5, TimeUnit.SECONDS).requisicaoId()).isEqualTo("resp_em_andamento");
+            assertThat(cliente.awaitTermination(Duration.ofSeconds(5))).isTrue();
+        }
     }
 
     @Test
