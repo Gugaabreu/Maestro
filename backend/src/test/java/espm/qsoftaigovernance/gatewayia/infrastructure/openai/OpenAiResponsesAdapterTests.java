@@ -541,6 +541,28 @@ class OpenAiResponsesAdapterTests {
                 .hasMessage("A solicitação de IA é inválida");
     }
 
+    @Test
+    void deveSinalizarConfiguracaoAusenteSemEnviarRequisicao() {
+        var requisicoes = new AtomicInteger();
+        servidor.createContext("/v1/responses", exchange -> {
+            requisicoes.incrementAndGet();
+            responder(exchange, 401, "{}");
+        });
+        var properties = new OpenAiProperties(baseUrl, "", "gpt-4o-mini", Duration.ofSeconds(2),
+                50_000, 4_096, 1, Duration.ofMillis(1), 5, Duration.ofMillis(100));
+        var configuracao = new OpenAiConfiguration();
+        try (var cliente = configuracao.openAiHttpClient(properties)) {
+            var adapter = configuracao.openAiResponsesAdapter(properties, cliente);
+            assertThatThrownBy(() -> adapter.gerar(new SolicitacaoIa(null, "Entrada sintética", 16)))
+                    .isInstanceOfSatisfying(FalhaProvedorIaException.class, falha -> {
+                        assertThat(falha.tipo()).isEqualTo(Tipo.CONFIGURACAO);
+                        assertThat(falha.temporaria()).isFalse();
+                    });
+        }
+        assertThat(requisicoes.get()).isZero();
+    }
+
+
     private void responder(HttpExchange exchange, int status, String corpo) throws IOException {
         autorizacaoRecebida.set(exchange.getRequestHeaders().getFirst("Authorization"));
         traceIdRecebido.set(exchange.getRequestHeaders().getFirst("X-Trace-Id"));
