@@ -51,7 +51,7 @@ BFF e frontend foram executados em 12/11 a partir do archive Git da candidata, e
 
 As tentativas reais de 11 e 12/11 usaram entrada sintética, até 16 tokens de saída e uma chamada por execução. O provedor retornou `invalid_api_key` e, após atualização da chave, `credit_balance_exhausted`. Ambas foram correlacionadas com os IDs de rastreio e do provedor e persistidas em `ai_gateway_usage_metadata` com empresa, usuário, modelo e estado de erro. Cada tentativa incrementou `qsoft.gateway.chamadas{resultado=error}` em 1. Tokens e custo ficaram ausentes. A geração real bem-sucedida aguarda saldo autorizado. [Tentativa de autenticação](../SUI-386/tentativa-openai.json) · [Tentativa com saldo esgotado](../SUI-386/tentativa-openai-saldo.json)
 
-O monitoramento operacional lê os contadores do gateway. MET-01, MET-03 e MET-04 usam `ai_usage_logs` no período selecionado, com as regras vigentes de cobertura. MET-05 a MET-07 usam `ai_billing`, `ai_budgets` e o volume de chamadas conforme cada fórmula. O histórico consolidado ficou com zero linhas após as tentativas. A atualização do dashboard depende da ingestão consolidada. A de perfis requer a publicação do lote ML. [Fontes, fórmulas e períodos](../SUI-386/README.md#origem-dos-indicadores)
+O monitoramento operacional lê os contadores do gateway. MET-01, MET-03 e MET-04 usam `ai_usage_logs` no período selecionado, com as regras vigentes de cobertura. MET-05 a MET-07 usam `ai_billing`, `ai_budgets` e o volume de chamadas conforme cada fórmula. O histórico consolidado da empresa sintética ficou com zero linhas após as tentativas. A atualização do dashboard depende da ingestão consolidada. A de perfis requer a publicação do lote ML. [Fontes, fórmulas e períodos](../SUI-386/README.md#origem-dos-indicadores)
 
 ## Matriz do parecer
 
@@ -69,7 +69,7 @@ A SUI-385 registrou as jornadas por papel. O colaborador consulta uso próprio, 
 
 ## Homologação e aceite
 
-A [SUI-381](../SUI-381/aceite.md) complementa a verificação técnica com quatro cenários Playwright em 10/11, no Compose de homologação sintética. O resultado pertence à candidata local de referência `027ac45516158a14bb9435ac731ba2caf806660e` com alterações da SUI-381. A sessão com Ícaro, o registro do aceite, a gravação de contingência e o pipeline da release ainda precisam de evidência. A nota acadêmica de 10,0 e as suítes locais aprovadas comprovam etapas distintas do aceite humano.
+A [SUI-381](../SUI-381/aceite.md) complementa a verificação técnica com quatro cenários Playwright em 10/11, no Compose de homologação sintética. O resultado pertence à candidata local de referência `027ac45516158a14bb9435ac731ba2caf806660e` com alterações da SUI-381. A sessão com Ícaro, o registro do aceite, a gravação de contingência e o pipeline da release ainda precisam de evidência. A nota acadêmica de 10,0 registra a avaliação do trabalho. As suítes locais registram a validação técnica. A decisão de aceite cabe a Ícaro na sessão de homologação.
 
 [candidata]: https://github.com/DPFNeiland/Projeto-Integrado-IV/commit/1b7eea1598c05b10e87613b30c3a4aaa11faccf7
 [checks]: https://github.com/DPFNeiland/Projeto-Integrado-IV/commit/1b7eea1598c05b10e87613b30c3a4aaa11faccf7/checks
