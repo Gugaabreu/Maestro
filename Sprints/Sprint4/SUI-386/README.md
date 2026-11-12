@@ -32,7 +32,7 @@ A evidência contém identificadores técnicos, estados e metadados selecionados
 - Registro de metadados no PostgreSQL `fba0099d-b566-40ad-9f4f-37e7535127e8`.
 - Identificador técnico do provedor `req_9ae6be83bb964098bd7679e7dbcba79b`. [Evidência da nova tentativa](tentativa-openai-saldo.json)
 
-Cada execução fez uma única tentativa e conferiu o registro persistido. O código do provedor classifica saldo esgotado como limite sem retry. **O aceite de geração bem-sucedida segue pendente por falta de saldo no projeto da OpenAI API.**
+Cada execução fez uma única tentativa e conferiu o registro persistido. O adapter classifica o código de saldo esgotado como limite sem retry. **O aceite de geração bem-sucedida segue pendente por falta de saldo no projeto da OpenAI API.**
 
 ## Fluxo conferido
 
@@ -53,6 +53,10 @@ Cada execução fez uma única tentativa e conferiu o registro persistido. O có
 
 O executor verificou o contador no registro Micrometer do processo. As rotas existentes de métricas e Prometheus do Actuator exigem `PLATFORM_ADMIN`. [Código de métricas operacionais](../../../backend/src/main/java/espm/qsoftaigovernance/governanca/application/MetricasOperacionais.java) · [API de métricas do dashboard](../../../backend/src/main/resources/static/openapi/metricas-v1.yaml)
 
+## Revisão do executor
+
+As duas evidências reais preservam o hash do executor no commit `5a8c74e25b675a9c6cbf5387a737c43052ccc353`. A revisão posterior confere a URL de conexão e eventuais URLs do Hikari e do Flyway antes de iniciar o contexto. Na saída de sucesso, o executor confere a persistência e os contadores antes de emitir o registro e só aprova o teste com status `CONCLUIDA`. Na revisão, `mvn clean verify` passou com 957 testes, incluindo três cenários do inicializador de isolamento. Os gates JaCoCo passaram com 93,22% de linhas, 90,50% de branches e complexidade máxima 10. Uma execução explícita do executor, sem credencial e com `-Dspring.datasource.url=jdbc:postgresql://127.0.0.1:1/outra_base`, foi rejeitada antes de iniciar o pool ou o provedor.
+
 ## Verificação e reprodução
 
 A suíte controlada do gateway passou com 97 testes no SHA base. Ela usou servidor HTTP local ou dublês para respostas, timeout, quota, retry, persistência e rastreabilidade. A regressão acrescentada à mesma suíte verifica `CONFIGURACAO` e zero envios ao servidor local na ausência de credencial. Esses cenários são distintos da tentativa real rejeitada.
@@ -66,7 +70,7 @@ A suíte controlada do gateway passou com 97 testes no SHA base. Ela usou servid
 
 A primeira execução completa foi interrompida por falta de memória nativa. A redução do cache de contextos expôs uma falha de constraint em um teste de ranking na tentativa seguinte. A execução aprovada manteve o cache padrão e usou `JAVA_TOOL_OPTIONS=-Xmx1152m -XX:ActiveProcessorCount=4` e `MAVEN_OPTS=-Xmx384m` apenas no processo local. O executor de chamada real permaneceu desativado nas verificações locais.
 
-Para repetir a chamada real, prepare um PostgreSQL descartável vazio com banco `maestro_sui386`, configure as variáveis de conexão já usadas pelo perfil `dev` e forneça `OPENAI_API_KEY` no ambiente ou no arquivo local de configuração do backend. Execute a partir da pasta do backend:
+Para repetir a chamada real, prepare um PostgreSQL descartável vazio em loopback com banco `maestro_sui386`, configure as variáveis de conexão já usadas pelo perfil `dev` e forneça `OPENAI_API_KEY` no ambiente ou no arquivo local de configuração do backend. Execute a partir da pasta do backend:
 
 ```powershell
 $env:SUI386_DEMONSTRAR_OPENAI = 'true'
