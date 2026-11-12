@@ -26,3 +26,11 @@ O projeto utiliza testes automatizados de unidade, integração HTTP, persistên
 ## Limite de evidência
 
 O histórico Git e os testes versionados demonstram desenvolvimento orientado a testes em entregas representativas. Para cada nova task, a evidência esperada é: requisito/critério de aceite, teste de caracterização ou contrato, implementação mínima, refatoração e execução bem-sucedida no CI.
+
+## Sprint 4 — Curadoria técnica e regressão
+
+A [consolidação da SUI-387](../../../../Sprint4/SUI-387/README.md) vincula as decisões de composição do gateway OpenAI e separação da persistência do endpoint gerencial aos PRs e às execuções antes/depois. Ela registra o RED/GREEN da correção de encerramento do cliente, a caracterização já verde da rota gerencial e a lacuna de evidência de um ciclo completo RED–GREEN–REFACTOR.
+
+O backend passou em 957 testes Maven no SHA `915ac0b3ef7f28dc51526cce6750c875da25c5fd`, com 93,22% de linhas, 90,50% de branches e complexidade máxima 10 por método ou construtor. O conteúdo do backend e da configuração de CI é idêntico no SHA de referência `1b7eea1598c05b10e87613b30c3a4aaa11faccf7`, em que foram verificados os 50 testes do BFF, os 153 do frontend e o build do frontend. [Relatório JaCoCo e resultados por camada](../../../../Sprint4/SUI-387/evidencias-candidata.zip)
+
+A [homologação SUI-381](../../../../Sprint4/SUI-381/aceite.md) documenta a execução integrada no Compose sintético. A geração OpenAI bem-sucedida, a evidência do pipeline no SHA final e o aceite de Ícaro permanecem pendentes.
