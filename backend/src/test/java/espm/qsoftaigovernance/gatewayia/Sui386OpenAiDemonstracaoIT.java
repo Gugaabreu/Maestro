@@ -4,6 +4,7 @@ import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
 import espm.qsoftaigovernance.gatewayia.application.FalhaProvedorIaException;
 import espm.qsoftaigovernance.gatewayia.application.GerarRespostaIaUseCase;
 import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa.CategoriaRisco;
+import espm.qsoftaigovernance.gatewayia.domain.RespostaIa.Resultado;
 import espm.qsoftaigovernance.gatewayia.domain.SolicitacaoIa;
 import espm.qsoftaigovernance.gatewayia.infrastructure.openai.OpenAiProperties;
 import espm.qsoftaigovernance.governanca.application.TraceContext;
@@ -13,8 +14,11 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContextInitializer;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.LinkedHashMap;
@@ -33,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "gateway.ia.openai.maximo-tentativas=1"
 })
 @ActiveProfiles("dev")
+@ContextConfiguration(initializers = Sui386OpenAiDemonstracaoIT.BancoIsolado.class)
 class Sui386OpenAiDemonstracaoIT {
 
     private static final String EMPRESA = "SUI386-C01";
@@ -62,7 +67,6 @@ class Sui386OpenAiDemonstracaoIT {
             try {
                 var resposta = gateway.gerar(new ContextoUsoIa(EMPRESA, USUARIO, CategoriaRisco.BAIXO), solicitacao);
                 var registro = registro();
-                registrarEvidencia(trace, registro, "RESPOSTA_DO_PROVEDOR", "success", sucessoAntes);
                 var uso = resposta.usoTokens();
                 assertThat(registro)
                         .containsEntry("provider", resposta.provedor())
@@ -74,11 +78,14 @@ class Sui386OpenAiDemonstracaoIT {
                         .containsEntry("cost_usd", resposta.custoUsd());
                 assertThat(chamadas("success") - sucessoAntes).isEqualTo(1);
                 assertThat(chamadasConsolidadas()).isZero();
+                registrarEvidencia(trace, registro, "RESPOSTA_DO_PROVEDOR", "success", sucessoAntes);
+                assertThat(resposta.resultado()).isEqualTo(Resultado.CONCLUIDA);
             } catch (FalhaProvedorIaException falha) {
                 var registro = registro();
-                registrarEvidencia(trace, registro, "FALHA_NORMALIZADA", "error", erroAntes);
                 assertThat(registro).containsEntry("status", "ERRO").containsEntry("error_type", falha.tipo().name());
                 assertThat(chamadas("error") - erroAntes).isEqualTo(1);
+                assertThat(chamadasConsolidadas()).isZero();
+                registrarEvidencia(trace, registro, "FALHA_NORMALIZADA", "error", erroAntes);
                 throw new AssertionError("Chamada real sem resposta de geração. Tipo: " + falha.tipo().name());
             }
         }
@@ -136,5 +143,23 @@ class Sui386OpenAiDemonstracaoIT {
         jdbc.update("INSERT INTO ai_models VALUES (?, ?, 'gpt-4o-mini', 'GPT-4o', NULL, NULL)", MODELO, FERRAMENTA);
         jdbc.update("INSERT INTO authorized_ai_models VALUES (?, ?, ?, 'AUTORIZADO', CURRENT_TIMESTAMP)",
                 EMPRESA, FERRAMENTA, MODELO);
+    }
+
+    static final class BancoIsolado implements ApplicationContextInitializer<ConfigurableApplicationContext> {
+
+        @Override
+        public void initialize(ConfigurableApplicationContext contexto) {
+            var ambiente = contexto.getEnvironment();
+            var url = ambiente.getProperty("spring.datasource.url", "");
+            if (!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?/maestro_sui386")
+                    || diverge(ambiente.getProperty("spring.datasource.hikari.jdbc-url"), url)
+                    || diverge(ambiente.getProperty("spring.flyway.url"), url)) {
+                throw new IllegalStateException("Use um PostgreSQL local com banco maestro_sui386 para a demonstração.");
+            }
+        }
+
+        private static boolean diverge(String configurada, String esperada) {
+            return configurada != null && !configurada.isBlank() && !configurada.equals(esperada);
+        }
     }
 }
