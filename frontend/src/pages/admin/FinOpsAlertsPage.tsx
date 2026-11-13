@@ -11,6 +11,7 @@ import {
   type AlertSeverity, type AlertStatus, type FinOpsAlert,
 } from '../../services/alerts';
 import { useAuthStore } from '../../store/authStore';
+import { firstMonth, useAnalysisFilters } from '../../store/analysisFilters';
 
 const categoryLabel: Record<AlertCategory, string> = {
   ORCAMENTO: 'Orçamento', LICENCA: 'Licença', FATURA_AUSENTE: 'Fatura ausente',
@@ -23,16 +24,6 @@ const emptyPage: AlertPage = {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
-}
-
-function periodValidation(start: string, end: string) {
-  if (!start && !end) return null;
-  if (!start || !end) return 'Informe os períodos inicial e final.';
-  if (start > end) return 'O período inicial deve ser anterior ou igual ao período final.';
-  const [startYear, startMonth] = start.split('-').map(Number);
-  const [endYear, endMonth] = end.split('-').map(Number);
-  const numberOfMonths = (endYear * 12 + endMonth) - (startYear * 12 + startMonth) + 1;
-  return numberOfMonths > 24 ? 'O intervalo máximo para consulta é de 24 meses.' : null;
 }
 
 function AlertDetail({ alertId, onClose, onResolved }: {
@@ -104,8 +95,10 @@ export function FinOpsAlertsPage() {
   const [status, setStatus] = useState<AlertStatus>('ATIVO');
   const [category, setCategory] = useState<AlertCategory | ''>('');
   const [severity, setSeverity] = useState<AlertSeverity | ''>('');
-  const [periodStart, setPeriodStart] = useState('');
-  const [periodEnd, setPeriodEnd] = useState('');
+  const periodEnd = useAnalysisFilters(state => state.referenceMonth);
+  const months = useAnalysisFilters(state => state.months);
+  const departmentId = useAnalysisFilters(state => state.departmentId);
+  const periodStart = firstMonth(periodEnd, months);
   const [page, setPage] = useState(0);
   const [data, setData] = useState<AlertPage>(emptyPage);
   const [loading, setLoading] = useState(true);
@@ -115,11 +108,6 @@ export function FinOpsAlertsPage() {
 
   useEffect(() => setPage(0), [status, category, severity, periodStart, periodEnd]);
   useEffect(() => {
-    if (periodValidation(periodStart, periodEnd)) {
-      setLoading(false);
-      setError(null);
-      return undefined;
-    }
     const controller = new AbortController();
     setLoading(true); setError(null);
     listAlerts({
@@ -134,19 +122,16 @@ export function FinOpsAlertsPage() {
   }, [status, category, severity, periodStart, periodEnd, page, reload]);
 
   if (!user) return null;
-  const periodError = periodValidation(periodStart, periodEnd);
   const totalPages = Math.max(1, data.totalPaginas);
 
   return <AppShell user={user}><section className="mx-auto max-w-[1500px] pb-8">
     <header><p className="text-sm font-semibold text-maestro-teal">FinOps</p><h1 className="mt-1 font-poppins text-3xl font-semibold tracking-tight text-maestro-navy">Alertas financeiros</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Acompanhe desvios de orçamento, licenças e faturas que exigem atenção.</p></header>
     <div className="mt-7 flex border-b border-slate-200" role="tablist" aria-label="Situação dos alertas">{(['ATIVO', 'RESOLVIDO'] as AlertStatus[]).map((item) => <button key={item} role="tab" aria-selected={status === item} onClick={() => setStatus(item)} className={`border-b-2 px-5 py-3 text-sm font-semibold ${status === item ? 'border-maestro-orange text-maestro-navy' : 'border-transparent text-slate-500'}`}>{item === 'ATIVO' ? 'Ativos' : 'Resolvidos'} <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs">{String(item === 'ATIVO' ? data.totaisPorStatus.ativos : data.totaisPorStatus.resolvidos)}</span></button>)}</div>
-    <div className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
+    <div className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2">
       <label className="text-xs font-semibold text-slate-500">Categoria<select aria-label="Categoria" value={category} onChange={(e) => setCategory(e.target.value as AlertCategory | '')} className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"><option value="">Todas</option><option value="ORCAMENTO">Orçamento</option><option value="LICENCA">Licença</option><option value="FATURA_AUSENTE">Fatura ausente</option></select></label>
       <label className="text-xs font-semibold text-slate-500">Severidade<select aria-label="Severidade" value={severity} onChange={(e) => setSeverity(e.target.value as AlertSeverity | '')} className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"><option value="">Todas</option><option value="AVISO">Aviso</option><option value="CRITICO">Crítico</option></select></label>
-      <label className="text-xs font-semibold text-slate-500">Período inicial<input aria-label="Período inicial" type="month" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" /></label>
-      <label className="text-xs font-semibold text-slate-500">Período final<input aria-label="Período final" type="month" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" /></label>
     </div>
-    {periodError && <p role="alert" className="mt-2 text-sm text-red-600">{periodError}</p>}
+    {departmentId && <p className="mt-2 text-xs text-slate-500">Alertas financeiros abrangem toda a empresa; o recorte por departamento não está disponível nesta tela.</p>}
     <div className="mt-5">
       {loading && <div role="status" className="flex min-h-56 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500"><LoaderCircle className="mr-2 animate-spin" size={20} />Carregando alertas…</div>}
       {!loading && error && <div role="alert" className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-red-100 bg-white p-6 text-center"><AlertTriangle className="text-red-500" /><p className="mt-3 text-sm text-slate-600">{error}</p><button onClick={() => setReload((value) => value + 1)} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"><RotateCcw size={16} />Tentar novamente</button></div>}
