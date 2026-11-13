@@ -118,6 +118,10 @@ class OportunidadesRecorrenciaEndpointTests {
         assertThat(oportunidade.path("chamadas").asLong()).isEqualTo(10);
         assertThat(oportunidade.at("/evidencias/registrosConsolidados").asLong()).isEqualTo(3);
         assertThat(oportunidade.at("/proposta/tipo").asString()).isEqualTo("SKILL_CORPORATIVA");
+        assertThat(oportunidade.at("/proposta/acao").asString())
+                .startsWith("Confirme com a equipe se as chamadas têm o mesmo objetivo")
+                .contains("entradas semelhantes", "o mesmo resultado esperado", "Se a tarefa se repetir",
+                        "um modelo reutilizável ou uma Skill", "reúna exemplos e siga observando");
         assertThat(oportunidade.path("justificativa").asString()).contains("10 chamadas elegíveis");
         assertThat(oportunidade.path("limitacoes").size()).isPositive();
 
