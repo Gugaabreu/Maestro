@@ -109,11 +109,14 @@ public class ConsultarOportunidadesRecorrencia {
         return new Oportunidade(resumo.contextoId(), resumo.titulo(), resumo.chamadas(),
                 new Evidencias(contexto.registros()),
                 new Proposta("SKILL_CORPORATIVA",
-                        "Avaliar com a equipe se uma Skill corporativa atende às necessidades desse contexto."),
+                        "Confirme com a equipe se as chamadas têm o mesmo objetivo, entradas semelhantes "
+                                + "e o mesmo resultado esperado. Se a tarefa se repetir, teste um modelo reutilizável "
+                                + "ou uma Skill em pequena escala. Se os usos variarem ou faltarem evidências, "
+                                + "reúna exemplos e siga observando."),
                 "O contexto reuniu %d chamadas elegíveis no período e atingiu o mínimo de %d."
                         .formatted(resumo.chamadas(), MINIMO),
-                List.of("A recorrência descreve o uso associado ao projeto e à aplicação.",
-                        "A atividade e a viabilidade da proposta exigem confirmação pela equipe."));
+                List.of("A contagem mede a frequência de chamadas associadas ao projeto e à aplicação.",
+                        "A equipe precisa confirmar a tarefa e medir eficiência em um piloto."));
     }
 
     public enum Estado { OPORTUNIDADE_DISPONIVEL, NENHUMA_OPORTUNIDADE, DADOS_INSUFICIENTES }

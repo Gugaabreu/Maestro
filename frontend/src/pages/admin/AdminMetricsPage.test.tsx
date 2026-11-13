@@ -30,3 +30,44 @@ it('organiza indicadores reais por decisão e mantém MET-08 fora da nova tela',
   expect(await screen.findByText('Onde precisamos de atenção?')).toBeInTheDocument();
   expect(screen.getAllByText('Eventos de segurança').length).toBeGreaterThan(0);
 });
+
+it('orienta decisões distintas para tokens, orçamento e ocorrências de política', async () => {
+  const fixture = dashboardFixture();
+  const metrics = fixture.metrics.map((metric) => metric.metricId === 'MET-07' && metric.atual
+    ? { ...metric, atual: { ...metric.atual, valor: 92 } } : metric);
+  vi.mocked(dashboards.getAdminDashboard).mockResolvedValue({ ...fixture, metrics });
+  render(<AdminMetricsPage />);
+
+  fireEvent.click(await screen.findByRole('button', { name: /Tokens por chamada/ }));
+  expect(screen.getByText(/Amostre tarefas comparáveis/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Custos e orçamento' }));
+  expect(screen.getByRole('heading', { name: 'Revisar o orçamento com FinOps' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Política e segurança' }));
+  expect(screen.getByRole('heading', { name: 'Revisar as chamadas fora da política' })).toBeInTheDocument();
+  expect(screen.queryByText(/Skill corporativa/i)).not.toBeInTheDocument();
+});
+
+it('distingue uma taxa zero de um resultado inconclusivo', async () => {
+  const fixture = dashboardFixture();
+  const metrics = fixture.metrics.map((metric) => {
+    if (metric.metricId === 'MET-09' && metric.atual) return { ...metric, atual: { ...metric.atual, valor: 0 } };
+    if (metric.metricId === 'MET-10' && metric.atual) {
+      return { ...metric, atual: { ...metric.atual, valor: null, status: 'INCONCLUSIVO' as const,
+        cobertura: { ...metric.atual.cobertura, completa: false, observacao: 'Registros de eventos incompletos.' } } };
+    }
+    return metric;
+  });
+  vi.mocked(dashboards.getAdminDashboard).mockResolvedValue({ ...fixture, metrics });
+  render(<AdminMetricsPage />);
+
+  await screen.findByRole('button', { name: /Tokens por chamada/ });
+  fireEvent.click(screen.getByRole('tab', { name: 'Política e segurança' }));
+  expect(screen.getByRole('heading', { name: 'Manter o acompanhamento da política' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /Eventos de segurança/ }));
+  expect(screen.getByRole('heading', { name: 'Verificar os dados antes de decidir' })).toBeInTheDocument();
+  expect(screen.getByText('Registros de eventos incompletos.')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Fazer a triagem dos eventos de segurança' })).not.toBeInTheDocument();
+});

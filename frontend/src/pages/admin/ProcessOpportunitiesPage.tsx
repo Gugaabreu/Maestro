@@ -4,6 +4,7 @@ import { AppShell } from '../../components/layout/AppShell';
 import { ApiError } from '../../services/api';
 import { getProcessDiagnostic, type ProcessDiagnostic } from '../../services/processOpportunities';
 import { useAuthStore } from '../../store/authStore';
+import { RecurrenceOpportunitiesPanel } from './RecurrenceOpportunitiesPanel';
 
 export function ProcessOpportunitiesPage() {
   const user = useAuthStore(state => state.user);
@@ -26,7 +27,10 @@ function Recommendations() {
   const evidence = diagnostic?.evidencias;
   const available = Boolean(diagnostic?.fonte && evidence && !['SEM_PADRAO_OBSERVADO', 'AMOSTRA_INSUFICIENTE', 'DADOS_INCOMPLETOS', 'INDISPONIVEL'].includes(diagnostic.estado));
   return <>
-    <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Análises / Recomendações do agente</p><h1 className="mt-2 font-poppins text-3xl font-semibold text-maestro-navy">Oportunidades de processo</h1><p className="mt-2 text-sm text-slate-600">Leia o padrão observado, confira as evidências e decida o próximo passo.</p></header>
+    <header className="mb-6"><h1 className="font-poppins text-3xl font-semibold text-maestro-navy">Recomendações do agente</h1><p className="mt-2 text-sm text-slate-600">Confira as evidências de uso e de processos para decidir o próximo passo.</p></header>
+    <RecurrenceOpportunitiesPanel />
+    <h2 className="mb-2 font-poppins text-xl font-semibold text-maestro-navy">Diagnóstico de processos</h2>
+    <p className="mb-4 text-sm text-slate-600">Demonstração com dados sintéticos.</p>
     {data === undefined && <p role="status" className="rounded-2xl bg-white p-8">Carregando diagnóstico…</p>}
     {data === 'error' && <State icon={<TriangleAlert />} title="Não conseguimos carregar as recomendações" description="Tente novamente para consultar o diagnóstico." retry={() => setAttempt(value => value + 1)} />}
     {data === null && <State icon={<FileSearch />} title="Diagnóstico indisponível para esta empresa." description="Ainda não há um diagnóstico disponível neste contexto." />}
