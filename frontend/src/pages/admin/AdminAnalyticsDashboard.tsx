@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure } from '../../hooks/useDashboardQuery';
 import {
-  getAdminDashboard, getAdminDashboardFilterOptions, type DashboardData,
-  type DashboardFilterOption, type MetricSnapshot,
+  getAdminDashboard, type DashboardData, type MetricSnapshot,
 } from '../../services/dashboards';
-import { listDepartments, type DepartmentRecord } from '../../services/departments';
 import { useAuthStore } from '../../store/authStore';
+import { useAnalysisFilters } from '../../store/analysisFilters';
 import { getBudgetSeries, type BudgetMonth } from '../../services/budgetSeries';
 import { getPolicyTokenSeries, type PolicyTokenMonth } from '../../services/policyTokenSeries';
 import { getDepartmentAdoption, type DepartmentAdoption } from '../../services/adoptionDepartments';
 import { getAdoptionHistory, type AdoptionHistory } from '../../services/adoptionHistory';
 import { adoptionBubbleLayout } from './adoptionBubbleLayout';
 import { getModelUsageCost, type ModelUsageCost } from '../../services/modelUsageCost';
+import { TaskOutcomesPanel } from '../../components/analytics/TaskOutcomesPanel';
 
 type MonthPoint = { month: string; calls: MetricSnapshot | null; tokens: MetricSnapshot | null };
 
@@ -240,18 +240,13 @@ function AdoptionDumbbell({ history }: { history: AdoptionHistory }) {
 
 export function AdminAnalyticsDashboard() {
   const user = useAuthStore((state) => state.user);
-  const previousMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
-  const lastCompleteMonth = `${previousMonth.getFullYear()}-${String(previousMonth.getMonth() + 1).padStart(2, '0')}`;
-  const [referenceMonth, setReferenceMonth] = useState(lastCompleteMonth);
-  const [months, setMonths] = useState(6);
-  const [departmentId, setDepartmentId] = useState('');
-  const [toolId, setToolId] = useState('');
-  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
-  const [tools, setTools] = useState<DashboardFilterOption[]>([]);
+  const referenceMonth = useAnalysisFilters(state => state.referenceMonth);
+  const months = useAnalysisFilters(state => state.months);
+  const departmentId = useAnalysisFilters(state => state.departmentId);
+  const toolId = '';
   const [points, setPoints] = useState<MonthPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [filterError, setFilterError] = useState(false);
   const [budget, setBudget] = useState<BudgetMonth[]>([]);
   const [budgetLoading, setBudgetLoading] = useState(true);
   const [budgetError, setBudgetError] = useState(false);
@@ -268,28 +263,6 @@ export function AdminAnalyticsDashboard() {
   const [adoptionHistory, setAdoptionHistory] = useState<AdoptionHistory | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadFilters() {
-      const [options, departmentPages] = await Promise.all([
-        getAdminDashboardFilterOptions(controller.signal),
-        (async () => {
-          const all: DepartmentRecord[] = [];
-          let page = 0; let totalPages = 1;
-          while (page < totalPages) {
-            const result = await listDepartments({ pagina: page, tamanho: 100, ordenarPor: 'nome', crescente: true }, controller.signal);
-            all.push(...result.itens.filter((item) => item.ativo));
-            totalPages = result.totalPaginas; page += 1;
-          }
-          return all;
-        })(),
-      ]);
-      if (!controller.signal.aborted) { setTools(options.tools); setDepartments(departmentPages); }
-    }
-    void loadFilters().catch(() => { if (!controller.signal.aborted) setFilterError(true); });
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -362,13 +335,6 @@ export function AdminAnalyticsDashboard() {
   const failure = error ? dashboardFailure(error) : null;
   return <AppShell user={user}><main className="mx-auto max-w-[1200px] pb-12">
     <header><p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-maestro-teal">Análises / Dashboard</p><h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Os dados em perspectiva.</h1></header>
-    <div className="mt-6 flex flex-wrap gap-3 rounded-2xl bg-white p-4">
-      <label className="text-xs text-slate-600">Até o mês<input aria-label="Mês de referência do dashboard" type="month" max={lastCompleteMonth} value={referenceMonth} onChange={(event) => { if (event.target.value) setReferenceMonth(event.target.value); }} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"/></label>
-      <label className="text-xs text-slate-600">Período<select aria-label="Período do dashboard" value={months} onChange={(event) => setMonths(Number(event.target.value))} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"><option value={3}>3 meses</option><option value={6}>6 meses</option></select></label>
-      <label className="text-xs text-slate-600">Departamento<select aria-label="Departamento do dashboard" value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"><option value="">Toda a empresa</option>{departments.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></label>
-      <label className="text-xs text-slate-600">Ferramenta<select aria-label="Ferramenta do dashboard" value={toolId} onChange={(event) => setToolId(event.target.value)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"><option value="">Todas</option>{tools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      {filterError && <p role="alert" className="self-end text-xs text-rose-700">Não foi possível carregar todas as opções de filtro.</p>}
-    </div>
     <section className="mt-8" aria-labelledby="usage-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">01.</span><h2 id="usage-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Como o uso está mudando?</h2></div>
       {loading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando evolução mensal…</p> : failure ? <div role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">{failure.message}</div> : <div className="grid gap-4 lg:grid-cols-2"><MonthBars points={points} kind="calls"/><MonthBars points={points} kind="tokens"/></div>}
     </section>
@@ -378,11 +344,12 @@ export function AdminAnalyticsDashboard() {
     <section className="mt-9" aria-labelledby="budget-title"><div className="mb-4 flex flex-wrap items-baseline justify-between gap-2"><div className="flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">03.</span><h2 id="budget-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Orçado × executado</h2></div><span className="text-xs text-slate-500">Empresa inteira · filtros de departamento e ferramenta não se aplicam</span></div>
       {budgetLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando orçamento…</p> : budgetError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar o orçamento.</p> : <BudgetChart months={budget}/>}
     </section>
-    <section className="mt-9" aria-labelledby="models-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">04.</span><h2 id="models-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Quais modelos concentram uso e custo?</h2></div>
+    <section className="mt-9" aria-labelledby="models-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">04.</span><h2 id="models-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Quais modelos concentram uso e custo?</h2></div><p className="mb-4 text-xs text-slate-500">Faturamento por modelo disponível apenas para a empresa inteira; o departamento selecionado não altera este gráfico.</p>
       {modelCostsLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando uso e custo por modelo…</p> : modelCostsError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar uso e custo por modelo.</p> : <ModelUsageCostChart models={modelUsageCosts}/>}
     </section>
     <section className="mt-9" aria-labelledby="policy-tokens-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">05.</span><h2 id="policy-tokens-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Tokens em uso fora da política</h2></div>
       {policyLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando tokens…</p> : policyError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar os tokens fora da política.</p> : <PolicyTokensChart months={policyTokens}/>}
     </section>
+    {user.company?.id && <TaskOutcomesPanel companyId={user.company.id} departmentId={departmentId} referenceMonth={referenceMonth} months={months} />}
   </main></AppShell>;
 }

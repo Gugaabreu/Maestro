@@ -1,7 +1,10 @@
 /** Menu lateral responsivo com navegação desktop e drawer modal no mobile. */
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useModalFocus } from '../../hooks/useModalFocus';
+import { listDepartments, type DepartmentRecord } from '../../services/departments';
+import { lastCompleteMonth, useAnalysisFilters } from '../../store/analysisFilters';
 import type { NavigationItem } from './navigation';
 
 interface SidebarProps {
@@ -10,13 +13,14 @@ interface SidebarProps {
   onClose: () => void;
   sectionTitle?: string;
   sectionDescription?: string;
+  analysisCompanyId?: string;
 }
 
-interface SidebarContentProps extends Pick<SidebarProps, 'items' | 'onClose' | 'sectionTitle' | 'sectionDescription'> {
+interface SidebarContentProps extends Pick<SidebarProps, 'items' | 'onClose' | 'sectionTitle' | 'sectionDescription' | 'analysisCompanyId'> {
   showClose: boolean;
 }
 
-function SidebarContent({ items, onClose, sectionTitle, sectionDescription, showClose }: SidebarContentProps) {
+function SidebarContent({ items, onClose, sectionTitle, sectionDescription, analysisCompanyId, showClose }: SidebarContentProps) {
   return (
     <>
       <div className="flex h-20 shrink-0 items-center justify-between border-b border-white/10 px-7">
@@ -53,28 +57,66 @@ function SidebarContent({ items, onClose, sectionTitle, sectionDescription, show
           })}
         </ul>
       </nav>
+      {sectionTitle === 'Análises' && analysisCompanyId && <AnalysisFilterControls companyId={analysisCompanyId} />}
     </>
   );
 }
 
-function MobileSidebar({ items, onClose, sectionTitle, sectionDescription }: Omit<SidebarProps, 'isMobileOpen'>) {
+function AnalysisFilterControls({ companyId }: { companyId: string }) {
+  const referenceMonth = useAnalysisFilters(state => state.referenceMonth);
+  const months = useAnalysisFilters(state => state.months);
+  const departmentId = useAnalysisFilters(state => state.departmentId);
+  const setCompany = useAnalysisFilters(state => state.setCompany);
+  const setReferenceMonth = useAnalysisFilters(state => state.setReferenceMonth);
+  const setMonths = useAnalysisFilters(state => state.setMonths);
+  const setDepartmentId = useAnalysisFilters(state => state.setDepartmentId);
+  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
+  const [error, setError] = useState(false);
+  useEffect(() => { setCompany(companyId); }, [companyId, setCompany]);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const all: DepartmentRecord[] = [];
+      let page = 0; let totalPages = 1;
+      while (page < totalPages) {
+        const result = await listDepartments({ pagina: page, tamanho: 100, ordenarPor: 'nome', crescente: true }, controller.signal);
+        all.push(...result.itens.filter(item => item.ativo));
+        totalPages = result.totalPaginas; page += 1;
+      }
+      if (!controller.signal.aborted) setDepartments(all);
+    }
+    void load().catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [companyId]);
+  const field = 'mt-1 w-full rounded-lg border border-white bg-white px-2 py-2 text-sm text-maestro-navy [color-scheme:light] focus:outline-none focus:ring-2 focus:ring-[#ffbc11]';
+  return <div className="max-h-[48vh] shrink-0 overflow-y-auto border-t border-white/10 px-5 py-4 text-white">
+    <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-[#dce9bd]">Filtros das análises</p>
+    <div className="grid gap-3">
+      <label className="text-xs text-white/70">Até o mês<input aria-label="Até o mês das análises" type="month" max={lastCompleteMonth} value={referenceMonth} onChange={event => { if (event.target.value) setReferenceMonth(event.target.value); }} className={field}/></label>
+      <label className="text-xs text-white/70">Período<select aria-label="Período das análises" value={months} onChange={event => setMonths(Number(event.target.value))} className={field}><option className="text-maestro-navy" value={1}>1 mês</option><option className="text-maestro-navy" value={2}>2 meses</option><option className="text-maestro-navy" value={3}>3 meses</option><option className="text-maestro-navy" value={6}>6 meses</option></select></label>
+      <label className="text-xs text-white/70">Departamento<select aria-label="Departamento das análises" value={departmentId} onChange={event => setDepartmentId(event.target.value)} className={field}><option className="text-maestro-navy" value="">Toda a empresa</option>{departments.map(item => <option className="text-maestro-navy" key={item.id} value={item.id}>{item.nome}</option>)}</select></label>
+    </div>{error && <p className="mt-2 text-xs text-amber-200">Não foi possível carregar os departamentos.</p>}
+  </div>;
+}
+
+function MobileSidebar({ items, onClose, sectionTitle, sectionDescription, analysisCompanyId }: Omit<SidebarProps, 'isMobileOpen'>) {
   const dialogRef = useModalFocus(onClose);
   return (
     <div className="fixed inset-0 z-40 lg:hidden">
       <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-maestro-navy/45" onClick={onClose} />
       <aside ref={dialogRef} role="dialog" aria-modal="true" aria-label="Menu principal" tabIndex={-1} className="absolute inset-y-0 left-0 flex w-72 max-w-[calc(100vw-2rem)] flex-col bg-maestro-navy text-white shadow-2xl">
-        <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} showClose />
+        <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} showClose />
       </aside>
     </div>
   );
 }
 
-export function Sidebar({ items, isMobileOpen, onClose, sectionTitle, sectionDescription }: SidebarProps) {
+export function Sidebar({ items, isMobileOpen, onClose, sectionTitle, sectionDescription, analysisCompanyId }: SidebarProps) {
   return (
     <>
-      {isMobileOpen && <MobileSidebar items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} />}
+      {isMobileOpen && <MobileSidebar items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} />}
       <aside className="hidden w-72 shrink-0 flex-col bg-maestro-navy text-white lg:flex">
-        <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} showClose={false} />
+        <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} showClose={false} />
       </aside>
     </>
   );
