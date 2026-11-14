@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as people from '../../services/people';
@@ -41,7 +42,7 @@ describe('AdminDashboard', () => {
       user: { id: 'PLATFORM-1', name: 'Admin Plataforma', role: 'ADMIN', accessRole: 'PLATFORM_ADMIN', company: null },
     });
 
-    render(<AdminDashboard />);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
 
     const selector = await screen.findByLabelText('Empresa');
     fireEvent.change(selector, { target: { value: 'COMP-2' } });
@@ -71,7 +72,7 @@ describe('AdminDashboard', () => {
       user: { id: 'ADMIN-1', name: 'Admin Empresa', role: 'ADMIN', accessRole: 'TENANT_ADMIN', company: { id: 'COMP-1', name: 'Empresa' } },
     });
 
-    render(<AdminDashboard />);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
 
     expect(await screen.findByText('75%')).toBeInTheDocument();
     expect(screen.getByText('Adoção de IA')).toBeInTheDocument();

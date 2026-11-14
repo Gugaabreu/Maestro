@@ -46,6 +46,30 @@ public class ResultadosTarefasController {
         return resposta(mesResolvido, linhas);
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<ResumoPessoal> consultarMeuResultado(@PathVariable String empresaId,
+            @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth inicio,
+            @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth fim) {
+        validarEmpresa(empresaId);
+        validarPeriodo(inicio, fim);
+        var funcionario = escopo.exigirConsultaUsoPessoal(empresaId).funcionarioId();
+        var tarefas = jdbc.sql("""
+                SELECT t.task_type, t.complexity, t.data_origin, t.work_minutes, t.approved,
+                       EXISTS (SELECT 1 FROM work_task_ai_usage l WHERE l.task_id = t.task_id) AS com_ia
+                FROM work_task_outcomes t
+                WHERE t.company_id = :empresa AND t.employee_id = :funcionario
+                  AND t.completed_at >= :inicio AND t.completed_at < :fim
+                ORDER BY t.completed_at, t.task_id
+                """).param("empresa", empresaId).param("funcionario", funcionario)
+                .param("inicio", inicio.atDay(1).atStartOfDay())
+                .param("fim", fim.plusMonths(1).atDay(1).atStartOfDay())
+                .query((rs, row) -> new TarefaPessoal(rs.getString("task_type"), rs.getString("complexity"),
+                        rs.getString("data_origin"), rs.getInt("work_minutes"), rs.getBoolean("approved"),
+                        rs.getBoolean("com_ia"))).list();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new ResumoPessoal(tarefas.isEmpty() ? "SEM_DADOS" : "DISPONIVEL", tarefas));
+    }
+
     private static void validarEmpresa(String empresaId) {
         if (!FormatoIdentificador.valido(empresaId, 64)) {
             throw new ConsultaMetricasSegurancaInvalidaException("Empresa inválida.");
@@ -96,6 +120,7 @@ public class ResultadosTarefasController {
                 SELECT k.employee_id, COALESCE(NULLIF(a.full_name, ''), k.employee_id) AS nome,
                        k.department_id, k.task_type, k.complexity, k.com_ia, k.data_origin,
                        COUNT(*) AS tarefas, COUNT(*) FILTER (WHERE k.approved) AS aprovadas,
+                       SUM(k.work_minutes) AS minutos_totais,
                        ROUND(AVG(k.work_minutes) FILTER (WHERE k.approved), 1) AS minutos_por_aprovada,
                        CASE WHEN k.com_ia THEN ROUND(AVG(k.tokens) FILTER (WHERE k.approved), 1)
                             ELSE NULL END AS tokens_por_aprovada
@@ -108,7 +133,8 @@ public class ResultadosTarefasController {
                 .query((rs, row) -> new Linha(rs.getString("employee_id"), rs.getString("nome"),
                         rs.getString("department_id"), rs.getString("task_type"), rs.getString("complexity"),
                         rs.getBoolean("com_ia"), rs.getString("data_origin"), rs.getLong("tarefas"),
-                        rs.getLong("aprovadas"), rs.getBigDecimal("minutos_por_aprovada"),
+                        rs.getLong("aprovadas"), rs.getLong("minutos_totais"),
+                        rs.getBigDecimal("minutos_por_aprovada"),
                         rs.getBigDecimal("tokens_por_aprovada"))).list();
         return linhas;
     }
@@ -125,8 +151,11 @@ public class ResultadosTarefasController {
     }
 
     public record Resumo(String mes, String estado, List<Linha> linhas) { }
+    public record ResumoPessoal(String estado, List<TarefaPessoal> tarefas) { }
+    public record TarefaPessoal(String tipoTarefa, String complexidade, String origem,
+                               int minutos, boolean aprovada, boolean comIa) { }
     public record Linha(String colaboradorId, String colaboradorNome, String departamentoId,
                         String tipoTarefa, String complexidade, boolean comIa, String origem,
-                        long tarefas, long aprovadas, BigDecimal minutosPorAprovada,
+                        long tarefas, long aprovadas, long minutosTotais, BigDecimal minutosPorAprovada,
                         BigDecimal tokensPorAprovada) { }
 }

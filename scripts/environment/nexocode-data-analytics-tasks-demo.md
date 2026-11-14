@@ -49,3 +49,15 @@ representa esforço humano informado pelo sistema de trabalho. Esta massa não
 comprova produtividade real nem fornece benefício financeiro para calcular ROI.
 Em produção, o identificador da tarefa deve vir do sistema de origem, e a empresa
 deve validar a regra de associação com as chamadas de IA.
+
+## Visão pessoal do gestor
+
+Para demonstrar a comparação em **Meu uso** do Gerente 007, aplique também
+`manager-personal-tasks-demo.sql` após a carga acima. Ele cria seis tarefas
+sintéticas, três com e três sem IA, vinculando três chamadas de abril de 2026
+que já existem. O departamento da tarefa segue o registro histórico da chamada.
+
+```powershell
+docker compose --env-file backend/.env cp scripts/environment/manager-personal-tasks-demo.sql postgres:/tmp/manager-personal-tasks-demo.sql
+docker compose --env-file backend/.env exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/manager-personal-tasks-demo.sql'
+```
