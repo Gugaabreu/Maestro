@@ -63,15 +63,13 @@ describe('FinOpsAlertsPage', () => {
     );
   });
 
-  it('não consulta a API com período incompleto', async () => {
+  it('consulta o período selecionado nas análises', async () => {
     render(<FinOpsAlertsPage />);
     await screen.findByText('Limite do orçamento');
-    const callsBefore = vi.mocked(alertsService.listAlerts).mock.calls.length;
-
-    fireEvent.change(screen.getByLabelText('Período inicial'), { target: { value: '2026-01' } });
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Informe os períodos inicial e final.');
-    expect(alertsService.listAlerts).toHaveBeenCalledTimes(callsBefore);
+    expect(alertsService.listAlerts).toHaveBeenCalledWith(expect.objectContaining({
+      periodoInicio: expect.stringMatching(/^\d{4}-\d{2}$/),
+      periodoFim: expect.stringMatching(/^\d{4}-\d{2}$/),
+    }), expect.any(AbortSignal));
   });
 
   it('abre o detalhe com causa, evidência e ação recomendada', async () => {

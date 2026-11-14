@@ -8,7 +8,7 @@ import { dashboardFailure } from '../../hooks/useDashboardQuery';
 import { ApiError } from '../../services/api';
 import {
   getAdminDashboard, getAdminDashboardFilterOptions, getPlatformAdminDashboard,
-  getPlatformAdminDashboardFilterOptions, type DashboardFilterOption, type DashboardFilters, type DashboardPeriod,
+  getPlatformAdminDashboardFilterOptions, type DashboardFilterOption, type DashboardFilters,
 } from '../../services/dashboards';
 import { getPeopleCatalogs, type CatalogOption } from '../../services/people';
 import { useAuthStore } from '../../store/authStore';
@@ -153,14 +153,13 @@ function PlatformAdminDashboard() {
 
 export function AdminDashboard() {
   const user = useAuthStore((state) => state.user);
-  const [period, setPeriod] = useState<DashboardPeriod>('MONTHLY');
 
   if (!user) return null;
   if (user.accessRole === 'PLATFORM_ADMIN') return <PlatformAdminDashboard />;
 
   return (
     <AppShell user={user}>
-      <AdminHomeOverview period={period} onPeriodChange={setPeriod} />
+      <AdminHomeOverview />
       {user.company?.id && <AiUsageProfilePanel key={user.id} mode="company-admin" companyId={user.company.id} />}
     </AppShell>
   );

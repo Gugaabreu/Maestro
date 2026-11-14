@@ -9,6 +9,7 @@ import { getMyProfile, profileDisplayName } from '../../services/profile';
 import { endSession } from '../../services/session';
 import { useAuthStore } from '../../store/authStore';
 import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
+import { useAnalysisFilters } from '../../store/analysisFilters';
 import type { AuthenticatedUser } from '../../types/auth';
 import { Header } from './Header';
 import { adminNavigationSections, adminSectionForPath, navigationByRole } from './navigation';
@@ -25,6 +26,7 @@ export function AppShell({ children, user }: AppShellProps) {
   const token = useAuthStore((state) => state.token);
   const updateUser = useAuthStore((state) => state.updateUser);
   const clearPlatformCompany = usePlatformCompanyStore((state) => state.clearCompany);
+  const clearAnalysisFilters = useAnalysisFilters((state) => state.clear);
   const navigate = useNavigate();
   const location = useLocation();
   const adminSection = user.role === 'ADMIN' ? adminSectionForPath(location.pathname) : null;
@@ -58,6 +60,7 @@ export function AppShell({ children, user }: AppShellProps) {
   async function handleLogout() {
     await endSession();
     clearPlatformCompany();
+    clearAnalysisFilters();
     navigate('/login', { replace: true });
   }
 
@@ -67,6 +70,7 @@ export function AppShell({ children, user }: AppShellProps) {
         items={items}
         sectionTitle={adminSection?.label}
         sectionDescription={adminSection?.description}
+        analysisCompanyId={user.accessRole === 'TENANT_ADMIN' && adminSection?.id === 'analytics' ? user.company?.id : undefined}
         isMobileOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
       />
