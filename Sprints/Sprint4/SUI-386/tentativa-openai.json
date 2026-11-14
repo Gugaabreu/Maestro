@@ -1,0 +1,58 @@
+{
+  "baseline": "54758ab4929bd80609cee8910a3a9e81f8792609",
+  "blobGitExecutor": "7520f518e25ba4ae80844783335ed3fec38e952c",
+  "ambiente": "Windows, Java 25, Maven 3.9.12, PostgreSQL 16 em loopback, perfil dev",
+  "eventos": [
+    {
+      "timestamp": "2026-11-11T16:17:51.6848624-03:00",
+      "evento": "ai_gateway_started",
+      "modulo": "gatewayia",
+      "resultado": null
+    },
+    {
+      "timestamp": "2026-11-11T16:17:51.7483216-03:00",
+      "evento": "ai_provider_call_started",
+      "modulo": "openai-adapter",
+      "resultado": null
+    },
+    {
+      "timestamp": "2026-11-11T16:17:52.9148613-03:00",
+      "evento": "ai_provider_call_completed",
+      "modulo": "openai-adapter",
+      "resultado": "error"
+    },
+    {
+      "timestamp": "2026-11-11T16:17:53.1704174-03:00",
+      "evento": "ai_gateway_completed",
+      "modulo": "gatewayia",
+      "resultado": "error"
+    }
+  ],
+  "tentativa": {
+    "traceId": "e652b384-5d22-4675-8ceb-4b37b90a156d",
+    "resultado": "FALHA_NORMALIZADA",
+    "modeloSolicitado": "gpt-4o-mini",
+    "timeout": "PT30S",
+    "tentativasMaximas": 1,
+    "maxOutputTokens": 16,
+    "metadado": {
+      "usage_metadata_id": "aecc45d7-163b-48ff-a86c-f6d9dbae1527",
+      "occurred_at": "2026-11-11T19:17:52.915Z",
+      "company_id": "SUI386-C01",
+      "user_id": "SUI386-E01",
+      "provider": "openai",
+      "model": "gpt-4o-mini",
+      "input_tokens": null,
+      "output_tokens": null,
+      "cost_usd": null,
+      "latency_ms": 1234.174,
+      "status": "ERRO",
+      "error_type": "AUTENTICACAO",
+      "error_code": "invalid_api_key",
+      "risk_category": "BAIXO",
+      "external_request_id": "req_ad941f6b0c554427bc78707a7aaa7d26"
+    },
+    "deltaChamadasOperacionais": 1.0,
+    "registrosNoHistoricoConsolidado": 0
+  }
+}
