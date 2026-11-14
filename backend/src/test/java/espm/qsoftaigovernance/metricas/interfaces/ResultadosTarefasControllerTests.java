@@ -17,6 +17,36 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ResultadosTarefasControllerTests {
 
     @Test
+    void consultaPessoalRetornaSomenteTarefasDaIdentidadeAutenticada() {
+        var banco = novoBanco();
+        banco.jdbc().update("""
+                INSERT INTO work_task_outcomes VALUES
+                  ('T1', 'EMP', 'DEP', 'E1', 'RELATORIO', 'SIMPLES', TIMESTAMP '2026-04-10 10:00:00', 80, TRUE, 'INTEGRACAO'),
+                  ('T2', 'EMP', 'DEP', 'E1', 'RELATORIO', 'SIMPLES', TIMESTAMP '2026-04-11 10:00:00', 50, TRUE, 'INTEGRACAO'),
+                  ('T3', 'EMP', 'DEP', 'E2', 'RELATORIO', 'SIMPLES', TIMESTAMP '2026-04-12 10:00:00', 20, TRUE, 'INTEGRACAO')
+                """);
+        banco.jdbc().update("INSERT INTO work_task_ai_usage VALUES ('T2', 'U1')");
+        var pessoal = new ResultadosTarefasController(JdbcClient.create(banco.jdbc().getDataSource()),
+                new EscopoEmpresaUseCase() {
+                    @Override public void exigirAcesso(String empresaId) { }
+                    @Override public ContextoUsoPessoal exigirConsultaUsoPessoal(String empresaId) {
+                        if (!"EMP".equals(empresaId)) throw new AcessoEmpresaNegadoException();
+                        return new ContextoUsoPessoal("E1", "DEP");
+                    }
+                });
+
+        var resultado = pessoal.consultarMeuResultado("EMP", YearMonth.of(2026, 4), YearMonth.of(2026, 4)).getBody();
+        assertThat(resultado).isNotNull();
+        assertThat(resultado.tarefas()).hasSize(2);
+        assertThat(resultado.tarefas()).extracting(ResultadosTarefasController.TarefaPessoal::minutos)
+                .containsExactly(80, 50);
+        assertThat(resultado.tarefas()).extracting(ResultadosTarefasController.TarefaPessoal::comIa)
+                .containsExactly(false, true);
+        assertThatThrownBy(() -> pessoal.consultarMeuResultado("OUTRA", YearMonth.of(2026, 4), YearMonth.of(2026, 4)))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
     void agregaResultadosComESemIaNoPeriodoSolicitado() {
         var banco = novoBanco();
         banco.jdbc().update("INSERT INTO auth_users VALUES ('EMP', 'E1', 'Ana')");

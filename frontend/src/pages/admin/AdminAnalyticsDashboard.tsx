@@ -9,7 +9,6 @@ import { useAnalysisFilters } from '../../store/analysisFilters';
 import { getBudgetSeries, type BudgetMonth } from '../../services/budgetSeries';
 import { getPolicyTokenSeries, type PolicyTokenMonth } from '../../services/policyTokenSeries';
 import { getDepartmentAdoption, type DepartmentAdoption } from '../../services/adoptionDepartments';
-import { getAdoptionHistory, type AdoptionHistory } from '../../services/adoptionHistory';
 import { adoptionBubbleLayout } from './adoptionBubbleLayout';
 import { getModelUsageCost, type ModelUsageCost } from '../../services/modelUsageCost';
 import { TaskOutcomesPanel } from '../../components/analytics/TaskOutcomesPanel';
@@ -211,30 +210,7 @@ function AdoptionBubbles({ departments }: { departments: DepartmentAdoption[] })
         <div className="border-t border-dashed border-slate-200 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pessoas por departamento</p>{ordered.map((item, index) => <div key={item.departamentoId} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-xs"><span className="flex min-w-0 items-center gap-2 font-semibold text-maestro-navy"><i className="h-2.5 w-2.5 shrink-0 rounded-full border border-maestro-navy/15" style={{ backgroundColor: ['#dce9bd', '#d2eee8', '#fff0c3', '#e9e5d7', '#d8e8e4'][index % 5] }}/><span className="truncate">{item.departamentoNome}</span></span><span className="whitespace-nowrap tabular-nums text-slate-500">{item.colaboradoresComUso} de {item.colaboradoresAtivos}</span></div>)}</div>
       </div>
     </>}
-    <p className="mt-4 text-xs text-slate-500">A base de colaboradores é o estado atual do cadastro. A comparação histórica exige que o vínculo ao departamento esteja registrado durante os dois períodos.</p>
-  </div>;
-}
-
-function AdoptionDumbbell({ history }: { history: AdoptionHistory }) {
-  const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-  if (!history.historicoDisponivel) return <div className="rounded-2xl bg-white p-6 text-sm text-slate-600" role="status">
-    <p className="font-semibold text-maestro-navy">Histórico ainda indisponível para estes períodos.</p>
-    <p className="mt-2">O registro de vínculos começou em {new Date(history.inicioHistoricoConfiavel).toLocaleDateString('pt-BR')}. A comparação ficará disponível quando os dois períodos selecionados estiverem inteiramente cobertos por esse registro.</p>
-  </div>;
-  return <div className="rounded-2xl bg-white p-5 sm:p-6">
-    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"><span>Período anterior: {new Date(history.inicioAnterior).toLocaleDateString('pt-BR')} a {new Date(new Date(history.inicioAtual).getTime() - 86400000).toLocaleDateString('pt-BR')}</span><span>Período escolhido: {new Date(history.inicioAtual).toLocaleDateString('pt-BR')} a {new Date(new Date(history.fimAtual).getTime() - 86400000).toLocaleDateString('pt-BR')}</span></div>
-    <div className="mt-5 flex gap-5 text-xs"><span className="flex items-center gap-2"><i className="h-3 w-3 rounded-full bg-slate-400"/>Anterior</span><span className="flex items-center gap-2"><i className="h-3 w-3 rounded-full bg-maestro-teal"/>Escolhido</span></div>
-    <div className="mt-6 space-y-6">{history.departamentos.map((item) => <div key={item.departamentoId}>
-      <div className="flex flex-wrap justify-between gap-2 text-xs"><strong className="text-maestro-navy">{item.departamentoNome}</strong><span className="tabular-nums text-slate-500">{item.percentualAnterior === null ? '—' : `${percent.format(item.percentualAnterior)}%`} → {item.percentualAtual === null ? '—' : `${percent.format(item.percentualAtual)}%`}</span></div>
-      <div className="relative mt-3 h-6 border-x border-slate-200 bg-slate-50" role="img" aria-label={`${item.departamentoNome}: anterior ${item.percentualAnterior === null ? 'inconclusivo' : `${item.percentualAnterior}%`}, escolhido ${item.percentualAtual === null ? 'inconclusivo' : `${item.percentualAtual}%`}`}>
-        <div className="absolute inset-x-0 top-1/2 border-t border-slate-200"/>
-        {item.percentualAnterior !== null && item.percentualAtual !== null && <div className="absolute top-1/2 border-t-[3px] border-maestro-teal" style={{ left: `${Math.min(item.percentualAnterior, item.percentualAtual)}%`, width: `${Math.abs(item.percentualAtual - item.percentualAnterior)}%` }} />}
-        {item.percentualAnterior !== null && <i className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-slate-400 shadow-sm" style={{ left: `${item.percentualAnterior}%` }} />}
-        {item.percentualAtual !== null && <i className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-maestro-teal shadow-sm" style={{ left: `${item.percentualAtual}%` }} />}
-      </div>
-    </div>)}</div>
-    <div className="mt-3 flex justify-between text-[11px] text-slate-400"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
-    <p className="mt-5 text-xs text-slate-500">Cada período considera os colaboradores ativos e vinculados ao departamento no seu último dia. — indica departamento sem colaboradores ativos.</p>
+    <p className="mt-4 text-xs text-slate-500">A base de colaboradores é o estado atual do cadastro.</p>
   </div>;
 }
 
@@ -259,10 +235,6 @@ export function AdminAnalyticsDashboard() {
   const [adoption, setAdoption] = useState<DepartmentAdoption[]>([]);
   const [adoptionLoading, setAdoptionLoading] = useState(true);
   const [adoptionError, setAdoptionError] = useState(false);
-  const [adoptionView, setAdoptionView] = useState<'current' | 'history'>('current');
-  const [adoptionHistory, setAdoptionHistory] = useState<AdoptionHistory | null>(null);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyError, setHistoryError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -309,17 +281,6 @@ export function AdminAnalyticsDashboard() {
   }, [user?.company?.id, referenceMonth, months, departmentId, toolId]);
 
   useEffect(() => {
-    if (!user?.company?.id || adoptionView !== 'history') return;
-    const controller = new AbortController();
-    setHistoryLoading(true); setHistoryError(false); setAdoptionHistory(null);
-    void getAdoptionHistory(user.company.id, referenceMonth, months, departmentId, toolId, controller.signal)
-      .then((result) => { if (!controller.signal.aborted) setAdoptionHistory(result); })
-      .catch(() => { if (!controller.signal.aborted) setHistoryError(true); })
-      .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
-    return () => controller.abort();
-  }, [user?.company?.id, referenceMonth, months, departmentId, toolId, adoptionView]);
-
-  useEffect(() => {
     if (!user?.company?.id) return;
     const controller = new AbortController();
     setAdoptionLoading(true); setAdoptionError(false); setAdoption([]);
@@ -338,8 +299,8 @@ export function AdminAnalyticsDashboard() {
     <section className="mt-8" aria-labelledby="usage-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">01.</span><h2 id="usage-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Como o uso está mudando?</h2></div>
       {loading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando evolução mensal…</p> : failure ? <div role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">{failure.message}</div> : <div className="grid gap-4 lg:grid-cols-2"><MonthBars points={points} kind="calls"/><MonthBars points={points} kind="tokens"/></div>}
     </section>
-    <section className="mt-9" aria-labelledby="adoption-title"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">02.</span><h2 id="adoption-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Quem está usando IA?</h2></div><div className="flex rounded-lg bg-white p-1 text-xs" role="tablist" aria-label="Visão de adoção"><button type="button" role="tab" aria-selected={adoptionView === 'current'} onClick={() => setAdoptionView('current')} className={`rounded-md px-3 py-2 ${adoptionView === 'current' ? 'bg-maestro-navy text-white' : 'text-slate-600'}`}>Atual</button><button type="button" role="tab" aria-selected={adoptionView === 'history'} onClick={() => setAdoptionView('history')} className={`rounded-md px-3 py-2 ${adoptionView === 'history' ? 'bg-maestro-navy text-white' : 'text-slate-600'}`}>Histórica</button></div></div>
-      {adoptionView === 'current' ? adoptionLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando adoção por departamento…</p> : adoptionError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar a adoção por departamento.</p> : <AdoptionBubbles departments={adoption}/> : historyLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando histórico de adoção…</p> : historyError || !adoptionHistory ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar o histórico de adoção.</p> : <AdoptionDumbbell history={adoptionHistory}/>}
+    <section className="mt-9" aria-labelledby="adoption-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">02.</span><h2 id="adoption-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Quem está usando IA?</h2></div>
+      {adoptionLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando adoção por departamento…</p> : adoptionError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar a adoção por departamento.</p> : <AdoptionBubbles departments={adoption}/>}
     </section>
     <section className="mt-9" aria-labelledby="budget-title"><div className="mb-4 flex flex-wrap items-baseline justify-between gap-2"><div className="flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">03.</span><h2 id="budget-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Orçado × executado</h2></div><span className="text-xs text-slate-500">Empresa inteira · filtros de departamento e ferramenta não se aplicam</span></div>
       {budgetLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando orçamento…</p> : budgetError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar o orçamento.</p> : <BudgetChart months={budget}/>}
