@@ -32,6 +32,14 @@ tempo observado no grupo com IA. Se um grupo não tiver aprovações, ou as
 origens forem misturadas, a comparação fica indisponível. O resultado é
 observacional, sem atribuição causal à IA.
 
+`GET /api/v1/empresas/{empresaId}/resultados-tarefas/me?inicio=YYYY-MM&fim=YYYY-MM`
+atende colaboradores e gestores. O colaborador é determinado pela sessão,
+sem parâmetro de identidade enviado pelo navegador. A consulta devolve somente
+as próprias tarefas no período (até 12 meses): tipo, complexidade, origem,
+minutos, aprovação e vínculo com IA. A interface compara a mediana dos minutos
+das entregas aprovadas do mesmo tipo, complexidade e origem, indicando as
+contagens e a limitação observacional. Sem tarefas, retorna `SEM_DADOS`.
+
 A contagem
 de tarefas e aprovadas informa a cobertura de cada média. O contrato não
 fornece nota individual de produtividade nem benefício financeiro. A fixture

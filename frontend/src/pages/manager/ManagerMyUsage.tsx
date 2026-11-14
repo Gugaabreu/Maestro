@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, Activity, Layers3, CheckCircle2 } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
+import { PersonalTaskTimePanel } from '../../components/analytics/PersonalTaskTimePanel';
 import { getCollaboratorHourlyTokens, type HourlyTokens } from '../../services/collaboratorHourlyTokens';
 import { getCollaboratorMonthlyCalls } from '../../services/collaboratorMonthlyCalls';
 import { getCollaboratorToolModelUsage } from '../../services/collaboratorToolModelUsage';
@@ -122,5 +123,6 @@ export function ManagerMyUsage() {
         {chartFailures.includes('chamadas') ? <p className="mt-5 rounded-xl bg-white p-5 text-sm text-rose-700">Não foi possível carregar chamadas por mês.</p> : <ManagerMonthlyCalls months={monthlyCalls} audience="pessoais"/>}
       </section>
     </>}
+    {companyId && <PersonalTaskTimePanel companyId={companyId} startMonth={currentRange.inicio} endMonth={chartEnd} />}
   </main></AppShell>;
 }

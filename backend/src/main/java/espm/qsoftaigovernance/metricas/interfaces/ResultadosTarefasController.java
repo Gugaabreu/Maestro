@@ -46,6 +46,30 @@ public class ResultadosTarefasController {
         return resposta(mesResolvido, linhas);
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<ResumoPessoal> consultarMeuResultado(@PathVariable String empresaId,
+            @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth inicio,
+            @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth fim) {
+        validarEmpresa(empresaId);
+        validarPeriodo(inicio, fim);
+        var funcionario = escopo.exigirConsultaUsoPessoal(empresaId).funcionarioId();
+        var tarefas = jdbc.sql("""
+                SELECT t.task_type, t.complexity, t.data_origin, t.work_minutes, t.approved,
+                       EXISTS (SELECT 1 FROM work_task_ai_usage l WHERE l.task_id = t.task_id) AS com_ia
+                FROM work_task_outcomes t
+                WHERE t.company_id = :empresa AND t.employee_id = :funcionario
+                  AND t.completed_at >= :inicio AND t.completed_at < :fim
+                ORDER BY t.completed_at, t.task_id
+                """).param("empresa", empresaId).param("funcionario", funcionario)
+                .param("inicio", inicio.atDay(1).atStartOfDay())
+                .param("fim", fim.plusMonths(1).atDay(1).atStartOfDay())
+                .query((rs, row) -> new TarefaPessoal(rs.getString("task_type"), rs.getString("complexity"),
+                        rs.getString("data_origin"), rs.getInt("work_minutes"), rs.getBoolean("approved"),
+                        rs.getBoolean("com_ia"))).list();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new ResumoPessoal(tarefas.isEmpty() ? "SEM_DADOS" : "DISPONIVEL", tarefas));
+    }
+
     private static void validarEmpresa(String empresaId) {
         if (!FormatoIdentificador.valido(empresaId, 64)) {
             throw new ConsultaMetricasSegurancaInvalidaException("Empresa inválida.");
@@ -127,6 +151,9 @@ public class ResultadosTarefasController {
     }
 
     public record Resumo(String mes, String estado, List<Linha> linhas) { }
+    public record ResumoPessoal(String estado, List<TarefaPessoal> tarefas) { }
+    public record TarefaPessoal(String tipoTarefa, String complexidade, String origem,
+                               int minutos, boolean aprovada, boolean comIa) { }
     public record Linha(String colaboradorId, String colaboradorNome, String departamentoId,
                         String tipoTarefa, String complexidade, boolean comIa, String origem,
                         long tarefas, long aprovadas, long minutosTotais, BigDecimal minutosPorAprovada,
