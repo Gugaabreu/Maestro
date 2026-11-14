@@ -30,6 +30,7 @@ describe('ManagerDashboard', () => {
       user: {
         id: 'MANAGER-1', name: 'Gestor', role: 'MANAGER', accessRole: 'MANAGER',
         company: { id: 'COMP-1', name: 'Empresa' },
+        department: { id: 'DEP-1', name: 'Dados e Analytics' },
       },
     });
   });
@@ -38,6 +39,8 @@ describe('ManagerDashboard', () => {
     render(<ManagerDashboard />);
 
     expect(await screen.findByRole('heading', { name: 'Segurança e utilidade' })).toBeInTheDocument();
+    expect(screen.getByText('O departamento Dados e Analytics em perspectiva')).toBeInTheDocument();
+    expect(screen.getByText(/Os indicadores abaixo representam o departamento/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Indicadores da equipe' })).toHaveTextContent('Tokens estimados');
     expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'MONTHLY' }, expect.any(AbortSignal));
     expect(screen.queryByLabelText('Departamento')).not.toBeInTheDocument();

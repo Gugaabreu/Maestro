@@ -44,8 +44,13 @@ class ResultadosTarefasControllerTests {
         assertThat(comIa.colaboradorNome()).isEqualTo("Ana");
         assertThat(comIa.tarefas()).isOne();
         assertThat(comIa.aprovadas()).isOne();
+        assertThat(comIa.minutosTotais()).isEqualTo(30);
         assertThat(comIa.minutosPorAprovada()).isEqualByComparingTo("30.0");
         assertThat(comIa.tokensPorAprovada()).isEqualByComparingTo("150.0");
+        var semIa = resposta.linhas().stream().filter(linha -> !linha.comIa()).findFirst().orElseThrow();
+        assertThat(semIa.tarefas()).isEqualTo(2);
+        assertThat(semIa.aprovadas()).isOne();
+        assertThat(semIa.minutosTotais()).isEqualTo(70);
     }
 
     @Test

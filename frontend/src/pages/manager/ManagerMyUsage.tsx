@@ -52,7 +52,7 @@ function deltaText(current: number | null, previous: number | null, id: string) 
   const delta = current - previous;
   if (Math.abs(delta) < 0.05) return { text: 'Sem mudança em relação ao período anterior', direction: 'same' as const };
   const amount = id === 'MET-01' ? integer.format(Math.abs(delta)) : exact.format(Math.abs(delta));
-  return { text: `${delta > 0 ? '+' : '−'}${amount}${id === 'MET-04' ? ' p.p.' : ''} em relação ao período anterior`, direction: delta > 0 ? 'up' as const : 'down' as const };
+  return { text: `${delta > 0 ? '+' : '−'}${amount}${id === 'MET-04' ? Math.abs(delta) === 1 ? ' ponto percentual' : ' pontos percentuais' : ''} em relação ao período anterior`, direction: delta > 0 ? 'up' as const : 'down' as const };
 }
 
 export function ManagerMyUsage() {

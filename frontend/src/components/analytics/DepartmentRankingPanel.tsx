@@ -4,11 +4,12 @@ import { ApiError } from '../../services/api';
 import { listDepartments, type DepartmentRecord } from '../../services/departments';
 import { getCompanyAdminRanking, getManagerRanking, type DepartmentRanking } from '../../services/ranking';
 import type { DashboardPeriod } from '../../services/dashboards';
+import { rankingDisplayScore } from './rankingDisplayScore';
 
 const RANKING_METRIC_LABELS: Record<string, string> = {
   'MET-03': 'Tokens por chamada',
   'MET-04': 'Taxa de sucesso',
-  'MET-09': 'Uso fora de política',
+  'MET-09': 'Chamadas fora das regras de uso',
 };
 
 const RANKING_WEIGHT_KEYS = {
@@ -152,10 +153,11 @@ export function DepartmentRankingPanel({ mode, period, departmentId: controlledD
             {top.map((person) => (
               <li key={person.funcionarioId} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="flex items-center gap-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-50 text-sm font-bold text-amber-700">{person.posicao}</span><span className="text-sm font-semibold text-maestro-navy">{person.nome ?? person.funcionarioId}</span></div>
-                <span className="text-xs tabular-nums text-slate-500">Pontuação {person.pontuacaoFinal?.toFixed(3)}</span>
+                <span className="text-xs tabular-nums text-slate-500">Índice relativo {rankingDisplayScore(ranking, person.pontuacaoFinal) ?? '—'} / 100</span>
               </li>
             ))}
           </ol> : <p role="status" className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Ainda não há colaboradores elegíveis para o ranking neste período.</p>}
+          {top.length > 0 && <p className="mt-2 text-xs text-slate-500">Escala relativa ao departamento e período; não mede produtividade. “—” indica pontuações iguais.</p>}
           {insufficient > 0 && <p className="mt-3 text-xs text-slate-500">{insufficient} colaborador(es) não aparecem no ranking por falta de dados completos em MET-03, MET-04 ou MET-09.</p>}
           {eligible.length === 1 && <p className="mt-2 text-xs text-slate-500">Este é o único colaborador elegível no departamento neste período.</p>}
         </> : !rankingError && !departmentsError && <p role="status" className="mt-4 text-sm text-slate-500">Selecione um departamento para ver o ranking.</p>}

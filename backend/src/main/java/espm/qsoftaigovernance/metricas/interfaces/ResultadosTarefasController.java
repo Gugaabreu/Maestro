@@ -96,6 +96,7 @@ public class ResultadosTarefasController {
                 SELECT k.employee_id, COALESCE(NULLIF(a.full_name, ''), k.employee_id) AS nome,
                        k.department_id, k.task_type, k.complexity, k.com_ia, k.data_origin,
                        COUNT(*) AS tarefas, COUNT(*) FILTER (WHERE k.approved) AS aprovadas,
+                       SUM(k.work_minutes) AS minutos_totais,
                        ROUND(AVG(k.work_minutes) FILTER (WHERE k.approved), 1) AS minutos_por_aprovada,
                        CASE WHEN k.com_ia THEN ROUND(AVG(k.tokens) FILTER (WHERE k.approved), 1)
                             ELSE NULL END AS tokens_por_aprovada
@@ -108,7 +109,8 @@ public class ResultadosTarefasController {
                 .query((rs, row) -> new Linha(rs.getString("employee_id"), rs.getString("nome"),
                         rs.getString("department_id"), rs.getString("task_type"), rs.getString("complexity"),
                         rs.getBoolean("com_ia"), rs.getString("data_origin"), rs.getLong("tarefas"),
-                        rs.getLong("aprovadas"), rs.getBigDecimal("minutos_por_aprovada"),
+                        rs.getLong("aprovadas"), rs.getLong("minutos_totais"),
+                        rs.getBigDecimal("minutos_por_aprovada"),
                         rs.getBigDecimal("tokens_por_aprovada"))).list();
         return linhas;
     }
@@ -127,6 +129,6 @@ public class ResultadosTarefasController {
     public record Resumo(String mes, String estado, List<Linha> linhas) { }
     public record Linha(String colaboradorId, String colaboradorNome, String departamentoId,
                         String tipoTarefa, String complexidade, boolean comIa, String origem,
-                        long tarefas, long aprovadas, BigDecimal minutosPorAprovada,
+                        long tarefas, long aprovadas, long minutosTotais, BigDecimal minutosPorAprovada,
                         BigDecimal tokensPorAprovada) { }
 }

@@ -108,7 +108,7 @@ function BudgetChart({ months }: { months: BudgetMonth[] }) {
         {months.map((month, index) => month.orcadoUsd === null ? null : <circle key={month.mes} cx={x(index)} cy={y(month.orcadoUsd)} r="4" fill="#002f2e" stroke="white" strokeWidth="2"><title>{month.mes}: orçado {money.format(month.orcadoUsd)}</title></circle>)}
       </svg>
     </div>
-    <p className="mt-4 text-xs text-slate-500">Valores em USD para toda a empresa. — indica mês sem orçamento cadastrado ou faturamento conclusivo.</p>
+    <p className="mt-4 text-xs text-slate-500">Valores em USD para toda a empresa. “—” indica mês sem orçamento cadastrado ou faturamento conclusivo.</p>
   </div>;
 }
 
@@ -121,21 +121,21 @@ function PolicyTokensChart({ months }: { months: PolicyTokenMonth[] }) {
   const x = (index: number) => left + (index + 0.5) * (right - left) / months.length;
   const y = (value: number) => bottom - value / ceiling * (bottom - top);
   return <div className="rounded-2xl bg-white p-5 sm:p-6">
-    <p className="text-sm text-slate-600">Volume de tokens em registros classificados fora da política, mês a mês.</p>
+    <p className="text-sm text-slate-600">Volume de tokens em chamadas classificadas fora das regras de uso, mês a mês.</p>
     <div className="mt-5 overflow-x-auto"><svg className="h-auto min-w-[640px] w-full" viewBox="0 0 1000 280" role="img" aria-label={months.map((month) => `${month.mes}: ${month.tokensForaPolitica === null ? 'inconclusivo' : `${exact.format(month.tokensForaPolitica)} tokens`}`).join('; ')}>
       <text x="0" y="14" fill="#64748b" fontSize="12">Tokens</text>
       {[0, 1, 2, 3, 4].map((tick) => { const value = ceiling * tick / 4; return <g key={tick}><line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'} strokeDasharray={tick === 0 ? undefined : '4 5'}/><text x={left - 12} y={y(value) + 4} textAnchor="end" fill="#64748b" fontSize="12">{format.format(value)}</text></g>; })}
       <line x1={left} x2={left} y1={top} y2={bottom} stroke="#94a3b8"/>
       {months.map((month, index) => <g key={month.mes}>
         {month.tokensForaPolitica === null ? <text x={x(index)} y={bottom - 12} textAnchor="middle" fill="#94a3b8" fontSize="16">—</text> : <>
-          <rect x={x(index) - 26} y={y(month.tokensForaPolitica)} width="52" height={bottom - y(month.tokensForaPolitica)} rx="5" fill="#ff3d00"><title>{month.mes}: {exact.format(month.tokensForaPolitica)} tokens fora da política</title></rect>
+          <rect x={x(index) - 26} y={y(month.tokensForaPolitica)} width="52" height={bottom - y(month.tokensForaPolitica)} rx="5" fill="#ff3d00"><title>{month.mes}: {exact.format(month.tokensForaPolitica)} tokens em chamadas fora das regras de uso</title></rect>
           <text x={x(index)} y={Math.max(18, y(month.tokensForaPolitica) - 9)} textAnchor="middle" fill="#002f2e" fontSize="12" fontWeight="600">{format.format(month.tokensForaPolitica)}</text>
         </>}
         <text x={x(index)} y="263" textAnchor="middle" fill="#64748b" fontSize="13">{new Date(`${month.mes}-01T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace('.', '')}</text>
       </g>)}
     </svg></div>
-    {months.some((month) => !month.classificacaoCompleta && month.chamadas > 0) && <p className="mt-2 text-xs text-[#a6421d]">A classificação de política tem cobertura parcial em pelo menos um mês; usos sem aprovação são tratados como fora da política.</p>}
-    <p className="mt-2 text-xs text-slate-500">— indica ausência de chamadas ou tokens incompletos em usos fora da política.</p>
+    {months.some((month) => !month.classificacaoCompleta && month.chamadas > 0) && <p className="mt-2 text-xs text-[#a6421d]">A classificação das regras de uso tem cobertura parcial em pelo menos um mês; usos sem aprovação são tratados como fora das regras.</p>}
+    <p className="mt-2 text-xs text-slate-500">“—” indica ausência de chamadas ou tokens incompletos em usos fora das regras.</p>
   </div>;
 }
 
@@ -211,7 +211,7 @@ function AdoptionBubbles({ departments }: { departments: DepartmentAdoption[] })
         <div className="border-t border-dashed border-slate-200 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pessoas por departamento</p>{ordered.map((item, index) => <div key={item.departamentoId} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-xs"><span className="flex min-w-0 items-center gap-2 font-semibold text-maestro-navy"><i className="h-2.5 w-2.5 shrink-0 rounded-full border border-maestro-navy/15" style={{ backgroundColor: ['#dce9bd', '#d2eee8', '#fff0c3', '#e9e5d7', '#d8e8e4'][index % 5] }}/><span className="truncate">{item.departamentoNome}</span></span><span className="whitespace-nowrap tabular-nums text-slate-500">{item.colaboradoresComUso} de {item.colaboradoresAtivos}</span></div>)}</div>
       </div>
     </>}
-    <p className="mt-4 text-xs text-slate-500">A base de colaboradores é o estado atual do cadastro. Use a visão histórica para comparar períodos com vínculos registrados.</p>
+    <p className="mt-4 text-xs text-slate-500">A base de colaboradores é o estado atual do cadastro. A comparação histórica exige que o vínculo ao departamento esteja registrado durante os dois períodos.</p>
   </div>;
 }
 
@@ -347,8 +347,8 @@ export function AdminAnalyticsDashboard() {
     <section className="mt-9" aria-labelledby="models-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">04.</span><h2 id="models-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Quais modelos concentram uso e custo?</h2></div><p className="mb-4 text-xs text-slate-500">Faturamento por modelo disponível apenas para a empresa inteira; o departamento selecionado não altera este gráfico.</p>
       {modelCostsLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando uso e custo por modelo…</p> : modelCostsError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar uso e custo por modelo.</p> : <ModelUsageCostChart models={modelUsageCosts}/>}
     </section>
-    <section className="mt-9" aria-labelledby="policy-tokens-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">05.</span><h2 id="policy-tokens-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Tokens em uso fora da política</h2></div>
-      {policyLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando tokens…</p> : policyError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar os tokens fora da política.</p> : <PolicyTokensChart months={policyTokens}/>}
+    <section className="mt-9" aria-labelledby="policy-tokens-title"><div className="mb-4 flex items-baseline gap-3"><span className="font-poppins text-2xl font-semibold text-slate-300">05.</span><h2 id="policy-tokens-title" className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">Tokens em chamadas fora das regras de uso</h2></div>
+      {policyLoading ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando tokens…</p> : policyError ? <p role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar os tokens em chamadas fora das regras de uso.</p> : <PolicyTokensChart months={policyTokens}/>}
     </section>
     {user.company?.id && <TaskOutcomesPanel companyId={user.company.id} departmentId={departmentId} referenceMonth={referenceMonth} months={months} />}
   </main></AppShell>;

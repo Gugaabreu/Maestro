@@ -31,13 +31,11 @@ export function AppShell({ children, user }: AppShellProps) {
   const location = useLocation();
   const adminSection = user.role === 'ADMIN' ? adminSectionForPath(location.pathname) : null;
   const items = (adminSection?.items ?? navigationByRole[user.role]).filter((item) =>
-    (item.to !== '/admin/alertas-finops' || user.accessRole === 'TENANT_ADMIN')
-    && (item.to !== '/admin/metricas' || user.accessRole === 'TENANT_ADMIN')
+    (item.to !== '/admin/metricas' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/dashboard' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/oportunidades-processos' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/pesos-ranking' || user.accessRole === 'TENANT_ADMIN')
-    && (item.to !== '/admin/empresas' || user.accessRole === 'PLATFORM_ADMIN')
-    && (item.to !== '/admin/importacoes' || user.accessRole !== 'PLATFORM_ADMIN'),
+    && (item.to !== '/admin/empresas' || user.accessRole === 'PLATFORM_ADMIN'),
   );
 
   useEffect(() => {
@@ -49,6 +47,9 @@ export function AppShell({ children, user }: AppShellProps) {
         avatarDataUrl: profile.avatarDataUrl,
         company: profile.empresaId
           ? { id: profile.empresaId, name: profile.empresaNome ?? profile.empresaId }
+          : null,
+        department: profile.departamentoId
+          ? { id: profile.departamentoId, name: profile.departamentoNome ?? profile.departamentoId }
           : null,
       });
     }).catch(() => {

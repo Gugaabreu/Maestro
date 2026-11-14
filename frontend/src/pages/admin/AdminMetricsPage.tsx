@@ -21,8 +21,8 @@ const definitions: Record<string, { name: string; unit: string; meaning: string 
   'MET-05': { name: 'Custo total', unit: 'USD no período', meaning: 'Custo faturado em dólares para a empresa no período completo.' },
   'MET-06': { name: 'Custo por chamada', unit: 'USD por chamada', meaning: 'Custo total dividido pelas chamadas. Disponível apenas quando o faturamento é conclusivo.' },
   'MET-07': { name: 'Orçamento consumido', unit: 'do orçamento', meaning: 'Custo registrado dividido pelo orçamento cadastrado no período.' },
-  'MET-09': { name: 'Uso fora da política', unit: 'das chamadas', meaning: 'Parcela das chamadas classificadas fora das políticas de uso.' },
-  'MET-10': { name: 'Eventos de segurança', unit: 'eventos por 10 mil chamadas', meaning: 'Taxa de eventos de segurança por 10 mil chamadas. Eventos não são necessariamente incidentes.' },
+  'MET-09': { name: 'Chamadas fora das regras de uso', unit: 'das chamadas', meaning: 'Parcela das chamadas classificadas fora das políticas de uso.' },
+  'MET-10': { name: 'Alertas de segurança', unit: 'eventos por 10 mil chamadas', meaning: 'Taxa de eventos de segurança por 10 mil chamadas. Eventos não são necessariamente incidentes.' },
 };
 const percent = new Set(['MET-02', 'MET-04', 'MET-07', 'MET-09']);
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });

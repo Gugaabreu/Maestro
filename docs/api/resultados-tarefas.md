@@ -12,7 +12,8 @@ seleciona o mês mais recente com tarefas registradas na empresa. A resposta usa
 `Cache-Control: no-store` e contém `mes`, `estado` (`DISPONIVEL` ou `SEM_DADOS`)
 e `linhas`. Cada linha identifica colaborador, departamento, tipo de tarefa,
 complexidade, presença de IA, origem dos dados, quantidade de tarefas,
-quantidade aprovada, minutos médios por tarefa aprovada e tokens médios por
+quantidade aprovada, minutos totais (incluindo tarefas não aprovadas),
+minutos médios por tarefa aprovada e tokens médios por
 tarefa aprovada. Uma média sem tarefas aprovadas é `null`.
 
 Os minutos vêm de `work_task_outcomes.work_minutes`, informados pelo sistema de
@@ -21,7 +22,17 @@ trabalho; não derivam da latência de IA. Tokens vêm das chamadas em
 significa que há pelo menos uma chamada vinculada à tarefa. `origem` distingue
 `INTEGRACAO` de `DEMONSTRACAO_SINTETICA`.
 
-A apresentação compara apenas linhas do mesmo tipo e complexidade. A contagem
+A apresentação compara apenas linhas do mesmo tipo e complexidade. O indicador
+de tempo por entrega aprovada usa `minutosTotais / aprovadas`, incluindo o
+esforço das tarefas não aprovadas, e só compara colaboradores com registros
+com e sem IA no mesmo departamento, tipo, complexidade e origem. A contagem
+de pares e de tarefas excluídas acompanha o resultado. A variação exibida é
+`(tempo com IA / tempo sem IA − 1) × 100`; valores negativos indicam menor
+tempo observado no grupo com IA. Se um grupo não tiver aprovações, ou as
+origens forem misturadas, a comparação fica indisponível. O resultado é
+observacional, sem atribuição causal à IA.
+
+A contagem
 de tarefas e aprovadas informa a cobertura de cada média. O contrato não
 fornece nota individual de produtividade nem benefício financeiro. A fixture
 local está em [Dados e Analytics](../../scripts/environment/nexocode-data-analytics-tasks-demo.md).

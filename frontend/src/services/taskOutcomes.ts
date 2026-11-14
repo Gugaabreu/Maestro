@@ -10,6 +10,7 @@ export interface TaskOutcomeRow {
   origem: 'INTEGRACAO' | 'DEMONSTRACAO_SINTETICA';
   tarefas: number;
   aprovadas: number;
+  minutosTotais: number;
   minutosPorAprovada: number | null;
   tokensPorAprovada: number | null;
 }
