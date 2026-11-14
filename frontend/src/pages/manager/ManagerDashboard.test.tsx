@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as ranking from '../../services/ranking';
@@ -36,7 +37,7 @@ describe('ManagerDashboard', () => {
   });
 
   it('consulta somente a rota do gestor e propaga o período selecionado', async () => {
-    render(<ManagerDashboard />);
+    render(<MemoryRouter><ManagerDashboard /></MemoryRouter>);
 
     expect(await screen.findByRole('heading', { name: 'Segurança e utilidade' })).toBeInTheDocument();
     expect(screen.getByText('O departamento Dados e Analytics em perspectiva')).toBeInTheDocument();
