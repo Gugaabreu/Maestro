@@ -9,8 +9,8 @@ const metricNames: Record<string, string> = {
   'MET-06': 'Custo por chamada',
   'MET-07': 'Orçamento consumido',
   'MET-08': 'Custo sem modelo',
-  'MET-09': 'Uso fora da política',
-  'MET-10': 'Eventos de segurança',
+  'MET-09': 'Chamadas fora das regras de uso',
+  'MET-10': 'Alertas de segurança',
 };
 
 export interface DashboardCsvContext {

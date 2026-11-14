@@ -6,7 +6,7 @@ import { getRankingWeights, saveRankingWeights, type RankingWeightsRequest } fro
 const metricOptions = [
   { key: 'met03', name: 'Tokens por chamada', direction: 'Menor é melhor.' },
   { key: 'met04', name: 'Taxa de sucesso', direction: 'Maior é melhor.' },
-  { key: 'met09', name: 'Uso fora de política', direction: 'Menor é melhor.' },
+  { key: 'met09', name: 'Chamadas fora das regras de uso', direction: 'Menor é melhor.' },
 ] as const;
 
 function errorMessage(error: unknown) {

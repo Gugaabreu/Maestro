@@ -28,5 +28,5 @@ it('organiza indicadores reais por decisão e mantém MET-08 fora da nova tela',
   expect(screen.queryByLabelText('Departamento das métricas')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('tab', { name: 'Política e segurança' }));
   expect(await screen.findByText('Onde precisamos de atenção?')).toBeInTheDocument();
-  expect(screen.getAllByText('Eventos de segurança').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Alertas de segurança').length).toBeGreaterThan(0);
 });
