@@ -24,7 +24,7 @@ export function getPolicyTokenSeries(companyId: string, from: string, to: string
         || !Number.isSafeInteger(item.chamadas) || item.chamadas < 0
         || !Number.isSafeInteger(item.chamadasForaPolitica) || item.chamadasForaPolitica < 0
         || typeof item.classificacaoCompleta !== 'boolean')) {
-        throw new ApiError('Não foi possível carregar o uso fora da política.', 502, value);
+        throw new ApiError('Não foi possível carregar as chamadas fora das regras de uso.', 502, value);
       }
       return value as PolicyTokenMonth[];
     },

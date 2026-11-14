@@ -54,6 +54,6 @@ it.each([{ distribution: null }, { distribution: [{
   vi.mocked(getAdminDashboard).mockResolvedValueOnce(dashboardFixture());
   render(<AiUsageProfilePanel mode="company-admin" companyId="C01" />);
   expect(await screen.findByText('75%')).toBeInTheDocument();
-  expect(screen.getByText('Uso fora da política')).toBeInTheDocument();
+  expect(screen.getByText('Chamadas fora das regras de uso')).toBeInTheDocument();
   expect(getAdminDashboard).toHaveBeenCalledWith({ period: 'QUARTERLY', referenceMonth: '2026-07' }, expect.any(AbortSignal));
 });

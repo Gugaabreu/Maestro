@@ -6,6 +6,8 @@ export interface CollaboratorToolModelUsage {
   modeloId: string;
   modeloNome: string;
   chamadas: number;
+  tokens: number | null;
+  chamadasComTokens: number;
 }
 
 export function getCollaboratorToolModelUsage(companyId: string, from: string, to: string, signal?: AbortSignal) {
@@ -18,7 +20,10 @@ export function getCollaboratorToolModelUsage(companyId: string, from: string, t
       if (!Array.isArray(value) || value.length > 500 || value.some((item) =>
         !item || typeof item !== 'object' || typeof item.ferramentaId !== 'string'
         || typeof item.ferramentaNome !== 'string' || typeof item.modeloId !== 'string'
-        || typeof item.modeloNome !== 'string' || !Number.isSafeInteger(item.chamadas) || item.chamadas < 0)) {
+        || typeof item.modeloNome !== 'string' || !Number.isSafeInteger(item.chamadas) || item.chamadas < 0
+        || !(item.tokens === null || (Number.isSafeInteger(item.tokens) && item.tokens >= 0))
+        || !Number.isSafeInteger(item.chamadasComTokens) || item.chamadasComTokens < 0
+        || item.chamadasComTokens > item.chamadas)) {
         throw new ApiError('Não foi possível carregar seu uso por ferramenta e modelo.', 502, value);
       }
       return value as CollaboratorToolModelUsage[];

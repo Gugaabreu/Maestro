@@ -105,7 +105,7 @@ function ProfileModelNote({ version }: { version: string | null }) {
 
 const indicators = [
   ['MET-02', 'Adoção', '%'], ['MET-05', 'Custo', 'USD'],
-  ['MET-09', 'Uso fora da política', '%'], ['MET-10', 'Eventos por 10 mil chamadas', ''],
+  ['MET-09', 'Chamadas fora das regras de uso', '%'], ['MET-10', 'Alertas de segurança por 10 mil chamadas', ''],
 ] as const;
 
 function CompanyIndicators({ mode, companyId, period }: {
