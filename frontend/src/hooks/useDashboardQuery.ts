@@ -37,7 +37,7 @@ export function dashboardFailure(error: unknown, possessive = false): DashboardF
   };
 }
 
-export function useDashboardQuery(load: DashboardLoader, filters: DashboardFilters) {
+export function useDashboardQuery(load: DashboardLoader, filters: DashboardFilters, enabled = true) {
   const requestFilters = useMemo(() => ({ ...filters }), [filters.period, filters.referenceMonth, filters.departmentId, filters.toolId, filters.companyId]);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -71,9 +71,10 @@ export function useDashboardQuery(load: DashboardLoader, filters: DashboardFilte
   }, [load, requestFilters]);
 
   useEffect(() => {
+    if (!enabled) return;
     void loadDashboard();
     return () => controllerRef.current?.abort();
-  }, [loadDashboard]);
+  }, [loadDashboard, enabled]);
 
   return { dashboard, error, loading, retry: loadDashboard };
 }

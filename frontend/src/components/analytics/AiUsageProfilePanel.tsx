@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AiRecommendationsPanel } from './AiRecommendationsPanel';
 import { getAiUsageProfile, type AiUsageInference, type AiUsageProfileSnapshot, type ProfileDashboard } from '../../services/aiProfiles';
 import { getAdminDashboard, getPlatformAdminDashboard, type DashboardData } from '../../services/dashboards';
+import { useAnalysisFilters } from '../../store/analysisFilters';
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
@@ -18,7 +19,9 @@ export function AiUsageProfilePanel({ mode, companyId }: { mode: ProfileDashboar
 }
 
 function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: string }) {
-  const [month, setMonth] = useState('');
+  const [localMonth, setLocalMonth] = useState('');
+  const referenceMonth = useAnalysisFilters(state => state.referenceMonth);
+  const month = mode === 'company-admin' ? referenceMonth : localMonth;
   const [state, setState] = useState<{ month: string; snapshot: AiUsageProfileSnapshot | null } | null>(null);
 
   useEffect(() => {
@@ -41,11 +44,11 @@ function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: 
           <h2 className="font-poppins text-lg font-semibold text-maestro-navy">{title}</h2>
           <p className="mt-1 text-sm text-slate-500">Cada janela termina no mês selecionado e cobre três meses completos.</p>
         </div>
-        <label className="text-xs text-slate-600">
+        {mode !== 'company-admin' && <label className="text-xs text-slate-600">
           Mês final do perfil
           <input type="month" value={month || snapshot?.period.slice(0, 7) || ''}
-            onChange={event => setMonth(event.target.value)} className="ml-2 rounded-lg border border-slate-200 p-2" />
-        </label>
+            onChange={event => setLocalMonth(event.target.value)} className="ml-2 rounded-lg border border-slate-200 p-2" />
+        </label>}
       </div>
       {!selected ? <p className="mt-3 text-sm text-slate-500">Carregando perfil de uso…</p>
         : snapshot ? <SnapshotContent snapshot={snapshot} mode={mode} />

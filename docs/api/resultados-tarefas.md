@@ -1,0 +1,27 @@
+# Resultados por tarefa
+
+`GET /api/v1/empresas/{empresaId}/resultados-tarefas?mes=YYYY-MM`
+
+Para consultar a janela comum das análises, envie
+`?inicio=YYYY-MM&fim=YYYY-MM` (ambos inclusivos, até 12 meses). Esse par tem
+precedência sobre `mes`. O campo `mes` da resposta informa o mês final da
+janela; as linhas agregam as tarefas de todos os meses solicitados.
+
+Consulta somente para `TENANT_ADMIN` da empresa autenticada. Sem `mes`, a API
+seleciona o mês mais recente com tarefas registradas na empresa. A resposta usa
+`Cache-Control: no-store` e contém `mes`, `estado` (`DISPONIVEL` ou `SEM_DADOS`)
+e `linhas`. Cada linha identifica colaborador, departamento, tipo de tarefa,
+complexidade, presença de IA, origem dos dados, quantidade de tarefas,
+quantidade aprovada, minutos médios por tarefa aprovada e tokens médios por
+tarefa aprovada. Uma média sem tarefas aprovadas é `null`.
+
+Os minutos vêm de `work_task_outcomes.work_minutes`, informados pelo sistema de
+trabalho; não derivam da latência de IA. Tokens vêm das chamadas em
+`work_task_ai_usage`, sem duplicar as tarefas em agregações. A presença de IA
+significa que há pelo menos uma chamada vinculada à tarefa. `origem` distingue
+`INTEGRACAO` de `DEMONSTRACAO_SINTETICA`.
+
+A apresentação compara apenas linhas do mesmo tipo e complexidade. A contagem
+de tarefas e aprovadas informa a cobertura de cada média. O contrato não
+fornece nota individual de produtividade nem benefício financeiro. A fixture
+local está em [Dados e Analytics](../../scripts/environment/nexocode-data-analytics-tasks-demo.md).

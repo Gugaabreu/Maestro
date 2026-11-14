@@ -1,9 +1,13 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LayoutDashboard } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { listDepartments } from '../../services/departments';
+import { useAnalysisFilters } from '../../store/analysisFilters';
 import { Sidebar } from './Sidebar';
+
+vi.mock('../../services/departments', () => ({ listDepartments: vi.fn() }));
 
 function SidebarHarness() {
   const [open, setOpen] = useState(false);
@@ -39,6 +43,26 @@ function NavigationHarness() {
 }
 
 describe('Sidebar mobile', () => {
+  it('mantém os filtros compartilhados ao navegar pelas análises', async () => {
+    useAnalysisFilters.getState().clear();
+    vi.mocked(listDepartments).mockResolvedValue({ itens: [{ id: 'DEP-1', nome: 'Dados e Analytics', empresaId: 'C01', empresaNome: 'NexoCode', gerenteId: null, gerenteNome: null, gerenteEmail: null, colaboradoresAtivos: 3, ativo: true }], total: 1, pagina: 0, tamanho: 100, totalPaginas: 1 });
+    const items = [
+      { label: 'Dashboard', icon: LayoutDashboard, to: '/admin/dashboard' },
+      { label: 'Métricas', icon: LayoutDashboard, to: '/admin/metricas' },
+    ];
+    const { rerender } = render(<MemoryRouter initialEntries={['/admin/dashboard']}><Sidebar items={items} sectionTitle="Análises" analysisCompanyId="C01" isMobileOpen={false} onClose={() => undefined}/></MemoryRouter>);
+    const department = screen.getByLabelText('Departamento das análises');
+    await waitFor(() => expect(within(department).getByRole('option', { name: 'Dados e Analytics' })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Até o mês das análises'), { target: { value: '2026-04' } });
+    fireEvent.change(screen.getByLabelText('Período das análises'), { target: { value: '3' } });
+    fireEvent.change(department, { target: { value: 'DEP-1' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Métricas' }));
+    expect(useAnalysisFilters.getState()).toMatchObject({ referenceMonth: '2026-04', months: 3, departmentId: 'DEP-1' });
+    rerender(<MemoryRouter initialEntries={['/admin/metricas']}><Sidebar items={items} sectionTitle="Análises" analysisCompanyId="C01" isMobileOpen={false} onClose={() => undefined}/></MemoryRouter>);
+    expect(screen.getByLabelText('Até o mês das análises')).toHaveValue('2026-04');
+    expect(screen.getByLabelText('Período das análises')).toHaveValue('3');
+    expect(screen.getByLabelText('Departamento das análises')).toHaveValue('DEP-1');
+  });
   it('remove o drawer fechado da árvore e restaura o foco ao fechar com Escape', () => {
     render(<SidebarHarness />);
     const trigger = screen.getByRole('button', { name: 'Abrir navegação' });
