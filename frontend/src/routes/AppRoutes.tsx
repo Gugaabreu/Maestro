@@ -19,6 +19,7 @@ import { ProcessOpportunitiesPage } from '../pages/admin/ProcessOpportunitiesPag
 import { CompaniesPage } from '../pages/admin/CompaniesPage';
 import { CollaboratorDashboard } from '../pages/collaborator/CollaboratorDashboard';
 import { CollaboratorUsageDetails } from '../pages/collaborator/CollaboratorUsageDetails';
+import { CollaboratorUsageProfile } from '../pages/collaborator/CollaboratorUsageProfile';
 import { ManagerDashboard } from '../pages/manager/ManagerDashboard';
 import { ManagerUsageDetails } from '../pages/manager/ManagerUsageDetails';
 import { ManagerMyUsage } from '../pages/manager/ManagerMyUsage';
@@ -83,6 +84,10 @@ export function AppRoutes() {
       <Route
         path="/colaborador/detalhes-de-uso"
         element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorUsageDetails /></RoleRoute>}
+      />
+      <Route
+        path="/colaborador/perfil-de-uso"
+        element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorUsageProfile /></RoleRoute>}
       />
       <Route
         path="/meu-perfil"
