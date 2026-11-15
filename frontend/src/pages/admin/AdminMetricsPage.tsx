@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ArrowRight, Info, RefreshCw } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { deriveMetricTrend } from '../../components/analytics/dashboardInsights';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
-import { getAdminDashboard, type DashboardData, type DashboardMetric, type DashboardPeriod, type MetricSnapshot } from '../../services/dashboards';
-import { listDepartments, type DepartmentRecord } from '../../services/departments';
+import { getAdminDashboard, type DashboardData, type DashboardMetric, type MetricSnapshot } from '../../services/dashboards';
 import { useAuthStore } from '../../store/authStore';
+import { dashboardPeriodFor, useAnalysisFilters } from '../../store/analysisFilters';
 
 type Group = 'use' | 'cost' | 'risk';
 const groups: Record<Group, { label: string; question: string; color: string; ids: string[] }> = {
@@ -21,8 +21,8 @@ const definitions: Record<string, { name: string; unit: string; meaning: string 
   'MET-05': { name: 'Custo total', unit: 'USD no período', meaning: 'Custo faturado em dólares para a empresa no período completo.' },
   'MET-06': { name: 'Custo por chamada', unit: 'USD por chamada', meaning: 'Custo total dividido pelas chamadas. Disponível apenas quando o faturamento é conclusivo.' },
   'MET-07': { name: 'Orçamento consumido', unit: 'do orçamento', meaning: 'Custo registrado dividido pelo orçamento cadastrado no período.' },
-  'MET-09': { name: 'Uso fora da política', unit: 'das chamadas', meaning: 'Parcela das chamadas classificadas fora das políticas de uso.' },
-  'MET-10': { name: 'Eventos de segurança', unit: 'eventos por 10 mil chamadas', meaning: 'Taxa de eventos de segurança por 10 mil chamadas. Eventos não são necessariamente incidentes.' },
+  'MET-09': { name: 'Chamadas fora das regras de uso', unit: 'das chamadas', meaning: 'Parcela das chamadas classificadas fora das políticas de uso.' },
+  'MET-10': { name: 'Alertas de segurança', unit: 'eventos por 10 mil chamadas', meaning: 'Taxa de eventos de segurança por 10 mil chamadas. Eventos não são necessariamente incidentes.' },
 };
 const percent = new Set(['MET-02', 'MET-04', 'MET-07', 'MET-09']);
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -39,32 +39,14 @@ export function AdminMetricsPage() {
   const user = useAuthStore((state) => state.user);
   const [group, setGroup] = useState<Group>('use');
   const [selected, setSelected] = useState('MET-02');
-  const [period, setPeriod] = useState<DashboardPeriod>('MONTHLY');
-  const [referenceMonth, setReferenceMonth] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
-  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
-  const [departmentError, setDepartmentError] = useState(false);
+  const referenceMonth = useAnalysisFilters(state => state.referenceMonth);
+  const months = useAnalysisFilters(state => state.months);
+  const departmentId = useAnalysisFilters(state => state.departmentId);
+  const period = dashboardPeriodFor(months);
   const [showMeaning, setShowMeaning] = useState(false);
-  const previousMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
-  const lastCompleteMonth = `${previousMonth.getFullYear()}-${String(previousMonth.getMonth() + 1).padStart(2, '0')}`;
   const { dashboard, loading, error, retry } = useDashboardQuery(getAdminDashboard, {
-    period, ...(referenceMonth ? { referenceMonth } : {}), ...(departmentId && group !== 'cost' ? { departmentId } : {}),
+    period, referenceMonth, ...(departmentId && group !== 'cost' ? { departmentId } : {}),
   });
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      const items: DepartmentRecord[] = [];
-      let page = 0; let totalPages = 1;
-      while (page < totalPages) {
-        const result = await listDepartments({ pagina: page, tamanho: 100, ordenarPor: 'nome', crescente: true }, controller.signal);
-        items.push(...result.itens.filter((item) => item.ativo));
-        totalPages = result.totalPaginas; page += 1;
-      }
-      if (!controller.signal.aborted) setDepartments(items);
-    }
-    void load().catch(() => { if (!controller.signal.aborted) setDepartmentError(true); });
-    return () => controller.abort();
-  }, []);
   if (!user) return null;
   const data = dashboard as DashboardData | null;
   const metric = data?.metrics.find((item) => item.metricId === selected) as DashboardMetric | undefined;
@@ -85,12 +67,6 @@ export function AdminMetricsPage() {
     <p className="mt-2 text-sm text-slate-500">Escolha uma pergunta e examine os indicadores relacionados.</p>
     <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3" role="tablist" aria-label="Área da análise">
       {(Object.keys(groups) as Group[]).map((key) => <button key={key} type="button" role="tab" aria-selected={group === key} onClick={() => { setGroup(key); setSelected(groups[key].ids[0]); }} className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${group === key ? 'bg-maestro-navy text-white' : 'text-slate-600 hover:bg-white'}`}>{groups[key].label}</button>)}
-    </div>
-    <div className="mt-5 flex flex-wrap gap-3 rounded-xl bg-white p-4">
-      <label className="text-xs text-slate-600">Mês de referência<input aria-label="Mês de referência das métricas" type="month" max={lastCompleteMonth} value={referenceMonth || lastCompleteMonth} onChange={(event) => setReferenceMonth(event.target.value)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"/></label>
-      <label className="text-xs text-slate-600">Período<select aria-label="Período das métricas" value={period} onChange={(event) => setPeriod(event.target.value as DashboardPeriod)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"><option value="MONTHLY">Mês escolhido</option><option value="BIMONTHLY">2 meses incluindo o escolhido</option><option value="QUARTERLY">3 meses incluindo o escolhido</option><option value="SEMESTERLY">6 meses incluindo o escolhido</option></select></label>
-      {group !== 'cost' && <label className="text-xs text-slate-600">Departamento<select aria-label="Departamento das métricas" value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"><option value="">Toda a empresa</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.nome}</option>)}</select></label>}
-      {departmentError && <span role="alert" className="self-end text-xs text-rose-700">Não foi possível carregar os departamentos.</span>}
     </div>
     {group === 'cost' && departmentId && <p className="mt-2 text-xs text-slate-500">Custos exibidos para toda a empresa; não há atribuição financeira confiável por departamento.</p>}
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3"><h2 className="font-poppins text-2xl font-semibold tracking-tight text-maestro-navy">{chosenGroup.question}</h2><span className="text-xs text-slate-500">{data?.currentPeriod.label ?? ''}</span></div>

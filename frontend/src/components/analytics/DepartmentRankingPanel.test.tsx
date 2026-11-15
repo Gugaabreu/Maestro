@@ -40,7 +40,7 @@ describe('DepartmentRankingPanel', () => {
     expect(screen.getByText('Menor é melhor · Peso 2')).toBeInTheDocument();
     expect(screen.getByText('MET-04 · Taxa de sucesso')).toBeInTheDocument();
     expect(screen.getByText('Maior é melhor · Peso 5')).toBeInTheDocument();
-    expect(screen.getByText('MET-09 · Uso fora de política')).toBeInTheDocument();
+    expect(screen.getByText('MET-09 · Chamadas fora das regras de uso')).toBeInTheDocument();
     expect(screen.getByText('Menor é melhor · Peso 3')).toBeInTheDocument();
     expect(screen.getByText(/Cobertura do ranking: 4 de 5/)).toBeInTheDocument();
     expect(screen.getByText(/1 colaborador\(es\) não aparecem no ranking/)).toBeInTheDocument();

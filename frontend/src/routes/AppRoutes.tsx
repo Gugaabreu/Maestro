@@ -15,7 +15,6 @@ import { AdminAnalyticsDashboard } from '../pages/admin/AdminAnalyticsDashboard'
 import { DepartmentsPage } from '../pages/admin/DepartmentsPage';
 import { ImportsPage } from '../pages/admin/ImportsPage';
 import { PeopleAccessPage } from '../pages/admin/PeopleAccessPage';
-import { FinOpsAlertsPage } from '../pages/admin/FinOpsAlertsPage';
 import { ProcessOpportunitiesPage } from '../pages/admin/ProcessOpportunitiesPage';
 import { CompaniesPage } from '../pages/admin/CompaniesPage';
 import { CollaboratorDashboard } from '../pages/collaborator/CollaboratorDashboard';
@@ -61,14 +60,6 @@ export function AppRoutes() {
       <Route
         path="/admin/departamentos"
         element={<RoleRoute allowedRoles={['ADMIN']}><DepartmentsPage /></RoleRoute>}
-      />
-      <Route
-        path="/admin/alertas-finops"
-        element={(
-          <RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}>
-            <FinOpsAlertsPage />
-          </RoleRoute>
-        )}
       />
       <Route
         path="/admin/importacoes"
