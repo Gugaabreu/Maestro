@@ -8,6 +8,7 @@ import {
   Building2,
   ChartNoAxesCombined,
   FileUp,
+  Fingerprint,
   Gauge,
   IdCard,
   LayoutDashboard,
@@ -84,5 +85,6 @@ export const navigationByRole: Record<UserRole, NavigationItem[]> = {
   COLLABORATOR: [
     { label: 'Meu painel', icon: LayoutDashboard, to: '/colaborador/dashboard' },
     { label: 'Detalhes de uso', icon: ChartNoAxesCombined, to: '/colaborador/detalhes-de-uso' },
+    { label: 'Meu perfil de uso', icon: Fingerprint, to: '/colaborador/perfil-de-uso' },
   ],
 };
