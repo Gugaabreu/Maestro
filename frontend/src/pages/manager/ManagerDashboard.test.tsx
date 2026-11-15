@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as ranking from '../../services/ranking';
@@ -30,14 +31,17 @@ describe('ManagerDashboard', () => {
       user: {
         id: 'MANAGER-1', name: 'Gestor', role: 'MANAGER', accessRole: 'MANAGER',
         company: { id: 'COMP-1', name: 'Empresa' },
+        department: { id: 'DEP-1', name: 'Dados e Analytics' },
       },
     });
   });
 
   it('consulta somente a rota do gestor e propaga o período selecionado', async () => {
-    render(<ManagerDashboard />);
+    render(<MemoryRouter><ManagerDashboard /></MemoryRouter>);
 
     expect(await screen.findByRole('heading', { name: 'Segurança e utilidade' })).toBeInTheDocument();
+    expect(screen.getByText('O departamento Dados e Analytics em perspectiva')).toBeInTheDocument();
+    expect(screen.getByText(/Os indicadores abaixo representam o departamento/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Indicadores da equipe' })).toHaveTextContent('Tokens estimados');
     expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'MONTHLY' }, expect.any(AbortSignal));
     expect(screen.queryByLabelText('Departamento')).not.toBeInTheDocument();

@@ -164,7 +164,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
                 }
                 var valores = new ArrayList<>(mapear(tipo, registro, empresa));
                 if ("EMPLOYEES".equals(tipo)) {
-                    var nome = registro.texto("job_role");
+                    var nome = RotulosSinteticos.corrigir(registro.texto("job_role"));
                     var normalizado = NormalizarNomeOrganizacional.normalizar(nome);
                     if (normalizado.isEmpty()) throw new CargaInicialException("Cargo vazio na linha " + registro.linha());
                     valores.add(cargos.computeIfAbsent(normalizado, chave -> obterOuCriarCargo(empresa, nome, chave)));
@@ -375,10 +375,13 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
 
     private static Map<String, MapeadorRegistro> mapeadores() {
         var mapa = new HashMap<String, MapeadorRegistro>();
-        mapa.put("COMPANIES", (r, e) -> List.of(r.texto("company_id"), r.texto("company_name"),
-                r.texto("industry"), r.texto("company_size"), inteiro(r, "employee_count")));
-        mapa.put("DEPARTMENTS", (r, e) -> List.of(r.texto("department_id"), e, r.texto("department_name"),
-                normalizarNomeDepartamento(r.texto("department_name"))));
+        mapa.put("COMPANIES", (r, e) -> List.of(r.texto("company_id"), RotulosSinteticos.corrigir(r.texto("company_name")),
+                RotulosSinteticos.corrigir(r.texto("industry")), RotulosSinteticos.corrigir(r.texto("company_size")),
+                inteiro(r, "employee_count")));
+        mapa.put("DEPARTMENTS", (r, e) -> {
+            var nome = RotulosSinteticos.corrigir(r.texto("department_name"));
+            return List.of(r.texto("department_id"), e, nome, normalizarNomeDepartamento(nome));
+        });
         mapa.put("EMPLOYEES", CargaInicialDatasetJdbcAdapter::mapearColaborador);
         mapa.put("PROJECTS", (r, e) -> List.of(r.texto("project_id"), e, r.texto("project_name"),
                 r.texto("project_type"), data(r, "start_date"), r.texto("status")));
@@ -418,7 +421,7 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
     private static List<Object> mapearColaborador(CsvStreamingReader.Registro r, String empresa) {
         bool(r, "usa_ia");
         return lista(r.texto("employee_id"), empresa, r.texto("department_id"),
-                r.texto("seniority"), data(r, "hire_date"),
+                RotulosSinteticos.corrigir(r.texto("seniority")), data(r, "hire_date"),
                 NormalizadorBaseTratada.normalizarCentroCusto(r.opcional("cost_center")), bool(r, "active"));
     }
 

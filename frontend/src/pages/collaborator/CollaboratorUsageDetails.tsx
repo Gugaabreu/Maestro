@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
+import { PersonalTaskTimePanel } from '../../components/analytics/PersonalTaskTimePanel';
 import { getCollaboratorHourlyTokens, type HourlyTokens } from '../../services/collaboratorHourlyTokens';
 import { getCollaboratorMonthlyCalls, type CollaboratorMonthlyCalls } from '../../services/collaboratorMonthlyCalls';
 import { getCollaboratorToolModelUsage, type CollaboratorToolModelUsage } from '../../services/collaboratorToolModelUsage';
@@ -85,6 +86,9 @@ function splitBoxes<T>(items: Weighted<T>[], box: Box): Array<{ item: T; box: Bo
 }
 
 function ToolTreemap({ usage }: { usage: CollaboratorToolModelUsage[] }) {
+  const tokenLabel = (model: CollaboratorToolModelUsage) => model.tokens === null
+    ? `tokens incompletos (${exact.format(model.chamadasComTokens)} de ${exact.format(model.chamadas)} chamadas com tokens)`
+    : `${exact.format(model.tokens)} tokens`;
   const groups = new Map<string, { id: string; name: string; calls: number; models: CollaboratorToolModelUsage[] }>();
   usage.filter((row) => row.chamadas > 0).forEach((row) => { const group = groups.get(row.ferramentaId) ?? { id: row.ferramentaId, name: row.ferramentaNome, calls: 0, models: [] };
     group.calls += row.chamadas; group.models.push(row); groups.set(row.ferramentaId, group); });
@@ -92,14 +96,14 @@ function ToolTreemap({ usage }: { usage: CollaboratorToolModelUsage[] }) {
   const boxes = splitBoxes(tools.map((item) => ({ item, weight: item.calls })), { x: 0, y: 0, w: 1000, h: 430 });
   const colors = ['#0b746e', '#1c8b7c', '#3d9a8b', '#dba52a', '#df712f', '#639c87'];
   return <section aria-labelledby="treemap-title" className="mt-9"><h2 id="treemap-title" className="font-poppins text-2xl font-semibold text-maestro-navy">03. Ferramentas e modelos</h2>
-    <div className="mt-4 rounded-2xl bg-white p-5 sm:p-6"><p className="text-sm text-slate-600">A área de cada caixa acompanha a quantidade de chamadas. As caixas internas são os modelos da ferramenta.</p>
-      {tools.length === 0 ? <p className="mt-5 text-sm text-slate-500">Nenhuma chamada registrada neste período.</p> : <><div className="mt-5 overflow-x-auto"><svg className="h-auto min-w-[640px] w-full" viewBox="0 0 1000 430" role="img" aria-label={usage.map((row) => `${row.ferramentaNome}, ${row.modeloNome}: ${exact.format(row.chamadas)} chamadas`).join('; ')}>{boxes.map(({ item: tool, box }, index) => {
+    <div className="mt-4 rounded-2xl bg-white p-5 sm:p-6"><p className="text-sm text-slate-600">A área de cada caixa acompanha a quantidade de chamadas. Dentro delas, veja também os tokens usados por modelo.</p>
+      {tools.length === 0 ? <p className="mt-5 text-sm text-slate-500">Nenhuma chamada registrada neste período.</p> : <><div className="mt-5 overflow-x-auto"><svg className="h-auto min-w-[640px] w-full" viewBox="0 0 1000 430" role="img" aria-label={usage.map((row) => `${row.ferramentaNome}, ${row.modeloNome}: ${exact.format(row.chamadas)} chamadas, ${tokenLabel(row)}`).join('; ')}>{boxes.map(({ item: tool, box }, index) => {
           const inset = { x: box.x + 3, y: box.y + 3, w: Math.max(0, box.w - 6), h: Math.max(0, box.h - 6) };
           const modelArea = { x: inset.x + 3, y: inset.y + 28, w: Math.max(0, inset.w - 6), h: Math.max(0, inset.h - 31) };
           const modelBoxes = splitBoxes([...tool.models].sort((a, b) => b.chamadas - a.chamadas).map((item) => ({ item, weight: item.chamadas })), modelArea);
           const fill = colors[index % colors.length];
-          return <g key={tool.id}><rect x={inset.x} y={inset.y} width={inset.w} height={inset.h} rx="7" fill="#e9efeb" stroke="#cad7d2"/><title>{tool.name}: {exact.format(tool.calls)} chamadas</title>{inset.w > 90 && inset.h > 35 && <text x={inset.x + 8} y={inset.y + 19} fill="#002f2e" fontSize="13" fontWeight="700">{tool.name.slice(0, Math.floor((inset.w - 12) / 7))}</text>}{modelBoxes.map(({ item: model, box: m }) => <g key={model.modeloId}><rect x={m.x + 2} y={m.y + 2} width={Math.max(0, m.w - 4)} height={Math.max(0, m.h - 4)} rx="5" fill={fill} opacity="0.94"/><title>{tool.name} · {model.modeloNome}: {exact.format(model.chamadas)} chamadas</title>{m.w > 80 && m.h > 30 && <text x={m.x + 9} y={m.y + 20} fill="white" fontSize="12" fontWeight="600">{model.modeloNome.slice(0, Math.floor((m.w - 18) / 7))}</text>}{m.w > 80 && m.h > 54 && <text x={m.x + 9} y={m.y + 39} fill="white" fontSize="11">{exact.format(model.chamadas)} chamadas</text>}</g>)}</g>;
-        })}</svg></div><details className="mt-4 text-sm text-maestro-navy"><summary className="cursor-pointer font-semibold">Ver todos os valores em lista</summary><div className="mt-3 space-y-3">{tools.map((tool) => <div key={tool.id}><strong>{tool.name} · {exact.format(tool.calls)} chamadas</strong><ul className="ml-5 list-disc text-slate-600">{tool.models.map((model) => <li key={model.modeloId}>{model.modeloNome}: {exact.format(model.chamadas)}</li>)}</ul></div>)}</div></details></>}
+          return <g key={tool.id}><rect x={inset.x} y={inset.y} width={inset.w} height={inset.h} rx="7" fill="#e9efeb" stroke="#cad7d2"/><title>{tool.name}: {exact.format(tool.calls)} chamadas</title>{inset.w > 90 && inset.h > 35 && <text x={inset.x + 8} y={inset.y + 19} fill="#002f2e" fontSize="13" fontWeight="700">{tool.name.slice(0, Math.floor((inset.w - 12) / 7))}</text>}{modelBoxes.map(({ item: model, box: m }) => <g key={model.modeloId}><rect x={m.x + 2} y={m.y + 2} width={Math.max(0, m.w - 4)} height={Math.max(0, m.h - 4)} rx="5" fill={fill} opacity="0.94"/><title>{tool.name} · {model.modeloNome}: {exact.format(model.chamadas)} chamadas, {tokenLabel(model)}</title>{m.w > 80 && m.h > 30 && <text x={m.x + 9} y={m.y + 20} fill="white" fontSize="12" fontWeight="600">{model.modeloNome.slice(0, Math.floor((m.w - 18) / 7))}</text>}{m.w > 80 && m.h > 54 && <text x={m.x + 9} y={m.y + 39} fill="white" fontSize="11">{exact.format(model.chamadas)} chamadas</text>}{m.w > 105 && m.h > 76 && <text x={m.x + 9} y={m.y + 58} fill="white" fontSize="11">{model.tokens === null ? 'Tokens incompletos' : `${compact.format(model.tokens)} tokens`}</text>}</g>)}</g>;
+        })}</svg></div><details className="mt-4 text-sm text-maestro-navy"><summary className="cursor-pointer font-semibold">Ver todos os valores em lista</summary><div className="mt-3 space-y-3">{tools.map((tool) => <div key={tool.id}><strong>{tool.name} · {exact.format(tool.calls)} chamadas</strong><ul className="ml-5 list-disc text-slate-600">{tool.models.map((model) => <li key={model.modeloId}>{model.modeloNome}: {exact.format(model.chamadas)} chamadas · {tokenLabel(model)}</li>)}</ul></div>)}</div></details></>}
     </div>
   </section>;
 }
@@ -153,5 +157,6 @@ export function CollaboratorUsageDetails() {
       {failures.includes('modelos') ? <p role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar ferramentas e modelos.</p> : <ToolTreemap usage={models}/>}
       {failures.includes('chamadas') ? <p role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar chamadas por mês.</p> : <MonthlyCallsChart months={calls}/>}
     </>}
+    {companyId && <PersonalTaskTimePanel companyId={companyId} startMonth={from} endMonth={referenceMonth} />}
   </main></AppShell>;
 }

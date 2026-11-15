@@ -7,14 +7,12 @@ import {
   BarChart3,
   Building2,
   ChartNoAxesCombined,
-  FileUp,
   Fingerprint,
   Gauge,
   IdCard,
   LayoutDashboard,
   Lightbulb,
   SlidersHorizontal,
-  TriangleAlert,
   UsersRound,
 } from 'lucide-react';
 import type { UserRole } from '../../types/auth';
@@ -48,7 +46,6 @@ export const adminNavigationSections: AdminNavigationSection[] = [
       { label: 'Departamentos', icon: Building2, to: '/admin/departamentos' },
       { label: 'Cargos e funções', icon: IdCard, to: '/admin/cargos' },
       { label: 'Pesos do ranking', icon: SlidersHorizontal, to: '/admin/pesos-ranking' },
-      { label: 'Importações', icon: FileUp, to: '/admin/importacoes' },
     ],
   },
   {
@@ -60,8 +57,7 @@ export const adminNavigationSections: AdminNavigationSection[] = [
       { label: 'Página inicial', icon: LayoutDashboard, to: '/admin/inicio' },
       { label: 'Métricas', icon: ChartNoAxesCombined, to: '/admin/metricas' },
       { label: 'Dashboard', icon: BarChart3, to: '/admin/dashboard' },
-      { label: 'Recomendações', icon: Lightbulb, to: '/admin/oportunidades-processos' },
-      { label: 'Alertas FinOps', icon: TriangleAlert, to: '/admin/alertas-finops' },
+      { label: 'Recomendações do agente', icon: Lightbulb, to: '/admin/oportunidades-processos' },
     ],
   },
 ];

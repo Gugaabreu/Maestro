@@ -9,6 +9,7 @@ import { getMyProfile, profileDisplayName } from '../../services/profile';
 import { endSession } from '../../services/session';
 import { useAuthStore } from '../../store/authStore';
 import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
+import { useAnalysisFilters } from '../../store/analysisFilters';
 import type { AuthenticatedUser } from '../../types/auth';
 import { Header } from './Header';
 import { adminNavigationSections, adminSectionForPath, navigationByRole } from './navigation';
@@ -25,17 +26,16 @@ export function AppShell({ children, user }: AppShellProps) {
   const token = useAuthStore((state) => state.token);
   const updateUser = useAuthStore((state) => state.updateUser);
   const clearPlatformCompany = usePlatformCompanyStore((state) => state.clearCompany);
+  const clearAnalysisFilters = useAnalysisFilters((state) => state.clear);
   const navigate = useNavigate();
   const location = useLocation();
   const adminSection = user.role === 'ADMIN' ? adminSectionForPath(location.pathname) : null;
   const items = (adminSection?.items ?? navigationByRole[user.role]).filter((item) =>
-    (item.to !== '/admin/alertas-finops' || user.accessRole === 'TENANT_ADMIN')
-    && (item.to !== '/admin/metricas' || user.accessRole === 'TENANT_ADMIN')
+    (item.to !== '/admin/metricas' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/dashboard' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/oportunidades-processos' || user.accessRole === 'TENANT_ADMIN')
     && (item.to !== '/admin/pesos-ranking' || user.accessRole === 'TENANT_ADMIN')
-    && (item.to !== '/admin/empresas' || user.accessRole === 'PLATFORM_ADMIN')
-    && (item.to !== '/admin/importacoes' || user.accessRole !== 'PLATFORM_ADMIN'),
+    && (item.to !== '/admin/empresas' || user.accessRole === 'PLATFORM_ADMIN'),
   );
 
   useEffect(() => {
@@ -48,6 +48,9 @@ export function AppShell({ children, user }: AppShellProps) {
         company: profile.empresaId
           ? { id: profile.empresaId, name: profile.empresaNome ?? profile.empresaId }
           : null,
+        department: profile.departamentoId
+          ? { id: profile.departamentoId, name: profile.departamentoNome ?? profile.departamentoId }
+          : null,
       });
     }).catch(() => {
       // A tela atual continua utilizável se o resumo do perfil estiver indisponível.
@@ -58,6 +61,7 @@ export function AppShell({ children, user }: AppShellProps) {
   async function handleLogout() {
     await endSession();
     clearPlatformCompany();
+    clearAnalysisFilters();
     navigate('/login', { replace: true });
   }
 
@@ -67,6 +71,7 @@ export function AppShell({ children, user }: AppShellProps) {
         items={items}
         sectionTitle={adminSection?.label}
         sectionDescription={adminSection?.description}
+        analysisCompanyId={user.accessRole === 'TENANT_ADMIN' && adminSection?.id === 'analytics' ? user.company?.id : undefined}
         isMobileOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
       />

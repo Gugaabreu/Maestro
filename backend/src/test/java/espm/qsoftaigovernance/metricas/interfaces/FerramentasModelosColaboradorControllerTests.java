@@ -21,19 +21,24 @@ class FerramentasModelosColaboradorControllerTests {
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("CREATE TABLE ai_tools (ai_tool_id VARCHAR(64), tool_name VARCHAR(100))");
         jdbc.execute("CREATE TABLE ai_models (ai_tool_id VARCHAR(64), model_id VARCHAR(64), model_name VARCHAR(100))");
-        jdbc.execute("CREATE TABLE ai_usage_logs (company_id VARCHAR(64), employee_id VARCHAR(64), ai_tool_id VARCHAR(64), model_id VARCHAR(64), occurred_at TIMESTAMP, request_count INT)");
+        jdbc.execute("CREATE TABLE ai_usage_logs (company_id VARCHAR(64), employee_id VARCHAR(64), ai_tool_id VARCHAR(64), model_id VARCHAR(64), occurred_at TIMESTAMP, request_count INT, input_tokens BIGINT, output_tokens BIGINT)");
         jdbc.update("INSERT INTO ai_tools VALUES ('TOOL', 'Assistente')");
         jdbc.update("INSERT INTO ai_models VALUES ('TOOL', 'MODEL', 'Modelo A')");
-        jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'FUNC', 'TOOL', 'MODEL', TIMESTAMP '2026-09-10 10:00:00', 2)");
-        jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'FUNC', 'TOOL', 'MODEL', TIMESTAMP '2026-09-11 10:00:00', 3)");
-        jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'OUTRO', 'TOOL', 'MODEL', TIMESTAMP '2026-09-10 10:00:00', 100)");
+        jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'FUNC', 'TOOL', 'MODEL', TIMESTAMP '2026-09-10 10:00:00', 2, 100, 50)");
+        jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'FUNC', 'TOOL', 'MODEL', TIMESTAMP '2026-09-11 10:00:00', 3, 200, 75)");
+        jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'OUTRO', 'TOOL', 'MODEL', TIMESTAMP '2026-09-10 10:00:00', 100, 999, 999)");
         var controller = new FerramentasModelosColaboradorController(JdbcClient.create(dataSource), escopo("FUNC"));
 
         var resposta = controller.consultar("EMP", YearMonth.of(2026, 9), YearMonth.of(2026, 9));
 
         assertThat(resposta.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(resposta.getBody()).containsExactly(new FerramentasModelosColaboradorController.UsoFerramentaModelo(
-                "TOOL", "Assistente", "MODEL", "Modelo A", 5));
+                "TOOL", "Assistente", "MODEL", "Modelo A", 5, 425L, 5));
+
+        jdbc.update("INSERT INTO ai_usage_logs VALUES ('EMP', 'FUNC', 'TOOL', 'MODEL', TIMESTAMP '2026-09-12 10:00:00', 1, NULL, 40)");
+        assertThat(controller.consultar("EMP", YearMonth.of(2026, 9), YearMonth.of(2026, 9)).getBody())
+                .containsExactly(new FerramentasModelosColaboradorController.UsoFerramentaModelo(
+                        "TOOL", "Assistente", "MODEL", "Modelo A", 6, null, 5));
     }
 
     @Test

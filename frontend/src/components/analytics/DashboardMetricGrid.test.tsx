@@ -9,7 +9,7 @@ describe('DashboardMetricGrid', () => {
 
     const callsCard = screen.getByRole('heading', { name: 'Chamadas de IA' }).closest('article');
     expect(callsCard).toHaveTextContent(/Aumento de 1 chamadas/);
-    expect(screen.getAllByText(/Aumento de 1 p\.p\./).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Aumento de 1 ponto percentual/).length).toBeGreaterThan(0);
   });
 
   it('não calcula variação quando um dos períodos é inconclusivo', () => {
