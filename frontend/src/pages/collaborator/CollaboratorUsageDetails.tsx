@@ -5,42 +5,14 @@ import { getCollaboratorHourlyTokens, type HourlyTokens } from '../../services/c
 import { getCollaboratorMonthlyCalls, type CollaboratorMonthlyCalls } from '../../services/collaboratorMonthlyCalls';
 import { getCollaboratorToolModelUsage, type CollaboratorToolModelUsage } from '../../services/collaboratorToolModelUsage';
 import { useAuthStore } from '../../store/authStore';
+import { daysInPeriod, monthShift, weeklyTotals, type UsageDay } from './usagePeriods';
 
-type Day = { date: string; tokens: number | null; hours: HourlyTokens[] };
 type Box = { x: number; y: number; w: number; h: number };
 type Weighted<T> = { item: T; weight: number };
 const exact = new Intl.NumberFormat('pt-BR');
 const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
 
-function monthShift(month: string, offset: number) {
-  const [year, part] = month.split('-').map(Number);
-  return new Date(Date.UTC(year, part - 1 + offset, 1)).toISOString().slice(0, 7);
-}
-
-function daysInPeriod(from: string, to: string, hours: HourlyTokens[]): Day[] {
-  const byDate = new Map<string, HourlyTokens[]>();
-  hours.forEach((hour) => byDate.set(hour.dia, [...(byDate.get(hour.dia) ?? []), hour]));
-  const days: Day[] = [];
-  for (let date = new Date(`${from}-01T12:00:00Z`); date < new Date(`${monthShift(to, 1)}-01T12:00:00Z`); date.setUTCDate(date.getUTCDate() + 1)) {
-    const key = date.toISOString().slice(0, 10);
-    const entries = byDate.get(key) ?? [];
-    days.push({ date: key, hours: entries, tokens: entries.some((entry) => entry.tokens === null)
-      ? null : entries.reduce((sum, entry) => sum + (entry.tokens ?? 0), 0) });
-  }
-  return days;
-}
-
-function weeklyTotals(days: Day[]) {
-  const weeks: Array<{ label: string; end: string; tokens: number | null }> = [];
-  for (let index = 0; index < days.length; index += 7) {
-    const slice = days.slice(index, index + 7);
-    weeks.push({ label: slice[0].date, end: slice[slice.length - 1].date,
-      tokens: slice.some((day) => day.tokens === null) ? null : slice.reduce((sum, day) => sum + (day.tokens ?? 0), 0) });
-  }
-  return weeks;
-}
-
-function TokenTrend({ days }: { days: Day[] }) {
+function TokenTrend({ days }: { days: UsageDay[] }) {
   const weeks = weeklyTotals(days);
   const average = weeks.map((_, index) => {
     const window = weeks.slice(Math.max(0, index - 2), index + 1);
@@ -70,7 +42,7 @@ function TokenTrend({ days }: { days: Day[] }) {
   </section>;
 }
 
-function CalendarUsage({ days }: { days: Day[] }) {
+function CalendarUsage({ days }: { days: UsageDay[] }) {
   const [chosen, setChosen] = useState('');
   const selected = days.find((day) => day.date === chosen) ?? [...days].reverse().find((day) => day.hours.length > 0) ?? days[days.length - 1];
   const maximum = Math.max(1, ...days.map((day) => day.tokens ?? 0));
