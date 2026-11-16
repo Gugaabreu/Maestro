@@ -1,19 +1,20 @@
 import { useState } from 'react';
-import { ArrowRight, Info, RefreshCw } from 'lucide-react';
+import { Info, Lightbulb, RefreshCw } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
-import { deriveMetricTrend } from '../../components/analytics/dashboardInsights';
+import { deriveDashboardRiskSignals, deriveMetricTrend, type MetricTrend } from '../../components/analytics/dashboardInsights';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
-import { getAdminDashboard, type DashboardData, type DashboardMetric, type MetricSnapshot } from '../../services/dashboards';
+import { getAdminDashboard, type DashboardData, type MetricSnapshot } from '../../services/dashboards';
 import { useAuthStore } from '../../store/authStore';
 import { dashboardPeriodFor, useAnalysisFilters } from '../../store/analysisFilters';
 
 type Group = 'use' | 'cost' | 'risk';
-const groups: Record<Group, { label: string; question: string; color: string; ids: string[] }> = {
+type MetricId = keyof typeof definitions;
+const groups: Record<Group, { label: string; question: string; color: string; ids: MetricId[] }> = {
   use: { label: 'Uso e adoção', question: 'Como a IA está sendo utilizada?', color: '#ffbc11', ids: ['MET-02', 'MET-01', 'MET-03', 'MET-04'] },
   cost: { label: 'Custos e orçamento', question: 'Como estão os recursos da empresa?', color: '#0a837f', ids: ['MET-07', 'MET-05', 'MET-06'] },
   risk: { label: 'Política e segurança', question: 'Onde precisamos de atenção?', color: '#ff3d00', ids: ['MET-09', 'MET-10'] },
 };
-const definitions: Record<string, { name: string; unit: string; meaning: string }> = {
+const definitions = {
   'MET-01': { name: 'Chamadas de IA', unit: 'chamadas', meaning: 'Quantidade de chamadas registradas no período. Volume não mede produtividade.' },
   'MET-02': { name: 'Adoção de IA', unit: 'dos colaboradores ativos', meaning: 'Percentual de colaboradores atualmente ativos com uso registrado no período. Não mede frequência nem produtividade.' },
   'MET-03': { name: 'Tokens por chamada', unit: 'tokens por chamada', meaning: 'Total de tokens dividido pela quantidade de chamadas, quando a cobertura de tokens está completa.' },
@@ -24,10 +25,76 @@ const definitions: Record<string, { name: string; unit: string; meaning: string 
   'MET-09': { name: 'Chamadas fora das regras de uso', unit: 'das chamadas', meaning: 'Parcela das chamadas classificadas fora das políticas de uso.' },
   'MET-10': { name: 'Alertas de segurança', unit: 'eventos por 10 mil chamadas', meaning: 'Taxa de eventos de segurança por 10 mil chamadas. Eventos não são necessariamente incidentes.' },
 };
+type RiskMetricId = 'MET-07' | 'MET-09' | 'MET-10';
+const metricActions: Record<Exclude<MetricId, RiskMetricId>, { inspect: string; onIncrease?: string; onDecrease?: string }> = {
+  'MET-01': {
+    inspect: 'Compare quantas chamadas cada área fez e quantas funcionaram.',
+    onIncrease: 'Veja quais áreas fizeram mais chamadas e se elas continuaram funcionando na mesma proporção.',
+  },
+  'MET-02': {
+    inspect: 'Veja quais equipes usam IA e pergunte onde acesso ou treinamento ajudariam.',
+    onDecrease: 'Confira em quais áreas a adoção caiu e se mudou o acesso às ferramentas ou a necessidade de usá-las.',
+  },
+  'MET-03': {
+    inspect: 'Compare o consumo por área em tarefas parecidas. Tarefas mais longas podem exigir mais tokens.',
+    onIncrease: 'Compare alguns exemplos da mesma tarefa. Veja se mudou o modelo de IA ou se as instruções e respostas ficaram mais longas. Use essa comparação para decidir se vale ajustar o limite de uso.',
+  },
+  'MET-04': {
+    inspect: 'Acompanhe a taxa de sucesso técnico e revise uma amostra das falhas registradas.',
+    onDecrease: 'Veja se os erros se concentram em uma ferramenta ou em um tipo de tarefa. Comece a investigar por onde mais falhou.',
+  },
+  'MET-05': {
+    inspect: 'Compare o valor com a fatura do período e veja quanto do orçamento já foi usado.',
+    onIncrease: 'Compare o número de chamadas e o valor médio de cada uma para entender por que o gasto subiu.',
+  },
+  'MET-06': {
+    inspect: 'Compare períodos com faturamento completo e ferramentas usadas em tarefas semelhantes.',
+    onIncrease: 'Confira a fatura e veja quais ferramentas foram mais usadas. Use esses dados para avaliar se vale rever preços ou trocar o modelo de IA.',
+  },
+};
+
+function metricDecision(data: DashboardData, id: MetricId, current: MetricSnapshot | null, trend: MetricTrend | null) {
+  if (!current) {
+    return {
+      title: 'Indicador indisponível no período',
+      action: 'Confira se o indicador existe para os filtros selecionados antes de tomar uma decisão.',
+    };
+  }
+  const signal = deriveDashboardRiskSignals(data).find((item) => item.metricId === id);
+  if (current.status !== 'CONCLUSIVO' || current.valor === null || signal?.state === 'unknown') {
+    return {
+      title: 'Conferir os dados antes de decidir',
+      action: current.cobertura.observacao ?? 'Confira se os registros necessários para calcular este indicador foram enviados no período.',
+    };
+  }
+
+  switch (id) {
+    case 'MET-07':
+      return signal?.state === 'warning' || signal?.state === 'critical'
+        ? { title: 'Revisar o orçamento com a equipe financeira', action: 'Compare a fatura com o orçamento do período. Com a equipe financeira, avalie se vale reduzir o consumo ou rever o limite de gastos.' }
+        : { title: 'Acompanhar o orçamento', action: 'Use o consumo deste período como referência para acompanhar o próximo fechamento.' };
+    case 'MET-09':
+      return signal?.state === 'risk'
+        ? { title: 'Revisar as chamadas fora da política', action: 'Confira quais ferramentas cada área pode usar e confirme com os responsáveis se houve exceções autorizadas.' }
+        : { title: 'Manter o acompanhamento da política', action: 'Nenhuma chamada avaliada ficou fora das regras neste período. Confira se todos os usos foram avaliados.' };
+    case 'MET-10':
+      return signal?.state === 'risk'
+        ? { title: 'Revisar os eventos com a equipe de segurança', action: 'Peça à equipe de segurança para revisar os registros e indicar quais precisam de investigação.' }
+        : { title: 'Manter o monitoramento de segurança', action: 'A taxa de eventos foi zero neste período. Continue conferindo se os registros estão completos.' };
+    default: {
+      const actions = metricActions[id];
+      const action = trend?.direction === 'increase' ? actions.onIncrease
+        : trend?.direction === 'decrease' ? actions.onDecrease : undefined;
+      return { title: 'O que fazer agora', action: action ?? actions.inspect };
+    }
+  }
+}
+
 const percent = new Set(['MET-02', 'MET-04', 'MET-07', 'MET-09']);
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 function display(metricId: string, snapshot: MetricSnapshot | null) {
-  if (!snapshot || snapshot.status !== 'CONCLUSIVO' || snapshot.valor === null) return 'Inconclusivo';
+  if (!snapshot) return 'Sem dados';
+  if (snapshot.status !== 'CONCLUSIVO' || snapshot.valor === null) return 'Inconclusivo';
   const value = number.format(snapshot.valor);
   if (percent.has(metricId)) return `${value}%`;
   if (metricId === 'MET-05' || metricId === 'MET-06') return `US$ ${value}`;
@@ -38,7 +105,7 @@ function barWidth(value: number, maximum: number) { return `${Math.max(0, Math.m
 export function AdminMetricsPage() {
   const user = useAuthStore((state) => state.user);
   const [group, setGroup] = useState<Group>('use');
-  const [selected, setSelected] = useState('MET-02');
+  const [selected, setSelected] = useState<MetricId>('MET-02');
   const referenceMonth = useAnalysisFilters(state => state.referenceMonth);
   const months = useAnalysisFilters(state => state.months);
   const departmentId = useAnalysisFilters(state => state.departmentId);
@@ -48,8 +115,8 @@ export function AdminMetricsPage() {
     period, referenceMonth, ...(departmentId && group !== 'cost' ? { departmentId } : {}),
   });
   if (!user) return null;
-  const data = dashboard as DashboardData | null;
-  const metric = data?.metrics.find((item) => item.metricId === selected) as DashboardMetric | undefined;
+  const data = dashboard;
+  const metric = data?.metrics.find((item) => item.metricId === selected);
   const current = metric?.atual ?? null;
   const prior = metric?.anterior ?? null;
   const comparable = Boolean(metric && current?.status === 'CONCLUSIVO' && prior?.status === 'CONCLUSIVO'
@@ -60,6 +127,7 @@ export function AdminMetricsPage() {
   const currentValue = display(selected, current);
   const trend = metric && data ? deriveMetricTrend(metric, data.formulaVersion, data.previousFormulaVersion) : null;
   const chosenGroup = groups[group];
+  const decision = data ? metricDecision(data, selected, current, comparable ? trend : null) : null;
 
   return <AppShell user={user}><section className="mx-auto max-w-[1120px] pb-10">
     <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-maestro-teal">Análises / Métricas</p>
@@ -86,7 +154,12 @@ export function AdminMetricsPage() {
         </section>
         <aside className="rounded-2xl bg-white p-5"><p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Nesta área</p><div className="mt-4 space-y-1">{chosenGroup.ids.map((id) => <button type="button" key={id} aria-pressed={selected === id} onClick={() => setSelected(id)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left text-sm ${selected === id ? 'bg-emerald-50 text-maestro-navy' : 'text-slate-600 hover:bg-slate-50'}`}><span>{definitions[id].name}</span><strong className="whitespace-nowrap text-xs tabular-nums">{display(id, data.metrics.find((item) => item.metricId === id)?.atual ?? null)}</strong></button>)}</div></aside>
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#dce9bd] px-5 py-4 text-maestro-navy"><p className="text-sm">{group === 'cost' ? 'Confira o consumo e a cobertura do orçamento.' : group === 'risk' ? 'Revise os sinais de política e segurança neste período.' : 'Compare participação, volume e sucesso técnico.'}</p><span className="inline-flex items-center gap-1 text-xs font-semibold">Recomendações em breve <ArrowRight size={14}/></span></div>
+      {decision && <section className="mt-5 rounded-2xl bg-[#dce9bd] px-5 py-4 text-maestro-navy" aria-labelledby="metric-decision">
+        <h3 id="metric-decision" className="flex items-center gap-2 text-sm font-semibold">
+          <Lightbulb size={16} aria-hidden="true" /> {decision.title}
+        </h3>
+        <p className="mt-2 text-sm leading-6">{decision.action}</p>
+      </section>}
     </> : null}
   </section></AppShell>;
 }

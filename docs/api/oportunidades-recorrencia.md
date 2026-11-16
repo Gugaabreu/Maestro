@@ -1,6 +1,6 @@
 # API de oportunidades por recorrência de contexto
 
-O administrador da empresa consulta padrões de recorrência no histórico consolidado. A proposta pede avaliação humana de uma possível Skill corporativa. O diagnóstico de etapas da SUI-379 continua em seu contrato próprio. [OpenAPI de recorrência](../../backend/src/main/resources/static/openapi/oportunidades-recorrencia-v1.yaml) · [OpenAPI da SUI-379](../../backend/src/main/resources/static/openapi/diagnostico-processos-v1.yaml)
+O administrador da empresa consulta padrões de recorrência no histórico consolidado. A proposta orienta o administrador a confirmar com a equipe se existe uma tarefa repetível. Se a equipe confirmar objetivo, entradas e resultado esperado em comum, o administrador pode testar um modelo reutilizável ou uma Skill em pequena escala. Se os usos variarem ou faltarem evidências, a ação sugerida é reunir exemplos e acompanhar o contexto. O diagnóstico de etapas da SUI-379 continua em seu contrato próprio. [OpenAPI de recorrência](../../backend/src/main/resources/static/openapi/oportunidades-recorrencia-v1.yaml) · [OpenAPI da SUI-379](../../backend/src/main/resources/static/openapi/diagnostico-processos-v1.yaml)
 
 ## Operações
 
@@ -32,8 +32,8 @@ O contexto é a combinação de projeto cadastrado e aplicação, com os espaço
 | `contextoId`, `titulo`, `chamadas` | Identificador HMAC por empresa, versão, projeto e aplicação, título controlado e soma de chamadas do grupo. |
 | `oportunidade` | Detalhe de um contexto que atingiu o limiar no período autorizado. |
 | `oportunidade.evidencias.registrosConsolidados` | Contagem de registros históricos elegíveis que compõem a soma do contexto. |
-| `oportunidade.proposta.tipo`, `oportunidade.proposta.acao` | Tipo `SKILL_CORPORATIVA` e convite para avaliar a necessidade com a equipe. |
-| `oportunidade.justificativa`, `oportunidade.limitacoes` | Evidência da contagem e limites de interpretação. O contexto descreve uso associado a projeto e aplicação. A tarefa executada e a viabilidade exigem confirmação humana. |
+| `oportunidade.proposta.tipo`, `oportunidade.proposta.acao` | Identificador `SKILL_CORPORATIVA` do contrato. A ação descreve a validação com a equipe e as condições para testar uma solução reutilizável. |
+| `oportunidade.justificativa`, `oportunidade.limitacoes` | Evidência da contagem e limites de interpretação. A contagem mede a frequência de chamadas associadas a projeto e aplicação. A equipe confirma a tarefa e avalia a eficiência em um piloto. |
 
 Projeto, aplicação, dados de usuários, prompts, respostas, credenciais e IDs técnicos de chamadas ficam fora dos DTOs públicos. A contagem informa recorrência observada. Economia, produtividade, prioridade e confiança exigem métricas próprias.
 
