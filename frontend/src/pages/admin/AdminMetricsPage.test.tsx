@@ -39,10 +39,10 @@ it('orienta decisões distintas para tokens, orçamento e ocorrências de polít
   render(<AdminMetricsPage />);
 
   fireEvent.click(await screen.findByRole('button', { name: /Tokens por chamada/ }));
-  expect(screen.getByText(/Amostre tarefas comparáveis/)).toBeInTheDocument();
+  expect(screen.getByText(/Compare alguns exemplos da mesma tarefa/)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('tab', { name: 'Custos e orçamento' }));
-  expect(screen.getByRole('heading', { name: 'Revisar o orçamento com FinOps' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Revisar o orçamento com a equipe financeira' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('tab', { name: 'Política e segurança' }));
   expect(screen.getByRole('heading', { name: 'Revisar as chamadas fora da política' })).toBeInTheDocument();
@@ -67,7 +67,7 @@ it('distingue uma taxa zero de um resultado inconclusivo', async () => {
   expect(screen.getByRole('heading', { name: 'Manter o acompanhamento da política' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /Eventos de segurança/ }));
-  expect(screen.getByRole('heading', { name: 'Verificar os dados antes de decidir' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Conferir os dados antes de decidir' })).toBeInTheDocument();
   expect(screen.getByText('Registros de eventos incompletos.')).toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Fazer a triagem dos eventos de segurança' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Revisar os eventos com a equipe de segurança' })).not.toBeInTheDocument();
 });

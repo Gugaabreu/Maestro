@@ -52,9 +52,9 @@ test('C01 reconcilia perfil com e sem histórico e ação fundamentada após mud
 });
 
 for (const scenario of [
-  { company: 'C01', label: 'Repetição predominante', state: 'REPETICAO_PREDOMINANTE', total: 20, repeated: 17, exceptional: 0 },
-  { company: 'C05', label: 'Repetição parcial com exceções', state: 'REPETICAO_PARCIAL_COM_EXCECOES', total: 20, repeated: 8, exceptional: 4 },
-  { company: 'C09', label: 'Amostra insuficiente', state: 'AMOSTRA_INSUFICIENTE', total: 3, repeated: null, exceptional: null },
+  { company: 'C01', label: 'Etapas repetidas na maioria dos casos', state: 'REPETICAO_PREDOMINANTE', total: 20, repeated: 17, exceptional: 0 },
+  { company: 'C05', label: 'Alguns casos repetiram etapas e houve encaminhamentos a um especialista', state: 'REPETICAO_PARCIAL_COM_EXCECOES', total: 20, repeated: 8, exceptional: 4 },
+  { company: 'C09', label: 'Poucos casos para avaliar', state: 'AMOSTRA_INSUFICIENTE', total: 3, repeated: null, exceptional: null },
 ]) {
   test(scenario.company + ' reconcilia o diagnóstico com a SUI-378 e bloqueia outro tenant', async ({ page, request }) => {
     const token = await login(page, scenario.company.toLowerCase() + '.admin.sui381@example.invalid');
@@ -68,12 +68,13 @@ for (const scenario of [
     expect(diagnostic.evidencias).toMatchObject({ casos: scenario.total, casosComRepeticao: scenario.repeated,
       casosComRotaExcepcional: scenario.exceptional });
     await expect(page.getByText(scenario.label, { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Ação proposta' }).click();
+
     if (scenario.repeated === null) {
       expect(diagnostic.proposta).toBeNull();
-      await expect(page.getByText(/Nenhum experimento proposto/)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Marcar para avaliação' })).toHaveCount(0);
     } else {
       expect(diagnostic.proposta.metrica).toBeTruthy();
+      await expect(page.getByRole('heading', { name: /O que testar$/, level: 3 })).toBeVisible();
       await page.getByRole('button', { name: 'Marcar para avaliação' }).click();
       await expect(page.getByText('Marcada para avaliação nesta sessão.')).toBeVisible();
       await page.getByRole('button', { name: 'Rejeitar proposta' }).click();

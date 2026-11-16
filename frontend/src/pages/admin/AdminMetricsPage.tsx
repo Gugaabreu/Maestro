@@ -26,36 +26,36 @@ const definitions: Record<string, { name: string; unit: string; meaning: string 
 };
 const metricActions: Record<string, { inspect: string; onIncrease?: string; onDecrease?: string }> = {
   'MET-01': {
-    inspect: 'Compare o volume por departamento e confira se o sucesso técnico acompanhou o uso.',
-    onIncrease: 'Identifique quais departamentos concentraram o aumento e confira se o sucesso técnico acompanhou o volume.',
+    inspect: 'Compare quantas chamadas cada área fez e quantas funcionaram.',
+    onIncrease: 'Veja quais áreas fizeram mais chamadas e se elas continuaram funcionando na mesma proporção.',
   },
   'MET-02': {
-    inspect: 'Compare a adoção por departamento e converse com as equipes para identificar onde orientação ou acesso fariam diferença.',
-    onDecrease: 'Identifique os departamentos com menor adoção e confirme com as equipes se houve mudança de acesso ou de necessidade.',
+    inspect: 'Veja quais equipes usam IA e converse com elas para entender onde acesso ou treinamento ajudariam.',
+    onDecrease: 'Veja em quais áreas o uso caiu e pergunte se mudou o acesso às ferramentas ou a necessidade de usá-las.',
   },
   'MET-03': {
-    inspect: 'Compare a média por departamento e verifique se as equipes usam IA para atividades de complexidade semelhante.',
-    onIncrease: 'Amostre tarefas comparáveis e verifique se houve mudança de modelo, tamanho das entradas ou extensão das respostas antes de ajustar limites.',
+    inspect: 'Compare o consumo por área em tarefas parecidas. Tarefas mais longas podem exigir mais tokens.',
+    onIncrease: 'Compare alguns exemplos da mesma tarefa. Veja se mudou o modelo de IA ou se as instruções e respostas ficaram mais longas. Use essa comparação para decidir se vale ajustar o limite de uso.',
   },
   'MET-04': {
-    inspect: 'Use a taxa como referência de estabilidade técnica e revise uma amostra dos erros quando houver falhas.',
-    onDecrease: 'Revise os registros de erro do período e identifique se as falhas se concentram em uma ferramenta ou tipo de operação.',
+    inspect: 'Use a taxa como referência para acompanhar o serviço. Se houver falhas, revise alguns exemplos.',
+    onDecrease: 'Veja se os erros se concentram em uma ferramenta ou em um tipo de tarefa. Comece a investigar por onde mais falhou.',
   },
   'MET-05': {
-    inspect: 'Concilie o valor com o faturamento do período e confira a utilização do orçamento.',
-    onIncrease: 'Compare o volume de chamadas e o custo por chamada para investigar se o gasto acompanhou maior uso ou mudou por chamada.',
+    inspect: 'Compare o valor com a fatura do período e veja quanto do orçamento já foi usado.',
+    onIncrease: 'Compare o número de chamadas e o valor médio de cada uma para entender por que o gasto subiu.',
   },
   'MET-06': {
-    inspect: 'Compare períodos com faturamento completo e verifique se o conjunto de ferramentas e tarefas é semelhante.',
-    onIncrease: 'Confira as faturas e a composição do uso por ferramenta antes de renegociar preços ou alterar o modelo utilizado.',
+    inspect: 'Compare meses com todas as faturas registradas e com ferramentas e tarefas semelhantes.',
+    onIncrease: 'Confira a fatura e veja quais ferramentas foram mais usadas. Use esses dados para avaliar se vale rever preços ou trocar o modelo de IA.',
   },
 };
 
 function metricDecision(data: DashboardData, id: string, current: MetricSnapshot | null, trend: MetricTrend | null) {
   if (current?.status !== 'CONCLUSIVO' || current.valor === null || current.valor < 0) {
     return {
-      title: 'Verificar os dados antes de decidir',
-      action: current?.cobertura.observacao ?? 'Confira a cobertura da fonte para este indicador e período.',
+      title: 'Conferir os dados antes de decidir',
+      action: current?.cobertura.observacao ?? 'Confira se os registros necessários para calcular este indicador foram enviados no período.',
     };
   }
 
@@ -63,21 +63,21 @@ function metricDecision(data: DashboardData, id: string, current: MetricSnapshot
   switch (id) {
     case 'MET-07':
       return signal?.state === 'warning' || signal?.state === 'critical'
-        ? { title: 'Revisar o orçamento com FinOps', action: 'Confira a fatura e o orçamento cadastrados para o período antes de decidir se é preciso ajustar o limite ou o consumo.' }
-        : { title: 'Acompanhar o orçamento', action: 'Use o resultado como referência e acompanhe a utilização no próximo fechamento.' };
+        ? { title: 'Revisar o orçamento com a equipe financeira', action: 'Compare a fatura com o orçamento do período. Com a equipe financeira, avalie se vale reduzir o consumo ou rever o limite de gastos.' }
+        : { title: 'Acompanhar o orçamento', action: 'Compare quanto do orçamento foi usado neste mês com o próximo fechamento.' };
     case 'MET-09':
       return signal?.state === 'risk'
-        ? { title: 'Revisar as chamadas fora da política', action: 'Confira as aprovações de ferramentas e departamentos e valide as exceções com os responsáveis.' }
-        : { title: 'Manter o acompanhamento da política', action: 'O período analisado teve zero chamadas classificadas fora da política. Continue acompanhando a cobertura da classificação.' };
+        ? { title: 'Revisar as chamadas fora da política', action: 'Confira quais ferramentas cada área pode usar e confirme com os responsáveis se houve exceções autorizadas.' }
+        : { title: 'Manter o acompanhamento da política', action: 'Nenhuma chamada avaliada ficou fora das regras neste período. Confira se todos os usos foram avaliados.' };
     case 'MET-10':
       return signal?.state === 'risk'
-        ? { title: 'Fazer a triagem dos eventos de segurança', action: 'Encaminhe os eventos do período para a equipe de segurança classificar quais exigem investigação.' }
-        : { title: 'Manter o monitoramento de segurança', action: 'A taxa de eventos do período foi zero. Continue acompanhando a cobertura dos registros.' };
+        ? { title: 'Revisar os eventos com a equipe de segurança', action: 'Peça à equipe de segurança para revisar os registros e indicar quais precisam de investigação.' }
+        : { title: 'Manter o monitoramento de segurança', action: 'A taxa de eventos foi zero neste período. Continue conferindo se os registros estão completos.' };
     default: {
       const actions = metricActions[id];
       const action = trend?.direction === 'increase' ? actions.onIncrease
         : trend?.direction === 'decrease' ? actions.onDecrease : undefined;
-      return { title: 'Próximo passo sugerido', action: action ?? actions.inspect };
+      return { title: 'O que fazer agora', action: action ?? actions.inspect };
     }
   }
 }
