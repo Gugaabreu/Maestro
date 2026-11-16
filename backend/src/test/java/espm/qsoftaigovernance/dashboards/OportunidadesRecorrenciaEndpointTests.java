@@ -104,7 +104,7 @@ class OportunidadesRecorrenciaEndpointTests {
                   "empresaId":"%s", "periodo":{"inicioInclusivo":"2025-06-01T00:00:00Z","fimExclusivo":"2025-07-01T00:00:00Z"},
                   "fonte":"AI_USAGE_LOGS", "versaoRegra":"recorrencia-contexto-v1", "minimoChamadas":10,
                   "estado":"OPORTUNIDADE_DISPONIVEL", "cobertura":{"chamadasElegiveis":42,"chamadasContextualizadas":10},
-                  "oportunidades":[{"contextoId":"%s","titulo":"Contexto recorrente de uso de IA","chamadas":10}]
+                  "oportunidades":[{"contextoId":"%s","titulo":"Uso frequente de IA","chamadas":10}]
                 }
                 """.formatted(id("A-C"), contexto)));
 
@@ -119,10 +119,10 @@ class OportunidadesRecorrenciaEndpointTests {
         assertThat(oportunidade.at("/evidencias/registrosConsolidados").asLong()).isEqualTo(3);
         assertThat(oportunidade.at("/proposta/tipo").asString()).isEqualTo("SKILL_CORPORATIVA");
         assertThat(oportunidade.at("/proposta/acao").asString())
-                .startsWith("Confirme com a equipe se as chamadas têm o mesmo objetivo")
-                .contains("entradas semelhantes", "o mesmo resultado esperado", "Se a tarefa se repetir",
-                        "um modelo reutilizável ou uma Skill", "reúna exemplos e siga observando");
-        assertThat(oportunidade.path("justificativa").asString()).contains("10 chamadas elegíveis");
+                .startsWith("Confira com a equipe")
+                .contains("mesma tarefa", "mesmo resultado", "teste um modelo de trabalho",
+                        "reúna exemplos e acompanhe o uso");
+        assertThat(oportunidade.path("justificativa").asString()).contains("10 pedidos à IA no mesmo projeto e aplicativo");
         assertThat(oportunidade.path("limitacoes").size()).isPositive();
 
         var adminB = token("B", PapelAcesso.TENANT_ADMIN);

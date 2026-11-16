@@ -29,14 +29,14 @@ beforeEach(() => {
 });
 
 it.each([
-  ['REPETICAO_PREDOMINANTE', 'Repetição predominante'],
-  ['REPETICAO_PARCIAL_COM_EXCECOES', 'Repetição parcial com exceções'],
+  ['REPETICAO_PREDOMINANTE', 'Etapas repetidas na maioria dos casos'],
+  ['REPETICAO_PARCIAL_COM_EXCECOES', 'Alguns casos repetiram etapas e houve encaminhamentos a um especialista'],
 ] as const)('exibe %s e permite avaliar ou rejeitar somente na sessão', async (estado, label) => {
   vi.mocked(getProcessDiagnostic).mockResolvedValue({ ...fixture, estado });
   render(<ProcessOpportunitiesPage />);
   expect(await screen.findByText(label)).toBeInTheDocument();
   expect(screen.getByText(/Encaminhar para análise especializada/)).toBeInTheDocument();
-  expect(screen.getByText('Da descoberta à decisão')).toBeInTheDocument();
+  expect(screen.getByText('O que aconteceu e o que testar')).toBeInTheDocument();
   expect(screen.getByText(/Proporção de encaminhamentos adequados/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Marcar para avaliação' }));
   expect(screen.getByRole('status')).toHaveTextContent('Marcada para avaliação nesta sessão');
@@ -53,9 +53,9 @@ it('exibe a abstenção sem substituir contagens indisponíveis por zero', async
       atividadeRecorrente: null, variantes: [] },
   });
   render(<ProcessOpportunitiesPage />);
-  expect(await screen.findByText('Amostra insuficiente')).toBeInTheDocument();
-  expect(screen.getByText(/pelo menos 10 casos válidos/)).toBeInTheDocument();
-  expect(screen.getByText('Amostra insuficiente')).toBeInTheDocument();
+  expect(await screen.findByText('Poucos casos para avaliar')).toBeInTheDocument();
+  expect(screen.getByText(/pelo menos 10 casos completos/)).toBeInTheDocument();
+  expect(screen.getByText('Poucos casos para avaliar')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Marcar para avaliação' })).not.toBeInTheDocument();
 });
 

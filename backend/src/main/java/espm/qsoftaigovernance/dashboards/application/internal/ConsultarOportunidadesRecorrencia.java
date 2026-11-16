@@ -22,7 +22,7 @@ public class ConsultarOportunidadesRecorrencia {
     private static final String FONTE = "AI_USAGE_LOGS";
     private static final String VERSAO = "recorrencia-contexto-v1";
     private static final int MINIMO = 10;
-    private static final String TITULO = "Contexto recorrente de uso de IA";
+    private static final String TITULO = "Uso frequente de IA";
 
     private final EscopoEmpresaUseCase escopo;
     private final ConsultarUsoRecorrente historico;
@@ -109,14 +109,14 @@ public class ConsultarOportunidadesRecorrencia {
         return new Oportunidade(resumo.contextoId(), resumo.titulo(), resumo.chamadas(),
                 new Evidencias(contexto.registros()),
                 new Proposta("SKILL_CORPORATIVA",
-                        "Confirme com a equipe se as chamadas têm o mesmo objetivo, entradas semelhantes "
-                                + "e o mesmo resultado esperado. Se a tarefa se repetir, teste um modelo reutilizável "
-                                + "ou uma Skill em pequena escala. Se os usos variarem ou faltarem evidências, "
-                                + "reúna exemplos e siga observando."),
-                "O contexto reuniu %d chamadas elegíveis no período e atingiu o mínimo de %d."
+                        "Confira com a equipe se os pedidos à IA servem para a mesma tarefa, usam informações "
+                                + "parecidas e buscam o mesmo resultado. Se for o caso, teste um modelo de trabalho "
+                                + "em poucos casos. Se forem tarefas diferentes ou ainda houver dúvidas, "
+                                + "reúna exemplos e acompanhe o uso."),
+                "Foram %d pedidos à IA no mesmo projeto e aplicativo neste mês. A análise considera grupos com %d pedidos ou mais."
                         .formatted(resumo.chamadas(), MINIMO),
-                List.of("A contagem mede a frequência de chamadas associadas ao projeto e à aplicação.",
-                        "A equipe precisa confirmar a tarefa e medir eficiência em um piloto."));
+                List.of("Entram na contagem os pedidos que deram certo e seguiram as regras da empresa.",
+                        "Para saber se o modelo de trabalho ajuda, compare os resultados do teste antes de adotá-lo."));
     }
 
     public enum Estado { OPORTUNIDADE_DISPONIVEL, NENHUMA_OPORTUNIDADE, DADOS_INSUFICIENTES }
