@@ -10,7 +10,7 @@ Este documento é a referência técnica e funcional das métricas `MET-01` a `M
 | **Premissa provisória** | Regra utilizada pelo MVP, mas cuja fonte não carrega todos os atributos necessários para comprová-la historicamente. |
 | **Informação ausente** | Dado ou decisão não existente no contrato atual; o resultado é inconclusivo ou não é oferecido. |
 
-Versões vigentes: o documento OpenAPI de métricas está em `1.0-rc2`; a resposta agregada
+Versões vigentes: o documento OpenAPI de métricas está em `1.0-rc7`; a resposta agregada
 das métricas retorna `formulaVersion` `1.0-rc7`; as regras específicas de segurança
 MET-09/MET-10 estão em `1.0-rc2`; o ranking usa `ranking-v2-zscore-1`.
 
@@ -29,7 +29,7 @@ Contrato OpenAPI: [`metricas-v1.yaml`](../src/main/resources/static/openapi/metr
 
 | ID | Indicador e fórmula vigente | Fonte definitiva | Exemplo reproduzível | Estado e limitação | Teste principal |
 |---|---|---|---|---|---|
-| MET-01 | Chamadas de IA = `SUM(ai_usage_logs.request_count)` | `ai_usage_logs` | Registros com 3 e 2 chamadas resultam em `5 CHAMADAS`. | Confirmada; zero é válido. | `ConsultarMetricasMvpServiceTests.calculaAsDezMetricasComMesmaEmpresaEPeriodo` |
+| MET-01 | Chamadas de IA = `SUM(ai_usage_logs.request_count)` | `ai_usage_logs` | Registros com 3 e 2 chamadas resultam em `5 CHAMADAS`. | Confirmada; zero é válido. | `ConsultarMetricasMvpServiceTests.calculaAsOnzeMetricasComMesmaEmpresaEPeriodo` |
 | MET-02 | Taxa de usuários ativos = `colaboradores ativos com uso / colaboradores ativos * 100` | `employees`, `ai_usage_logs` | 4 ativos com uso entre 10 ativos resultam em `40%`. | Confirmada para o *snapshot* atual de `employees.active`; não representa elegibilidade histórica. | `ConsultarMetricasMvpServiceTests` |
 | MET-03 | Tokens por chamada = `(SUM(input_tokens) + SUM(output_tokens)) / SUM(request_count)` | `ai_usage_logs` | 100 tokens e 5 chamadas resultam em `20 TOKENS_POR_CHAMADA`. | Inconclusiva sem chamadas ou se qualquer chamada não tiver tokens completos. | `ConsultarMetricasMvpServiceTests` |
 | MET-04 | Taxa de sucesso = `SUM(request_count com status de sucesso) / SUM(request_count) * 100` | `ai_usage_logs` | 90 chamadas bem-sucedidas em 100 resultam em `90%`. | Inconclusiva sem chamadas ou sem status completo. | `ConsultarMetricasMvpServiceTests` |
@@ -52,11 +52,13 @@ Todas as métricas são expostas no mesmo elemento `metricas` da resposta de
 O frontend versionado no mesmo repositório as mostra no
 [`DashboardMetricGrid`](../../frontend/src/components/analytics/DashboardMetricGrid.tsx), que exibe
 valor, unidade, período, versão da fórmula e cobertura. Essa camada não recalcula fórmulas.
+O Admin da Empresa também consulta MET-01 a MET-07, MET-09 e MET-10 em
+[`AdminMetricsPage`](../../frontend/src/pages/admin/AdminMetricsPage.tsx); MET-08 e MET-11 não são exibidas nessa página.
 
 | Métrica | Implementação | Endpoint/contrato | Visualização e teste de interface | Teste backend |
 |---|---|---|---|---|
-| MET-01 | `ConsultarMetricasMvpService.chamadas` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Chamadas de IA) | `ConsultarMetricasMvpServiceTests.calculaAsDezMetricasComMesmaEmpresaEPeriodo` |
-| MET-02 | `ConsultarMetricasMvpService.usuariosAtivos` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Adoção de IA) | `ConsultarMetricasMvpServiceTests.calculaAsDezMetricasComMesmaEmpresaEPeriodo` |
+| MET-01 | `ConsultarMetricasMvpService.chamadas` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Chamadas de IA) | `ConsultarMetricasMvpServiceTests.calculaAsOnzeMetricasComMesmaEmpresaEPeriodo` |
+| MET-02 | `ConsultarMetricasMvpService.usuariosAtivos` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Adoção de IA) | `ConsultarMetricasMvpServiceTests.calculaAsOnzeMetricasComMesmaEmpresaEPeriodo` |
 | MET-03 | `ConsultarMetricasMvpService.tokensPorChamada` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Tokens por chamada); perfil do colaborador também a reutiliza | `ConsultarMetricasMvpServiceTests.naoCalculaTokensOuSucessoComCoberturaParcialDaFonte` |
 | MET-04 | `ConsultarMetricasMvpService.chamadasComSucesso` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Chamadas bem-sucedidas); perfil do colaborador também a reutiliza | `ConsultarMetricasMvpServiceTests.naoCalculaTokensOuSucessoComCoberturaParcialDaFonte` |
 | MET-05 | `ConsultarMetricasMvpService.custoTotal` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Custo total) | `ConsultarMetricasMvpServiceTests.retornaInconclusivoParaMetricasDeCustoQuandoFonteNaoPermiteORecorte` |
@@ -65,6 +67,7 @@ valor, unidade, período, versão da fórmula e cobertura. Essa camada não reca
 | MET-08 | `ConsultarMetricasMvpService.custoSemModelo` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Custo sem modelo) | `ConsultarMetricasMvpServiceTests.mantemCustoTotalValidoENaoFabricaRazoesComDenominadoresFinanceirosNulos` |
 | MET-09 | `ConsultarMetricasSegurancaService` e `MetricasSegurancaRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Uso fora da política) | `MetricasSegurancaPersistenceTests` |
 | MET-10 | `ConsultarMetricasSegurancaService` e `MetricasSegurancaRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Eventos de segurança) | `MetricasSegurancaPersistenceTests` |
+| MET-11 | `ConsultarMetricasMvpService.utilidadePercebida` e `MetricasMvpRepository.resumirUtilidade` | `GET .../metricas` | [`ManagerDashboard`](../../frontend/src/pages/manager/ManagerDashboard.tsx) (Utilidade percebida); não aparece na página de métricas do Admin da Empresa | `ConsultarMetricasMvpServiceTests.exigeCincoAvaliacoesNoEscopoIndividualENaoPonderaPorQuantidadeDeChamadas` |
 
 ## Autorização e isolamento multiempresa
 
@@ -73,7 +76,7 @@ valor, unidade, período, versão da fórmula e cobertura. Essa camada não reca
 | Colaborador | Somente o próprio colaborador e seu departamento. | Não. | Não aplicável. |
 | Executivo/Gestor | Somente o departamento ao qual está atribuído. | Não; parâmetro divergente é negado. | Não aplicável. |
 | Admin da Empresa | Todos os departamentos da própria empresa. | Sim, dentro da própria empresa. | Não aplicável. |
-| Admin Geral do MAESTRO (`PLATFORM_ADMIN`) | Fluxo privilegiado para empresa consultada, conforme JWT e regra de escopo. | Conforme o contrato de escopo. | Sim, consulta permitida ou negada é auditada. |
+| Admin Geral do MAESTRO (`PLATFORM_ADMIN`) | Empresa existente informada na rota, em escopo de empresa e sem vínculo de colaborador; empresa inexistente retorna `403`. | Sim, um departamento existente da empresa consultada; outro retorna `403`. | Sim, consulta permitida ou negada é auditada. |
 
 Implementação de escopo: [`EscopoEmpresaJwtService`](../src/main/java/espm/qsoftaigovernance/identidade/infrastructure/security/EscopoEmpresaJwtService.java). Evidências automatizadas: `AutenticacaoEndpointTests` e `EscopoEmpresaJwtServiceTests`.
 
