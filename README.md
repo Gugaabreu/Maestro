@@ -4,22 +4,40 @@ Projeto Integrado IV desenvolvido pela equipe **Ananditos**, da ESPM, em parceri
 
 A solução tem como objetivo ajudar empresas a compreender como a Inteligência Artificial é utilizada por seus colaboradores, quanto esse uso custa, quais resultados gera e quais riscos precisam ser tratados. A plataforma transforma dados dispersos de consumo de IA em indicadores, análises, previsões e recomendações para apoiar decisões de gestores e colaboradores.
 
-> **Status atual (02/09/2026):** Sprint 0 concluída. A Sprint 1 é a sprint atual, com a base do backend, a persistência PostgreSQL e as APIs core de consumo de IA implementadas. O encerramento da Sprint 1 depende da revisão e validação das entregas pela equipe.
+> **Status atual (16/11/2026):** Sprint 4 em fechamento. As funcionalidades da release foram congeladas em 13/11/2026, o aceite da sprint está previsto para 16/11 e a apresentação final para 24/11. O MVP integrado — backend, BFF, frontend e carga da base sintética — está implementado; as pendências de release estão listadas em [Pendências conhecidas](#pendências-conhecidas).
 
 ## Estado atual da implementação
 
-O repositório já contém uma aplicação backend executável, não apenas o planejamento do produto:
+O repositório contém o MVP integrado do MAESTRO, executável por Docker Compose:
 
-- Java 25, Maven Wrapper, Spring Boot e Spring Modulith configurados;
-- monólito organizado em oito módulos de negócio, cada um com suas camadas internas;
-- 18 entidades/tabelas do MVP mapeadas com JPA/Hibernate, migrations Flyway e conexão PostgreSQL por configuração externa;
-- serviços de gravação e consulta de consumo de IA, com validação de campos, referências, status e precisão numérica;
-- endpoints POST e GET, consulta por empresa/período, paginação e contratos JSON de sucesso e erro;
-- testes de arquitetura, regras de negócio, persistência e contratos HTTP, incluindo integração com PostgreSQL e workflow de CI.
+- **Backend** — Java 25, Spring Boot 4.1.1 e Spring Modulith; monólito com oito módulos de negócio, esquema PostgreSQL versionado por Flyway (migrations V1 a V37), autenticação JWT, RBAC e isolamento multiempresa;
+- **BFF** — aplicação Node.js 22 separada, que atende dashboards, ranking e telas administrativas encaminhando o JWT ao backend, sem acessar banco ou CSV;
+- **Frontend** — React, Vite, TypeScript e Tailwind, com painéis para Admin Geral, Admin da Empresa, Gestor e Colaborador;
+- **Dados** — carga inicial idempotente dos 17 CSVs tratados para a empresa de demonstração `C01` e fluxo de importação com staging, preview, idempotência e histórico;
+- **Indicadores** — métricas `MET-01` a `MET-11`, comparação entre períodos, ranking por departamento com pesos configuráveis e alertas FinOps;
+- **Analítico** — perfis descritivos de uso de IA (K-means em lote), recomendações do agente, oportunidades por recorrência, resultados por tarefa e simulação de otimização de licenças;
+- **Gateway de IA** — porta independente de fornecedor, adapter da OpenAI, catálogo de modelos autorizados por empresa, políticas e persistência de metadados de uso;
+- **Qualidade** — testes automatizados nas três camadas, ArchUnit, Spring Modulith, JaCoCo, GitHub Actions e Jenkins com gates de cobertura.
 
-O frontend React, a importação completa dos CSVs, os dashboards e o cálculo dos indicadores **ainda não estão implementados**. A autenticação JWT, o isolamento multiempresa, o RBAC administrativo e gerencial e o primeiro adapter de provedor de IA já existem; os demais perfis, o endpoint público do gateway e a avaliação de risco/custo permanecem pendentes.
+Medição da candidata técnica `1b7eea1` (12/11/2026), detalhada em [SUI-387](Sprints/Sprint4/SUI-387/README.md):
 
-**Uso atual: desenvolvimento e demonstração local.** Os endpoints implementados possuem autorização explícita e negação por padrão, mas a publicação em rede continua condicionada à conclusão dos demais módulos e perfis do MVP.
+| Camada | Resultado |
+| --- | --- |
+| Backend | 957 testes Maven aprovados; JaCoCo com 93,22% de linhas e 90,50% de branches; complexidade máxima 10 |
+| BFF | 50 testes aprovados com `node --test` |
+| Frontend | 153 testes aprovados em 36 arquivos e build aprovado |
+
+**Uso atual: desenvolvimento, homologação e demonstração local com base sintética.** A plataforma não foi validada com dados reais de clientes nem publicada em rede.
+
+### Pendências conhecidas
+
+- vincular o pipeline Jenkins aprovado e a referência de delta de cobertura ao SHA final da release;
+- registrar a sessão de homologação e o aceite do PO ([SUI-381](Sprints/Sprint4/SUI-381/README.md));
+- geração real bem-sucedida na OpenAI: as tentativas de 11 e 12/11 retornaram erro de credencial e, depois, saldo esgotado; os erros foram rastreados e persistidos ([SUI-386](Sprints/Sprint4/SUI-386/README.md));
+- a rota de detalhes gerenciais retorna `500` em dois casos para os quais o OpenAPI prevê `403` e `400`;
+- endpoint público de geração do gateway e avaliação prévia de risco e custo ainda não existem;
+- o módulo `creditos` (AI Credits) possui apenas a estrutura de pacotes;
+- explicabilidade dos indicadores e acessibilidade no navegador seguem em aberto.
 
 ## Problema
 
@@ -136,13 +154,14 @@ As capacidades abaixo representam a visão funcional completa: nem todas estão 
 
 ## Perfis de usuário
 
-Perfis previstos para o produto. As telas e as permissões de acesso ainda serão implementadas.
+Os quatro perfis abaixo estão implementados. O escopo efetivo é sempre imposto pelo backend a partir do JWT.
 
-| Perfil | Principais capacidades |
-| --- | --- |
-| Diretor | Visualizar empresas, departamentos, indicadores globais, custos, ROI, maturidade, riscos e distribuição de tokens. |
-| Gestor | Acompanhar sua área, equipe, metas, recomendações, ranking completo e oportunidades de capacitação. |
-| Colaborador | Consultar o próprio consumo, evolução, AI Credits, alertas, recomendações e posição quando estiver no Top 3. |
+| Perfil | Papel | Escopo e telas |
+| --- | --- | --- |
+| Admin Geral do MAESTRO | `PLATFORM_ADMIN` | Administra empresas, pessoas e acessos. Não recebe ranking nem nomes de colaboradores. |
+| Admin da Empresa | `TENANT_ADMIN` | Todos os departamentos da própria empresa: página inicial, métricas, dashboard, recomendações do agente, departamentos, cargos, pesos do ranking e importações. |
+| Gestor | `MANAGER` | Somente o departamento ao qual está atribuído: painel e dashboard do departamento, além do próprio uso. |
+| Colaborador | `COLLABORATOR` | Somente os próprios dados: painel, detalhes de uso e perfil de uso. |
 
 ## Arquitetura adotada
 
@@ -150,44 +169,69 @@ O backend utiliza um **monólito modular com Spring Modulith**, organizado por c
 
 Os limites estão documentados nos [diagramas C4](docs/architecture/c4/03-modulos-backend.md) e nas [decisões arquiteturais (ADRs)](docs/architecture/adr/README.md). Spring Modulith e ArchUnit verificam dependências permitidas, encapsulamento, camadas e ausência de ciclos no build.
 
-O frontend mantém chamadas diretas à API para autenticação e operações organizacionais.
-Consultas analíticas de dashboards passam pelo BFF separado; o BFF encaminha o JWT à API,
-que continua responsável por RBAC e isolamento multiempresa. A rota upstream de métricas
-será conectada após a publicação dos contratos da SUI-356.
+O frontend mantém chamadas diretas à API para autenticação. Consultas analíticas de
+dashboards, ranking e operações administrativas passam pelo [BFF](bff/README.md), que
+encaminha o JWT à API; o backend continua responsável por RBAC e isolamento multiempresa.
 
 ```mermaid
 flowchart TD
-    A["Insomnia / cliente HTTP local"] --> C["Backend Spring Boot / monólito modular"]
-    B["Frontend React"] -->|"REST/JSON + JWT — dashboards"| E["BFF Node.js 22 — aplicação separada"]
-    B -->|"REST/JSON + JWT — autenticação e operações core"| C
-    E -. "REST/JSON + JWT — rotas SUI-356 pendentes" .-> C
+    B["Frontend React"] -->|"REST/JSON + JWT — dashboards, ranking e administração"| E["BFF Node.js 22 — aplicação separada"]
+    B -->|"REST/JSON + JWT — autenticação"| C["Backend Spring Boot / monólito modular"]
+    E -->|"REST/JSON + JWT"| C
     C --> D[("PostgreSQL 17")]
-    C -. "Adapter implementado; fluxo público pendente" .-> F["OpenAI Responses API"]
+    C -. "Adapter implementado; endpoint público de geração pendente" .-> F["OpenAI Responses API"]
 ```
 
 Os oito módulos já estruturados em `backend/src/main/java/espm/qsoftaigovernance` são:
 
 | Módulo | Responsabilidade e implementação atual |
 | --- | --- |
-| `identidade` | Ciclo JWT, refresh/logout, administrador global, bloqueio de login, isolamento empresarial e RBAC de `PLATFORM_ADMIN`, `COLLABORATOR` e `MANAGER` implementados. |
-| `organizacao` | Empresas, departamentos, colaboradores e projetos mapeados em JPA; exemplo estrutural de consulta. |
-| `ingestao` | Estrutura e normalizadores da base tratada; importação recorrente, lotes e rastreabilidade pendentes. |
-| `gatewayia` | Porta independente de fornecedor e adapter da OpenAI implementados; endpoint público e avaliação de risco/custo pendentes. |
-| `governanca` | Modelos de consumo, ferramentas, modelos de IA, licenças, orçamento, faturamento e segurança; serviços e endpoints de consumo implementados. |
-| `metricas` | Modelos de produtividade e capacitação mapeados; cálculo de KPIs, ROI e maturidade pendente. |
-| `creditos` | Estrutura para pontos, níveis e reconhecimento; regras funcionais pendentes. |
-| `dashboards` | Estrutura para consultas e projeções por perfil; dashboards e relatórios pendentes. |
+| `identidade` | Ciclo JWT, refresh/logout, bloqueio de login, auditoria de autenticação e autorização, administração de usuários, pessoas e gerentes, perfil próprio e escopo por empresa e departamento. |
+| `organizacao` | Administração de empresas, departamentos, cargos e estrutura organizacional. |
+| `ingestao` | Importação CSV com staging, idempotência, versões e histórico; normalização da base tratada; carga inicial dos 17 CSVs. |
+| `gatewayia` | Porta independente de fornecedor, adapter da OpenAI, catálogo de modelos autorizados, políticas de IA, alertas e metadados de uso. Endpoint público de geração pendente. |
+| `governanca` | Registro e consulta de consumo de IA, consumo da equipe, alertas FinOps, avaliação de utilidade dos registros de uso e rastreio por `traceId`. |
+| `metricas` | Métricas `MET-01` a `MET-11`, métricas de segurança, ranking com pesos, adoção por departamento, orçamento executado, uso e custo por modelo, detalhes gerenciais e resultados por tarefa. |
+| `creditos` | Apenas a estrutura de pacotes; regras de AI Credits não implementadas. |
+| `dashboards` | Perfis de uso de IA, recomendações do agente, diagnóstico de processos e oportunidades por recorrência. |
 
 A organização executável dos pacotes, as responsabilidades das camadas e as regras de dependência estão descritas em [Estrutura Inicial do Monólito Modular](docs/architecture/backend-structure.md).
 
-As entidades JPA, os relacionamentos, as restrições e o procedimento de validação do PostgreSQL estão documentados em [Modelo ORM e esquema físico do MVP](docs/database/orm-schema.md). Os 17 CSVs de referência deram origem a 18 tabelas de negócio, incluindo a associação normalizada `approved_ai_tool_departments`. As migrations `V1__create_mvp_schema.sql` e `V2__align_definitive_dataset_nullability.sql` estão versionadas em `backend/src/main/resources/db/migration`.
+As entidades JPA, os relacionamentos, as restrições e o procedimento de validação do PostgreSQL estão documentados em [Modelo ORM e esquema físico do MVP](docs/database/orm-schema.md). Os 17 CSVs de referência deram origem a 18 tabelas de negócio, incluindo a associação normalizada `approved_ai_tool_departments`. As migrations `V1` a `V37` estão versionadas em `backend/src/main/resources/db/migration` e incluem autenticação, importações, catálogo e políticas de IA, alertas FinOps, pesos do ranking, avaliações de utilidade, perfis de uso, recomendações e resultados por tarefa.
 
 As convenções da exportação tratada, os valores ausentes e as regras para importação
 estão definidos no [Contrato da base definitiva](docs/database/definitive-dataset-contract.md).
 
 > Stack atual do backend: Java 25, Spring Boot 4.1.1, Spring Modulith 2.1.1 e Maven 3.9.12 por meio do Maven Wrapper.
 
-PostgreSQL 17 é o SGBD principal, com Spring Data JPA/Hibernate e Flyway. H2 é utilizado nos testes comuns. React está definido para o frontend, e Python para ETL/analytics nas ADRs, mas essas aplicações ainda não foram implementadas neste repositório.
+PostgreSQL 17 é o SGBD principal, com Spring Data JPA/Hibernate e Flyway. H2 é utilizado nos testes comuns. O BFF usa Node.js 22 e o frontend usa React, Vite, TypeScript, Tailwind e Zustand, com Vitest e Playwright. Os pipelines analíticos em Python e R ficam em `Sprints/` e `scripts/` e não fazem parte do runtime da aplicação.
+
+## Métricas, ranking e análises
+
+As métricas são consultadas em `GET /api/v1/empresas/{empresaId}/metricas`. Cada resultado informa valor, unidade, período, versão da fórmula, cobertura e estado (`CONCLUSIVO` ou `INCONCLUSIVO`); dado ausente nunca é convertido em zero.
+
+| ID | Indicador |
+| --- | --- |
+| MET-01 | Chamadas de IA |
+| MET-02 | Taxa de usuários ativos |
+| MET-03 | Tokens por chamada |
+| MET-04 | Taxa de sucesso |
+| MET-05 | Custo total em USD |
+| MET-06 | Custo por chamada |
+| MET-07 | Orçamento consumido |
+| MET-08 | Custo sem modelo |
+| MET-09 | Uso fora da política |
+| MET-10 | Eventos de segurança por 10 mil chamadas |
+| MET-11 | Utilidade percebida dos registros de uso |
+
+As métricas de custo (MET-05 a MET-08) só são conclusivas em mês-calendário completo, no escopo da empresa e com faturamento em USD. O ranking por departamento usa MET-03, MET-04 e MET-09 com normalização por z-score e pesos de 1 a 5 definidos pelo Admin da Empresa. Os dashboards comparam o período selecionado (bimestral, trimestral ou semestral) com o período anterior de mesma duração.
+
+Fórmulas, limitações e rastreabilidade estão no [catálogo de métricas do MVP 1](backend/docs/mvp1-metricas-rastreabilidade.md). Componentes analíticos relacionados:
+
+- [perfis descritivos de uso de IA](Sprints/Sprint4/SUI-376/README.md) e sua [publicação](Sprints/Sprint4/SUI-377/README.md);
+- [perfil contínuo do colaborador](docs/product/perfil-continuo-uso-ia.md);
+- [oportunidades por recorrência](docs/api/oportunidades-recorrencia.md) e [resultados por tarefa](docs/api/resultados-tarefas.md);
+- [otimização de licenças](scripts/pesquisa-operacional/otimizacao_licencas.py), uma simulação que não altera dados.
 
 ## Entregáveis do semestre
 
@@ -207,15 +251,16 @@ O projeto integra os componentes curriculares do semestre em uma única soluçã
 
 ## Roadmap
 
-| Etapa | Situação em 02/09/2026 | Entregas e próximos passos |
+| Etapa | Situação em 16/11/2026 | Entregas |
 | --- | --- | --- |
-| Sprint 0 — planejamento e direcionamento | Concluída | Base de produto, requisitos, priorização do MVP, documentação arquitetural e organização inicial do projeto. |
-| Sprint 1 — fundação técnica e APIs core | Atual / em andamento | Backend Java 25, oito módulos, entidades ORM, migrations, conexão PostgreSQL, serviços e endpoints POST/GET implementados; revisão e demonstração das entregas para fechamento. |
-| Evolução do núcleo do MVP | Próximas entregas a priorizar | Autenticação/RBAC, ingestão recorrente, frontend React, indicadores e dashboards. |
-| Integrações e inteligência | Planejadas conforme backlog | Provedor de IA, recomendações, AI Credits e incrementos analíticos após o núcleo demonstrável. |
-| Qualidade e validação | Contínuas | Testes automatizados e CI já configurados; ampliar cobertura junto às novas funcionalidades e validar os ciclos mensais do MVP com PO/equipe. |
+| Sprint 0 — planejamento e direcionamento | Concluída | Base de produto, requisitos, priorização do MVP e documentação arquitetural. |
+| Sprint 1 — fundação técnica e APIs core | Concluída | Backend Java 25, oito módulos, entidades ORM, migrations, PostgreSQL e endpoints de consumo de IA; tratamento e análise exploratória da base. |
+| Sprint 2 — acesso, ingestão e ambiente | Concluída | Autenticação e RBAC, importação CSV, gateway e catálogo de modelos, frontend inicial e ambiente Docker reproduzível. |
+| Sprint 3 — métricas e dashboards | Concluída | Motor de métricas, API com período e filtros, ranking, dashboards por perfil, BFF e carga inicial dos 17 CSVs. |
+| Sprint 4 — análises, curadoria e homologação | Em fechamento | Perfis de uso, recomendações, oportunidades de processos, revisão SOLID, evidências de testes e homologação integrada. |
+| Apresentação final | Prevista para 24/11/2026 | Demonstração do MVP e validação com a QSOFT. |
 
-O Jira é a fonte oficial para responsáveis, critérios de aceite, Definition of Done e andamento de cada tarefa. Este resumo não substitui a aprovação da equipe nem marca automaticamente a Sprint 1 como encerrada. A ordenação funcional permanece no [backlog priorizado](docs/product/backlog-priorizado.md).
+O Jira é a fonte oficial para responsáveis, critérios de aceite, Definition of Done e andamento de cada tarefa. Este resumo não substitui a aprovação da equipe nem o aceite do PO. A ordenação funcional permanece no [backlog priorizado](docs/product/backlog-priorizado.md).
 
 ## Processo de desenvolvimento
 
@@ -325,7 +370,7 @@ docker compose --env-file backend/.env up --build --detach
 docker compose --env-file backend/.env ps
 ```
 
-O Compose completo constrói e inicia PostgreSQL, backend e frontend. Para validar health
+O Compose completo constrói e inicia PostgreSQL, backend, BFF e frontend, além do serviço `initial-data`, que executa a carga sintética uma única vez. Por padrão, o backend fica em `127.0.0.1:8080`, o BFF em `127.0.0.1:3001` e o frontend em `127.0.0.1:5173`. Para validar health
 checks e migrations em uma única execução, use:
 
 ```powershell
@@ -335,7 +380,7 @@ pwsh ./scripts/environment/Test-Sprint2Environment.ps1
 O procedimento reproduzível e o diagnóstico de conflitos estão em
 [Ambiente Docker reproduzível da Sprint 2](docs/operations/sprint2-docker-environment.md).
 Para iniciar somente o banco, acrescente `postgres` ao comando `up`. Se houver conflito de
-porta, configure `POSTGRES_PORT`, `BACKEND_PORT` ou `FRONTEND_PORT` no arquivo local.
+porta, configure `POSTGRES_PORT`, `BACKEND_PORT`, `BFF_PORT` ou `FRONTEND_PORT` no arquivo local.
 
 O único local adotado para o arquivo é `backend/.env`. O backend encontra esse mesmo arquivo quando é iniciado pela raiz do repositório ou pelo diretório `backend`. Variáveis configuradas no sistema operacional ou na IDE têm precedência.
 
@@ -365,7 +410,28 @@ Também é possível executar o JAR gerado a partir da raiz:
 java -jar backend/target/qsoft-ai-governance.jar
 ```
 
-O perfil padrão `dev` utiliza PostgreSQL, executa as migrations Flyway pendentes e valida o esquema com Hibernate (`ddl-auto=validate`). A aplicação não importa automaticamente os CSVs nem cadastra dados de demonstração. Os testes comuns utilizam H2 no perfil `test`.
+O perfil padrão `dev` utiliza PostgreSQL, executa as migrations Flyway pendentes e valida o esquema com Hibernate (`ddl-auto=validate`). Iniciado dessa forma, o backend não importa os CSVs nem cadastra dados de demonstração; a base sintética é carregada pelo procedimento descrito em [Carga inicial dos 17 CSVs](backend/docs/operations/carga-inicial-17-csvs.md). Os testes comuns utilizam H2 no perfil `test`.
+
+### BFF e frontend
+
+O BFF requer Node.js 22 ou superior:
+
+```powershell
+cd bff
+npm test
+npm start
+```
+
+Para o frontend:
+
+```powershell
+cd frontend
+npm ci
+npm test
+npm run dev
+```
+
+`npm run build` gera os arquivos estáticos e `npm run test:e2e` executa os cenários Playwright. As variáveis de ambiente do BFF estão em [bff/README.md](bff/README.md) e as do frontend em `frontend/.env.example`.
 
 ### Validação com PostgreSQL e CI
 
@@ -403,7 +469,7 @@ A senha deve possuir entre 12 e 72 bytes UTF-8. Essa conta recebe o papel
 de empresas em endpoint próprio de uma task posterior.
 
 Contas corporativas são criadas com o papel `COLLABORATOR` e podem ser promovidas a
-`MANAGER` por um `PLATFORM_ADMIN`. O gerente consulta somente funcionários e consumos
+`MANAGER` por um `PLATFORM_ADMIN`. O papel `TENANT_ADMIN` representa o Admin da Empresa. O gerente consulta somente funcionários e consumos
 de IA de seu departamento; sua lotação atual é conferida no banco a cada acesso.
 Por padrão, cinco falhas em
 15 minutos bloqueiam a conta por 15 minutos; limiar, janela e duração são
@@ -423,9 +489,10 @@ autorização negadas são registradas na trilha técnica sem armazenar o JWT.
 
 O backend possui um contrato interno independente de fornecedor e um adapter funcional
 para a OpenAI Responses API. Modelo, URL, timeout e credencial são configurados por
-ambiente; a chave não possui valor versionado. Nesta etapa não existe endpoint público
-para enviar prompts: o adapter é consumido internamente pelo caso de uso e prepara a
-integração das próximas tarefas. Contratos, mapeamentos, erros e teste controlado estão
+ambiente; a chave não possui valor versionado. Cada geração consulta o catálogo de
+modelos autorizados da empresa e grava apenas metadados de uso. Ainda não existe endpoint
+público para enviar prompts nem avaliação prévia de risco e custo: o adapter é consumido
+internamente pelo caso de uso. Contratos, mapeamentos, erros e teste controlado estão
 documentados em [Contrato do Gateway de IA](docs/api/gateway-ia.md).
 
 ## API de consumo de IA
