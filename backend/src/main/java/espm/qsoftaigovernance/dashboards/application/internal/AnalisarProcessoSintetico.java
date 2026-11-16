@@ -106,22 +106,22 @@ public final class AnalisarProcessoSintetico {
 
     private static Proposta proposta(Estado estado) {
         return switch (estado) {
-            case REPETICAO_PREDOMINANTE -> new Proposta("Experimentar uma lista de conferência na primeira análise",
-                    "Uma conferência inicial mais clara pode reduzir retornos à mesma etapa.",
-                    "Compare casos semelhantes antes e depois da lista, com avaliação humana dos motivos de retorno.",
-                    "Proporção de casos com repetição da mesma atividade pelo mesmo papel.",
-                    "Preserve conferências obrigatórias e registre também correções e exceções.");
+            case REPETICAO_PREDOMINANTE -> new Proposta("Testar uma lista de conferência na primeira análise",
+                    "Uma lista do que conferir logo no início pode evitar que a equipe volte à mesma etapa.",
+                    "Use a lista em alguns casos semelhantes. Compare com casos anteriores e peça à equipe que anote por que precisou voltar à etapa.",
+                    "Compare, antes e depois, a parcela de casos em que a mesma etapa foi repetida pela mesma função.",
+                    "Mantenha as conferências obrigatórias e registre as correções e exceções.");
             case REPETICAO_PARCIAL_COM_EXCECOES, ROTA_EXCEPCIONAL_OBSERVADA -> new Proposta(
-                    "Revisar os critérios de encaminhamento com a equipe",
-                    "Critérios mais explícitos podem ajudar a separar o fluxo direto da rota especializada.",
-                    "Peça a revisores humanos para comparar a triagem atual e a triagem guiada em casos equivalentes.",
-                    "Proporção de encaminhamentos considerados adequados pelos revisores.",
-                    "Mantenha a rota especializada e a aprovação humana.");
-            case REPETICAO_PARCIAL -> new Proposta("Investigar os motivos de retorno à etapa",
-                    "Os casos com retorno podem compartilhar uma condição observável.",
-                    "Compare casos com e sem retorno e registre os motivos confirmados pela equipe.",
-                    "Proporção de retornos cujo motivo foi confirmado por revisão humana.",
-                    "Preserve o fluxo atual durante a observação.");
+                    "Rever quando chamar um especialista",
+                    "Uma regra clara pode ajudar a equipe a decidir quais casos precisam de um especialista.",
+                    "Compare a decisão atual com a nova regra em casos parecidos. Peça à equipe para revisar as duas decisões.",
+                    "Compare a parcela de encaminhamentos que a equipe considera corretos.",
+                    "Mantenha o encaminhamento ao especialista e deixe a decisão final com a equipe.");
+            case REPETICAO_PARCIAL -> new Proposta("Entender por que a equipe volta à etapa",
+                    "Os casos que voltam à etapa podem ter um motivo em comum.",
+                    "Compare casos que voltaram à etapa com os que seguiram em frente. Anote os motivos que a equipe confirmou.",
+                    "Veja em que parcela dos retornos a equipe conseguiu confirmar o motivo.",
+                    "Mantenha o processo atual enquanto reúne os exemplos.");
             default -> null;
         };
     }

@@ -80,7 +80,7 @@ class AnalisarProcessoSinteticoTests {
         assertThat(evidencias.casosComRepeticao()).isEqualTo(8);
         assertThat(evidencias.casosComRotaExcepcional()).isEqualTo(4);
         assertThat(evidencias.variantes()).extracting(item -> item.casos()).containsExactly(8, 8, 4);
-        assertThat(resultado.proposta().restricao()).contains("aprovação humana");
+        assertThat(resultado.proposta().restricao()).contains("encaminhamento ao especialista", "decisão final com a equipe");
         var absteve = AnalisarProcessoSintetico.analisar(processo("C09"), fonte);
         assertThat(absteve.evidencias().casosComRepeticao()).isNull();
         assertThat(absteve.evidencias().variantes()).isEmpty();

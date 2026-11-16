@@ -4,6 +4,7 @@ import { AppShell } from '../../components/layout/AppShell';
 import { getRecurrenceDetail, getRecurrenceOpportunities, type RecurrenceDetail, type RecurrenceList } from '../../services/recurrenceOpportunities';
 import { useAuthStore } from '../../store/authStore';
 import { useAnalysisFilters } from '../../store/analysisFilters';
+import { ProcessOpportunitiesDiagnostic } from './ProcessOpportunitiesPageDiagnostic';
 
 const number = (value: number) => value.toLocaleString('pt-BR');
 
@@ -24,6 +25,8 @@ function Recommendations() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [diagnosticView, setDiagnosticView] = useState<'unopened' | 'open' | 'closed'>('unopened');
+  const showDiagnostic = diagnosticView === 'open';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -56,22 +59,34 @@ function Recommendations() {
   const lead = opportunities.reduce<(typeof opportunities)[number] | null>((best, item) => !best || item.chamadas > best.chamadas ? item : best, null);
   return <>
     <header className="mb-6 flex flex-wrap items-end justify-between gap-5">
-      <div><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Análises / Recomendações do agente</p><h1 className="mt-2 font-poppins text-3xl font-semibold text-maestro-navy">Oportunidades de uso de IA</h1><p className="mt-2 text-sm text-slate-600">Explore contextos recorrentes, confira as evidências e avalie o próximo passo.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Análises / Recomendações do agente</p><h1 className="mt-2 font-poppins text-3xl font-semibold text-maestro-navy">Oportunidades de uso de IA</h1><p className="mt-2 text-sm text-slate-600">Veja onde a IA é usada com frequência e o que vale conversar com a equipe.</p></div>
+      <button
+        type="button"
+        aria-controls="diagnostico-processos"
+        aria-expanded={showDiagnostic}
+        onClick={() => setDiagnosticView(view => view === 'open' ? 'closed' : 'open')}
+        className="rounded-lg border border-maestro-teal px-4 py-2 text-sm font-semibold text-maestro-teal"
+      >
+        {showDiagnostic ? 'Ocultar diagnóstico de processos' : 'Ver diagnóstico de processos (demonstração)'}
+      </button>
     </header>
-    <p className="mb-5 text-xs text-slate-500">Diagnóstico do mês final selecionado, para toda a empresa. O motor de recorrência ainda não oferece recorte por período ou departamento.</p>
+    <div id="diagnostico-processos" hidden={!showDiagnostic} className="mb-8">
+      {diagnosticView !== 'unopened' && <ProcessOpportunitiesDiagnostic />}
+    </div>
+    <p className="mb-5 text-xs text-slate-500">Análise de toda a empresa no mês final selecionado. O filtro de departamento não se aplica a esta análise.</p>
     {loading && <p role="status" className="rounded-2xl bg-white p-8">Carregando oportunidades…</p>}
     {!loading && listError && <State icon={<TriangleAlert />} title="Não conseguimos carregar as oportunidades" description="Tente novamente para consultar este mês." retry={() => setAttempt(value => value + 1)} />}
-    {!loading && list?.estado === 'DADOS_INSUFICIENTES' && <State icon={<FileSearch />} title="Dados insuficientes neste mês" description={`${number(list.cobertura.chamadasContextualizadas)} chamadas elegíveis têm contexto identificado. São necessárias pelo menos ${list.minimoChamadas} chamadas no mesmo contexto para apresentar uma oportunidade. Escolha outro mês para consultar o histórico.`} />}
-    {!loading && list?.estado === 'NENHUMA_OPORTUNIDADE' && <State icon={<Sparkles />} title="Nenhuma oportunidade neste mês" description="Há chamadas contextualizadas, mas nenhum contexto atingiu o mínimo de chamadas. Escolha outro mês para consultar o histórico." />}
+    {!loading && list?.estado === 'DADOS_INSUFICIENTES' && <State icon={<FileSearch />} title="Dados insuficientes neste mês" description={`${number(list.cobertura.chamadasContextualizadas)} de ${number(list.cobertura.chamadasElegiveis)} pedidos concluídos dentro das regras têm projeto e aplicativo identificados. A análise precisa de pelo menos ${list.minimoChamadas} pedidos para o mesmo projeto e aplicativo.`} />}
+    {!loading && list?.estado === 'NENHUMA_OPORTUNIDADE' && <State icon={<Sparkles />} title="Nenhuma oportunidade neste mês" description="Nenhum par de projeto e aplicativo atingiu o mínimo de pedidos neste mês. Use o filtro de mês para consultar o histórico." />}
     {!loading && lead && list && <>
       <section className="grid gap-6 overflow-hidden rounded-3xl bg-[#003b37] p-7 text-white lg:grid-cols-[1fr_270px]" aria-label="Síntese das oportunidades">
-        <div><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#dce9bd]"><Sparkles size={15} /> Síntese do agente Maestro</p><h2 className="mt-6 font-poppins text-3xl font-semibold">{opportunities.length} {opportunities.length === 1 ? 'contexto recorrente' : 'contextos recorrentes'} neste mês</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#d1e4df]">O histórico mostra chamadas associadas aos mesmos contextos. A tarefa realizada e a possibilidade de criar uma Skill precisam ser confirmadas pela equipe.</p><a href="#oportunidades" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[#dce9bd] px-5 py-3 text-sm font-semibold text-maestro-navy">Examinar oportunidades <ArrowRight size={16} /></a></div>
-        <div className="rounded-2xl bg-[#002c2b] p-5"><div className="flex items-center gap-3"><img src="/mascote-batuta-joy.png" alt="" className="h-12 w-12 object-contain" /><p className="flex items-center gap-2 text-xs font-semibold uppercase text-[#a5d7ce]"><Lightbulb size={16} /> Leitura do agente</p></div><p className="mt-3 text-sm leading-6">O contexto com mais uso reúne {number(lead.chamadas)} chamadas elegíveis neste mês.</p><p className="mt-5 border-t border-white/20 pt-4 text-xs text-[#a5d7ce]">{number(list.cobertura.chamadasContextualizadas)} chamadas com contexto · {number(list.cobertura.chamadasElegiveis)} elegíveis</p></div>
+        <div><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#dce9bd]"><Sparkles size={15} /> Síntese do agente Maestro</p><h2 className="mt-6 font-poppins text-3xl font-semibold">{opportunities.length} {opportunities.length === 1 ? 'contexto recorrente' : 'contextos recorrentes'} neste mês</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#d1e4df]">O histórico agrupa pedidos concluídos dentro das regras por projeto e aplicativo. Confira com a equipe quais tarefas foram feitas e se há algo a melhorar.</p><a href="#oportunidades" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[#dce9bd] px-5 py-3 text-sm font-semibold text-maestro-navy">Examinar oportunidades <ArrowRight size={16} /></a></div>
+        <div className="rounded-2xl bg-[#002c2b] p-5"><div className="flex items-center gap-3"><img src="/mascote-batuta-joy.png" alt="" className="h-12 w-12 object-contain" /><p className="flex items-center gap-2 text-xs font-semibold uppercase text-[#a5d7ce]"><Lightbulb size={16} /> Leitura do agente</p></div><p className="mt-3 text-sm leading-6">O grupo com mais uso soma {number(lead.chamadas)} pedidos concluídos dentro das regras neste mês.</p><p className="mt-5 border-t border-white/20 pt-4 text-xs text-[#a5d7ce]">{number(list.cobertura.chamadasContextualizadas)} de {number(list.cobertura.chamadasElegiveis)} pedidos com projeto e aplicativo identificados</p></div>
       </section>
-      <section id="oportunidades" className="mt-10 scroll-mt-6"><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Contextos observados</p><h2 className="mt-1 font-poppins text-2xl font-semibold text-maestro-navy">Oportunidades para avaliar</h2><p className="mt-2 text-sm text-slate-600">Cada item representa um contexto de projeto e aplicação. Os nomes desses contextos não são exibidos por proteção dos dados.</p>
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{opportunities.map((item, index) => <button key={item.contextoId} type="button" aria-pressed={selected === item.contextoId} onClick={() => setSelected(item.contextoId)} className={`rounded-2xl border-2 bg-white p-5 text-left transition-colors hover:bg-[#f3faf7] ${selected === item.contextoId ? 'border-maestro-teal' : 'border-transparent'}`}><span className="rounded-full bg-[#dce9bd] px-3 py-1 text-xs font-semibold text-maestro-navy">Contexto {String(index + 1).padStart(2, '0')}</span><h3 className="mt-5 font-poppins text-lg font-semibold text-maestro-navy">{item.titulo}</h3><p className="mt-5 border-t border-slate-100 pt-4 text-sm text-maestro-navy"><strong className="text-2xl">{number(item.chamadas)}</strong> chamadas <span className="float-right text-maestro-teal">Inspecionar →</span></p></button>)}</div>
+      <section id="oportunidades" className="mt-10 scroll-mt-6"><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Contextos observados</p><h2 className="mt-1 font-poppins text-2xl font-semibold text-maestro-navy">Oportunidades para avaliar</h2><p className="mt-2 text-sm text-slate-600">Cada item agrupa pedidos para o mesmo projeto e aplicativo. Os nomes ficam ocultos para proteger os dados.</p>
+        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{opportunities.map((item, index) => <button key={item.contextoId} type="button" aria-pressed={selected === item.contextoId} onClick={() => setSelected(item.contextoId)} className={`rounded-2xl border-2 bg-white p-5 text-left transition-colors hover:bg-[#f3faf7] ${selected === item.contextoId ? 'border-maestro-teal' : 'border-transparent'}`}><span className="rounded-full bg-[#dce9bd] px-3 py-1 text-xs font-semibold text-maestro-navy">Contexto {String(index + 1).padStart(2, '0')}</span><h3 className="mt-5 font-poppins text-lg font-semibold text-maestro-navy">{item.titulo}</h3><p className="mt-5 border-t border-slate-100 pt-4 text-sm text-maestro-navy"><strong className="text-2xl">{number(item.chamadas)}</strong> pedidos à IA <span className="float-right text-maestro-teal">Ver detalhes →</span></p></button>)}</div>
       </section>
-      {selected && <section id="inspecao" className="mt-10 scroll-mt-6"><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Workspace de inspeção</p><h2 className="mt-1 font-poppins text-2xl font-semibold text-maestro-navy">Da observação à decisão</h2>{detailLoading && <p role="status" className="mt-5 rounded-2xl bg-white p-8">Carregando evidências…</p>}{detailError && <State icon={<TriangleAlert />} title="Não conseguimos carregar os detalhes" description="Tente novamente para consultar esta oportunidade." retry={() => setDetailAttempt(value => value + 1)} />}{detail && <Inspection detail={detail} />}</section>}
+      {selected && <section id="inspecao" className="mt-10 scroll-mt-6"><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Detalhes da oportunidade</p><h2 className="mt-1 font-poppins text-2xl font-semibold text-maestro-navy">Da observação à decisão</h2>{detailLoading && <p role="status" className="mt-5 rounded-2xl bg-white p-8">Carregando evidências…</p>}{detailError && <State icon={<TriangleAlert />} title="Não conseguimos carregar os detalhes" description="Tente novamente para consultar esta oportunidade." retry={() => setDetailAttempt(value => value + 1)} />}{detail && <Inspection detail={detail} />}</section>}
     </>}
   </>;
 }
@@ -79,15 +94,14 @@ function Recommendations() {
 function Inspection({ detail }: { detail: RecurrenceDetail }) {
   const item = detail.oportunidade;
   return <div className="mt-5 rounded-2xl bg-white px-6">
-    <Step number="01" title="O que foi observado"><p>{number(item.chamadas)} chamadas elegíveis no mesmo contexto durante o mês analisado.</p><p>Essa contagem mostra recorrência de uso. Ela não confirma que as chamadas executaram a mesma tarefa.</p></Step>
-    <Step number="02" title="Evidências"><div className="grid gap-3 sm:grid-cols-2"><Fact label="Chamadas no contexto" value={item.chamadas} /><Fact label="Registros consolidados" value={item.evidencias.registrosConsolidados} /></div><p>{item.justificativa}</p></Step>
-    <Step number="03" title="Proposta"><p>{item.proposta.acao}</p></Step>
-    <Step number="04" title="Por que avaliar"><p>O contexto atingiu o mínimo de {detail.minimoChamadas} chamadas. A equipe pode verificar se há uma necessidade comum antes de decidir por uma Skill.</p></Step>
-    <Step number="05" title="Limites da análise"><ul className="list-disc pl-5">{item.limitacoes.map(limit => <li key={limit}>{limit}</li>)}</ul><p className="text-xs text-slate-500">Fonte: registros de uso de IA · Regra: {detail.versaoRegra}</p></Step>
-    <Step number="06" title="Próximo passo"><p>Converse com a equipe para identificar as tarefas executadas neste contexto e avaliar se uma Skill corporativa seria útil.</p></Step>
+    <Step number="01" title="O que foi observado"><p>{number(item.chamadas)} pedidos à IA concluídos dentro das regras para o mesmo projeto e aplicativo no mês analisado.</p><p>Os registros mostram a frequência de uso. A equipe precisa confirmar se os pedidos eram para a mesma tarefa.</p></Step>
+    <Step number="02" title="Evidências"><div className="grid gap-3 sm:grid-cols-2"><Fact label="Pedidos para o mesmo projeto e aplicativo" value={item.chamadas} /><Fact label="Registros consolidados" value={item.evidencias.registrosConsolidados} /></div><p>{item.justificativa}</p></Step>
+    <Step number="03" title="Por que avaliar"><p>O grupo atingiu o mínimo de {detail.minimoChamadas} pedidos no mês. Vale conferir se há uma necessidade comum da equipe.</p></Step>
+    <Step number="04" title="Limites da análise"><ul className="list-disc pl-5">{item.limitacoes.map(limit => <li key={limit}>{limit}</li>)}</ul><p className="text-xs text-slate-500">Fonte: registros de uso de IA · Regra: {detail.versaoRegra}</p></Step>
+    <Step number="05" title="Próximo passo"><p>{item.proposta.acao}</p></Step>
   </div>;
 }
 
-function Step({ number: step, title, children }: { number: string; title: string; children: ReactNode }) { return <div className="grid gap-3 border-b border-slate-100 py-6 last:border-0 sm:grid-cols-[220px_1fr]"><h3 className="flex items-start gap-3 font-semibold text-maestro-navy"><span className="rounded-md bg-[#003b37] px-2 py-1 text-xs text-white">{step}</span>{title}</h3><div className="space-y-2 text-sm leading-6 text-slate-700">{children}</div></div>; }
+function Step({ number: step, title, children }: { number: string; title: string; children: ReactNode }) { return <div className="grid gap-3 border-b border-slate-100 py-6 last:border-0 sm:grid-cols-[220px_1fr]"><h3 className="flex items-start gap-3 font-semibold text-maestro-navy"><span aria-hidden="true" className="rounded-md bg-[#003b37] px-2 py-1 text-xs text-white">{step}</span>{title}</h3><div className="space-y-2 text-sm leading-6 text-slate-700">{children}</div></div>; }
 function Fact({ label, value }: { label: string; value: number }) { return <div className="rounded-xl bg-[#f2f2f1] p-4"><p className="text-xs text-slate-600">{label}</p><strong className="mt-2 block font-poppins text-xl text-maestro-navy">{number(value)}</strong></div>; }
 function State({ icon, title, description, retry }: { icon: ReactNode; title: string; description: string; retry?: () => void }) { return <section className="mt-6 flex min-h-[320px] flex-col items-center justify-center rounded-2xl bg-white p-8 text-center"><span className="rounded-full bg-[#dce9bd] p-5 text-maestro-teal">{icon}</span><h2 className="mt-5 font-poppins text-xl font-semibold text-maestro-navy">{title}</h2><p className="mt-2 max-w-lg text-sm leading-6 text-slate-600">{description}</p>{retry && <button type="button" onClick={retry} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-maestro-teal px-4 py-2 text-sm font-semibold text-white"><RotateCcw size={16} /> Tentar novamente</button>}</section>; }

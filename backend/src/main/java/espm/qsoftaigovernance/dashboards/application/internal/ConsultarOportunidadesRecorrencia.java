@@ -22,7 +22,7 @@ public class ConsultarOportunidadesRecorrencia {
     private static final String FONTE = "AI_USAGE_LOGS";
     private static final String VERSAO = "recorrencia-contexto-v1";
     private static final int MINIMO = 10;
-    private static final String TITULO = "Contexto recorrente de uso de IA";
+    private static final String TITULO = "Uso frequente de IA";
 
     private final EscopoEmpresaUseCase escopo;
     private final ConsultarUsoRecorrente historico;
@@ -109,11 +109,14 @@ public class ConsultarOportunidadesRecorrencia {
         return new Oportunidade(resumo.contextoId(), resumo.titulo(), resumo.chamadas(),
                 new Evidencias(contexto.registros()),
                 new Proposta("SKILL_CORPORATIVA",
-                        "Avaliar com a equipe se uma Skill corporativa atende às necessidades desse contexto."),
-                "O contexto reuniu %d chamadas elegíveis no período e atingiu o mínimo de %d."
+                        "Confira com a equipe se os pedidos à IA servem para a mesma tarefa, usam informações "
+                                + "parecidas e buscam o mesmo resultado. Se for o caso, teste um modelo de trabalho "
+                                + "em poucos casos. Se forem tarefas diferentes ou ainda houver dúvidas, "
+                                + "reúna exemplos e acompanhe o uso."),
+                "Foram %d pedidos à IA no mesmo projeto e aplicativo neste mês. A análise considera grupos com %d pedidos ou mais."
                         .formatted(resumo.chamadas(), MINIMO),
-                List.of("A recorrência descreve o uso associado ao projeto e à aplicação.",
-                        "A atividade e a viabilidade da proposta exigem confirmação pela equipe."));
+                List.of("Entram na contagem os pedidos que deram certo e seguiram as regras da empresa.",
+                        "Para saber se o modelo de trabalho ajuda, compare os resultados do teste antes de adotá-lo."));
     }
 
     public enum Estado { OPORTUNIDADE_DISPONIVEL, NENHUMA_OPORTUNIDADE, DADOS_INSUFICIENTES }
