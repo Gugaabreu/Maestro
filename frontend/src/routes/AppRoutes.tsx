@@ -15,11 +15,11 @@ import { AdminAnalyticsDashboard } from '../pages/admin/AdminAnalyticsDashboard'
 import { DepartmentsPage } from '../pages/admin/DepartmentsPage';
 import { ImportsPage } from '../pages/admin/ImportsPage';
 import { PeopleAccessPage } from '../pages/admin/PeopleAccessPage';
-import { FinOpsAlertsPage } from '../pages/admin/FinOpsAlertsPage';
 import { ProcessOpportunitiesPage } from '../pages/admin/ProcessOpportunitiesPage';
 import { CompaniesPage } from '../pages/admin/CompaniesPage';
 import { CollaboratorDashboard } from '../pages/collaborator/CollaboratorDashboard';
 import { CollaboratorUsageDetails } from '../pages/collaborator/CollaboratorUsageDetails';
+import { CollaboratorUsageProfile } from '../pages/collaborator/CollaboratorUsageProfile';
 import { ManagerDashboard } from '../pages/manager/ManagerDashboard';
 import { ManagerUsageDetails } from '../pages/manager/ManagerUsageDetails';
 import { ManagerMyUsage } from '../pages/manager/ManagerMyUsage';
@@ -62,14 +62,6 @@ export function AppRoutes() {
         element={<RoleRoute allowedRoles={['ADMIN']}><DepartmentsPage /></RoleRoute>}
       />
       <Route
-        path="/admin/alertas-finops"
-        element={(
-          <RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}>
-            <FinOpsAlertsPage />
-          </RoleRoute>
-        )}
-      />
-      <Route
         path="/admin/importacoes"
         element={<RoleRoute allowedRoles={['ADMIN']}><ImportsPage /></RoleRoute>}
       />
@@ -92,6 +84,10 @@ export function AppRoutes() {
       <Route
         path="/colaborador/detalhes-de-uso"
         element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorUsageDetails /></RoleRoute>}
+      />
+      <Route
+        path="/colaborador/perfil-de-uso"
+        element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorUsageProfile /></RoleRoute>}
       />
       <Route
         path="/meu-perfil"

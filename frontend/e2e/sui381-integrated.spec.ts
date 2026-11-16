@@ -58,8 +58,11 @@ for (const scenario of [
 ]) {
   test(scenario.company + ' reconcilia o diagnóstico com a SUI-378 e bloqueia outro tenant', async ({ page, request }) => {
     const token = await login(page, scenario.company.toLowerCase() + '.admin.sui381@example.invalid');
-    const result = page.waitForResponse(response => new URL(response.url()).pathname === opportunity);
     await page.goto('/admin/oportunidades-processos');
+    await expect(page.getByRole('heading', { name: 'Oportunidades de uso de IA' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Diagnóstico de processos', exact: true })).toHaveCount(0);
+    const result = page.waitForResponse(response => new URL(response.url()).pathname === opportunity);
+    await page.getByRole('button', { name: 'Ver diagnóstico de processos (demonstração)' }).click();
     const response = await result;
     expect(response.status()).toBe(200);
     const diagnostic = await response.json();

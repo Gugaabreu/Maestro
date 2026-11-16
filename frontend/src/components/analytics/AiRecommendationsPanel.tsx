@@ -14,8 +14,8 @@ const labels: Record<string, string> = {
   'MET-08': 'Faturamento sem modelo identificado',
 };
 
-export function AiRecommendationsPanel({ mode, companyId, month }: {
-  mode: ProfileDashboard; companyId: string; month: string;
+export function AiRecommendationsPanel({ mode, companyId, month, tone = 'light' }: {
+  mode: ProfileDashboard; companyId: string; month: string; tone?: 'light' | 'dark';
 }) {
   const [result, setResult] = useState<AiRecommendations | null>();
   useEffect(() => {
@@ -26,18 +26,21 @@ export function AiRecommendationsPanel({ mode, companyId, month }: {
     return () => controller.abort();
   }, [mode, companyId, month]);
 
-  return <section className="mt-5 border-t border-slate-200 pt-4" aria-label="Próximas ações sugeridas">
-    <h3 className="font-semibold text-maestro-navy">Próximas ações sugeridas</h3>
-    {result === undefined ? <p className="mt-2 text-sm text-slate-500">Carregando sugestões…</p> : null}
+  const dark = tone === 'dark';
+  const subdued = `mt-2 text-sm ${dark ? 'text-[#b1cbc8]' : 'text-slate-600'}`;
+
+  return <section className={dark ? 'rounded-2xl border border-white/10 bg-[#113e3e] p-5 sm:p-6' : 'mt-5 border-t border-slate-200 pt-4'} aria-label="Próximas ações sugeridas">
+    <h3 className={dark ? 'font-poppins text-lg font-semibold' : 'font-semibold text-maestro-navy'}>Próximas ações sugeridas</h3>
+    {result === undefined ? <p className={subdued}>Carregando sugestões…</p> : null}
     {result === null || result?.estado_ml === 'INDISPONIVEL' ?
-      <p className="mt-2 text-sm text-slate-600">Sugestões personalizadas indisponíveis para esta janela.</p> : null}
+      <p className={subdued}>Sugestões personalizadas indisponíveis para esta janela.</p> : null}
     {result?.estado_ml === 'SEM_ACAO_ELEGIVEL' ?
-      <p className="mt-2 text-sm text-slate-600">Nenhuma ação personalizada elegível nesta janela.</p> : null}
+      <p className={subdued}>Nenhuma ação personalizada elegível nesta janela.</p> : null}
     {result?.estado_finops === 'INCONCLUSIVO' ?
-      <p className="mt-2 text-sm text-slate-600">Evidência financeira insuficiente para sugerir uma revisão de custos.</p> : null}
+      <p className={subdued}>Evidência financeira insuficiente para sugerir uma revisão de custos.</p> : null}
     {result?.acoes.length ? <ol className="mt-3 grid gap-3">
-      {result.acoes.map(item => <li key={item.regra_id} className="rounded-xl border border-slate-200 p-3 text-sm text-slate-700">
-        <p className="text-xs font-semibold text-maestro-teal">{item.origem === 'ML' ? 'Orientada por perfil' : 'Revisão FinOps por regra'}</p>
+      {result.acoes.map(item => <li key={item.regra_id} className={`rounded-xl border p-3 text-sm ${dark ? 'border-white/10 text-[#d3e8e5]' : 'border-slate-200 text-slate-700'}`}>
+        <p className={`text-xs font-semibold ${dark ? 'text-[#9af3df]' : 'text-maestro-teal'}`}>{item.origem === 'ML' ? 'Orientada por perfil' : 'Revisão FinOps por regra'}</p>
         <p className="mt-1 font-semibold">{item.acao}</p>
         <p>{item.justificativa}</p>
         <details className="mt-2">

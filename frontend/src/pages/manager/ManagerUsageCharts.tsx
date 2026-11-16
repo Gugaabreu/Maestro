@@ -178,9 +178,9 @@ export function PolicyTokensColumns({ months }: { months: ManagerUsageDetails['f
   const y = (value: number) => bottom - value / ceiling * (bottom - top);
 
   return <section aria-labelledby="policy-tokens-manager-title" className="mt-9">
-    <h2 id="policy-tokens-manager-title" className="font-poppins text-2xl font-semibold text-maestro-navy">05. Tokens em uso fora da política</h2>
+    <h2 id="policy-tokens-manager-title" className="font-poppins text-2xl font-semibold text-maestro-navy">05. Tokens em chamadas fora das regras de uso</h2>
     <div className="mt-4 rounded-2xl bg-white p-5 sm:p-6">
-      <p className="text-sm text-slate-600">Volume de tokens em registros da equipe classificados fora da política, mês a mês.</p>
+      <p className="text-sm text-slate-600">Volume de tokens em chamadas da equipe classificadas fora das regras de uso, mês a mês.</p>
       <div className="mt-5 overflow-x-auto"><svg className="h-auto min-w-[640px] w-full" viewBox="0 0 1000 280" role="img" aria-label={months.map((month) => `${month.mes}: ${month.tokensForaPolitica === null ? 'inconclusivo' : `${exact.format(month.tokensForaPolitica)} tokens`}`).join('; ')}>
         <text x="0" y="14" fill="#64748b" fontSize="12">Tokens</text>
         {[0, 1, 2, 3, 4].map((tick) => {
@@ -190,13 +190,13 @@ export function PolicyTokensColumns({ months }: { months: ManagerUsageDetails['f
         <line x1={left} x2={left} y1={top} y2={bottom} stroke="#94a3b8"/>
         {months.map((month, index) => <g key={month.mes}>
           {month.tokensForaPolitica === null ? <text x={x(index)} y={bottom - 12} textAnchor="middle" fill="#94a3b8" fontSize="16">—</text> : <>
-            <rect x={x(index) - 26} y={y(month.tokensForaPolitica)} width="52" height={bottom - y(month.tokensForaPolitica)} rx="5" fill="#ff3d00"><title>{month.mes}: {exact.format(month.tokensForaPolitica)} tokens fora da política · {exact.format(month.chamadasForaPolitica)} de {exact.format(month.chamadas)} chamadas</title></rect>
+            <rect x={x(index) - 26} y={y(month.tokensForaPolitica)} width="52" height={bottom - y(month.tokensForaPolitica)} rx="5" fill="#ff3d00"><title>{month.mes}: {exact.format(month.tokensForaPolitica)} tokens em chamadas fora das regras de uso · {exact.format(month.chamadasForaPolitica)} de {exact.format(month.chamadas)} chamadas</title></rect>
             <text x={x(index)} y={Math.max(18, y(month.tokensForaPolitica) - 9)} textAnchor="middle" fill="#002f2e" fontSize="12" fontWeight="600">{format.format(month.tokensForaPolitica)}</text>
           </>}
           <text x={x(index)} y="263" textAnchor="middle" fill="#64748b" fontSize="13">{new Date(`${month.mes}-01T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace('.', '')}</text>
         </g>)}
       </svg></div>
-      {months.some((month) => !month.classificacaoCompleta && month.chamadas > 0) && <p className="mt-2 text-xs text-[#a6421d]">A classificação de política tem cobertura parcial em pelo menos um mês; usos sem aprovação são tratados como fora da política.</p>}
+      {months.some((month) => !month.classificacaoCompleta && month.chamadas > 0) && <p className="mt-2 text-xs text-[#a6421d]">A classificação das regras de uso tem cobertura parcial em pelo menos um mês; usos sem aprovação são tratados como fora das regras.</p>}
       <p className="mt-2 text-xs text-slate-500">— indica ausência de chamadas ou tokens incompletos. Passe o cursor sobre a coluna para ver também a quantidade de chamadas.</p>
     </div>
   </section>;

@@ -45,7 +45,7 @@ describe('dashboard insights', () => {
 
   it('reports percentage metric changes in percentage points without labeling them as risk', () => {
     const metric = dashboardFixture().metrics.find(({ metricId }) => metricId === 'MET-04')!;
-    expect(deriveMetricTrend(metric)).toMatchObject({ available: true, direction: 'increase', text: expect.stringContaining('1 p.p.') });
+    expect(deriveMetricTrend(metric)).toMatchObject({ available: true, direction: 'increase', text: expect.stringContaining('1 ponto percentual') });
   });
 
   it('does not calculate a relative change from a zero baseline', () => {
