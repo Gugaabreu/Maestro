@@ -23,7 +23,7 @@ services:
     build:
       context: ./backend
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      SPRING_PROFILES_ACTIVE: dev,homologacao
       SERVER_ADDRESS: 0.0.0.0
       DB_HOST: postgres
       DB_PORT: 5432

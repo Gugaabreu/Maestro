@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.YearMonth;
+import java.math.BigDecimal;
 import java.util.List;
 
 /** Tool and model call totals for the authenticated employee's own usage. */
@@ -57,10 +58,13 @@ public class FerramentasModelosColaboradorController {
                 .param("colaborador", contexto.funcionarioId())
                 .param("inicio", inicio.atDay(1).atStartOfDay())
                 .param("fim", fim.plusMonths(1).atDay(1).atStartOfDay())
-                .query((rs, row) -> new UsoFerramentaModelo(rs.getString("ai_tool_id"),
-                        rs.getString("tool_name"), rs.getString("model_id"), rs.getString("model_name"),
-                        rs.getLong("chamadas"), rs.getObject("tokens", Long.class),
-                        rs.getLong("chamadas_com_tokens")))
+                .query((rs, row) -> {
+                    BigDecimal tokens = rs.getBigDecimal("tokens");
+                    return new UsoFerramentaModelo(rs.getString("ai_tool_id"),
+                            rs.getString("tool_name"), rs.getString("model_id"), rs.getString("model_name"),
+                            rs.getLong("chamadas"), tokens == null ? null : tokens.longValueExact(),
+                            rs.getLong("chamadas_com_tokens"));
+                })
                 .list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(List.copyOf(resultado));
     }
