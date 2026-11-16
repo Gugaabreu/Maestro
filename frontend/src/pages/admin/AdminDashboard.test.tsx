@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as people from '../../services/people';
@@ -7,6 +8,7 @@ import * as departments from '../../services/departments';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { useAuthStore } from '../../store/authStore';
 import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
+import { useAnalysisFilters } from '../../store/analysisFilters';
 import { AdminDashboard } from './AdminDashboard';
 
 vi.mock('../../components/layout/AppShell', () => ({
@@ -21,6 +23,7 @@ describe('AdminDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     usePlatformCompanyStore.getState().clearCompany();
+    useAnalysisFilters.getState().clear();
     vi.mocked(dashboards.getAdminDashboardFilterOptions).mockResolvedValue({ tools: [] });
     vi.mocked(departments.listDepartments).mockResolvedValue({ itens: [{ id: 'DEP-1', nome: 'Produto', empresaId: 'COMP-1', empresaNome: 'Empresa', gerenteId: null, gerenteNome: null, gerenteEmail: null, colaboradoresAtivos: 3, ativo: true }], total: 1, pagina: 0, tamanho: 100, totalPaginas: 1 });
     vi.mocked(dashboards.getPlatformAdminDashboardFilterOptions).mockResolvedValue({ tools: [] });
@@ -39,7 +42,7 @@ describe('AdminDashboard', () => {
       user: { id: 'PLATFORM-1', name: 'Admin Plataforma', role: 'ADMIN', accessRole: 'PLATFORM_ADMIN', company: null },
     });
 
-    render(<AdminDashboard />);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
 
     const selector = await screen.findByLabelText('Empresa');
     fireEvent.change(selector, { target: { value: 'COMP-2' } });
@@ -69,20 +72,21 @@ describe('AdminDashboard', () => {
       user: { id: 'ADMIN-1', name: 'Admin Empresa', role: 'ADMIN', accessRole: 'TENANT_ADMIN', company: { id: 'COMP-1', name: 'Empresa' } },
     });
 
-    render(<AdminDashboard />);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
 
     expect(await screen.findByText('75%')).toBeInTheDocument();
     expect(screen.getByText('Adoção de IA')).toBeInTheDocument();
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
-    expect(dashboards.getAdminDashboard).toHaveBeenCalledWith({ period: 'MONTHLY' }, expect.any(AbortSignal));
+    expect(dashboards.getAdminDashboard).toHaveBeenCalledWith({ period: 'SEMESTERLY', referenceMonth: useAnalysisFilters.getState().referenceMonth }, expect.any(AbortSignal));
     expect(await screen.findByRole('heading', { name: 'Ranking de colaboradores' })).toBeInTheDocument();
-    expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith('MONTHLY', 'DEP-1', expect.any(AbortSignal), undefined);
-    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-07' } });
+    expect(ranking.getCompanyAdminRanking).not.toHaveBeenCalled();
+    useAnalysisFilters.getState().setReferenceMonth('2026-07');
+    useAnalysisFilters.getState().setDepartmentId('DEP-1');
     await waitFor(() => expect(dashboards.getAdminDashboard).toHaveBeenCalledWith(
-      { period: 'MONTHLY', referenceMonth: '2026-07' }, expect.any(AbortSignal),
+      { period: 'SEMESTERLY', referenceMonth: '2026-07', departmentId: 'DEP-1' }, expect.any(AbortSignal),
     ));
     await waitFor(() => expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith(
-      'MONTHLY', 'DEP-1', expect.any(AbortSignal), '2026-07',
+      'SEMESTERLY', 'DEP-1', expect.any(AbortSignal), '2026-07',
     ));
   });
 });

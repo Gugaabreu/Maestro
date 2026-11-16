@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, ChevronDown, HeartHandshake, ShieldAlert } from 'lucide-react';
 import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getManagerDashboard, type DashboardData, type DashboardPeriod } from '../../services/dashboards';
 import { getManagerRanking, type DepartmentRanking } from '../../services/ranking';
+import { rankingDisplayScore } from '../../components/analytics/rankingDisplayScore';
 import { useAuthStore } from '../../store/authStore';
 
 const periods: { value: DashboardPeriod; label: string }[] = [
@@ -33,7 +35,7 @@ function comparison(data: DashboardData, current: number | null, previous: numbe
   const delta = current - previous;
   if (Math.abs(delta) < 0.05) return { text: 'Sem mudança em relação ao período anterior', direction: 'same' as const };
   const amount = unit === 'tokens' ? integer.format(Math.abs(delta)) : format.format(Math.abs(delta));
-  const suffix = unit === '%' ? ' p.p.' : unit === 'tokens' ? ' tokens'
+  const suffix = unit === '%' ? Math.abs(delta) === 1 ? ' ponto percentual' : ' pontos percentuais' : unit === 'tokens' ? ' tokens'
     : unit === 'events' ? ' eventos/10 mil chamadas' : ' ponto(s)';
   return { text: `${delta > 0 ? '+' : '−'}${amount}${suffix} em relação ao período anterior`, direction: delta > 0 ? 'up' as const : 'down' as const };
 }
@@ -42,7 +44,7 @@ function TeamIndicators({ data }: { data: DashboardData }) {
   const entries = [
     { title: 'Adoção de IA', value: metric(data, 'MET-02'), previous: metric(data, 'MET-02', true), unit: '%' as const, note: 'Colaboradores ativos hoje com uso no período' },
     { title: 'Tokens estimados', value: tokens(data), previous: tokens(data, true), unit: 'tokens' as const, note: 'Total calculado a partir das chamadas e tokens por chamada' },
-    { title: 'Uso fora da política', value: metric(data, 'MET-09'), previous: metric(data, 'MET-09', true), unit: '%' as const, note: 'Parcela das chamadas classificadas fora da política' },
+    { title: 'Chamadas fora das regras de uso', value: metric(data, 'MET-09'), previous: metric(data, 'MET-09', true), unit: '%' as const, note: 'Parcela das chamadas classificadas fora das regras de uso' },
   ];
   const display = (value: number | null, unit: '%' | 'tokens') => value === null
     ? 'Inconclusivo' : `${unit === 'tokens' ? integer.format(value) : format.format(value)}${unit === '%' ? '%' : ''}`;
@@ -65,7 +67,7 @@ function TeamIndicators({ data }: { data: DashboardData }) {
 
 function DepartmentMetricCards({ data }: { data: DashboardData }) {
   const entries = [
-    { id: 'MET-10', title: 'Eventos de segurança', description: 'Taxa de eventos por 10.000 chamadas.', Icon: ShieldAlert },
+    { id: 'MET-10', title: 'Alertas de segurança', description: 'Taxa de eventos por 10.000 chamadas.', Icon: ShieldAlert },
     { id: 'MET-11', title: 'Utilidade das respostas', description: 'Média das avaliações feitas pela equipe.', Icon: HeartHandshake },
   ] as const;
   return <section aria-labelledby="department-metrics" className="mt-8">
@@ -125,9 +127,9 @@ function TeamRanking({ period, referenceMonth }: { period: DashboardPeriod; refe
         <img src="/mascote-batuta-trophy.png" alt="" aria-hidden="true" className="relative z-10 h-[86px] w-[86px] object-contain sm:h-[108px] sm:w-[108px]"/>
       </div>
     </header>
-    {loading ? <p role="status" className="mt-6 text-sm text-slate-500">Carregando ranking…</p> : error ? <p role="alert" className="mt-6 text-sm text-rose-700">Não foi possível carregar o ranking.</p> : top.length ? <ol className="mt-5 divide-y divide-slate-100">{top.map((person) => <li key={person.funcionarioId} className="flex items-center gap-3 py-3"><span className="w-7 text-sm text-slate-400">{String(person.posicao).padStart(2, '0')}</span><span className="min-w-0 flex-1 truncate text-sm font-medium text-maestro-navy">{person.nome ?? person.funcionarioId}</span><strong className="text-sm tabular-nums text-maestro-navy">{person.pontuacaoFinal?.toFixed(2)}</strong></li>)}</ol> : <p className="mt-6 text-sm text-slate-500">Sem colaboradores elegíveis neste período.</p>}
+    {loading ? <p role="status" className="mt-6 text-sm text-slate-500">Carregando ranking…</p> : error ? <p role="alert" className="mt-6 text-sm text-rose-700">Não foi possível carregar o ranking.</p> : top.length && ranking ? <><p className="mt-4 text-right text-xs text-slate-500">Índice relativo · 0 a 100</p><ol className="mt-2 divide-y divide-slate-100">{top.map((person) => <li key={person.funcionarioId} className="flex items-center gap-3 py-3"><span className="w-7 text-sm text-slate-400">{String(person.posicao).padStart(2, '0')}</span><span className="min-w-0 flex-1 truncate text-sm font-medium text-maestro-navy">{person.nome ?? person.funcionarioId}</span><strong className="text-sm tabular-nums text-maestro-navy">{rankingDisplayScore(ranking, person.pontuacaoFinal) ?? '—'}</strong></li>)}</ol><p className="mt-2 text-xs text-slate-500">Escala relativa ao departamento e período; não mede produtividade. “—” indica pontuações iguais.</p></> : <p className="mt-6 text-sm text-slate-500">Sem colaboradores elegíveis neste período.</p>}
     <button type="button" aria-expanded={criteriaOpen} onClick={() => setCriteriaOpen(!criteriaOpen)} className="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-maestro-teal">Entender os critérios <ChevronDown size={14} aria-hidden="true"/></button>
-    {criteriaOpen && <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-600">A pontuação compara tokens por chamada, sucesso técnico e uso fora da política, com os pesos definidos pela empresa. Pessoas com dados insuficientes não recebem posição. A pontuação é relativa e não mede produtividade.</p>}
+    {criteriaOpen && <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-600">A pontuação compara tokens por chamada, sucesso técnico e chamadas fora das regras de uso, com os pesos definidos pela empresa. Pessoas com dados insuficientes não recebem posição. A pontuação é relativa e não mede produtividade.</p>}
   </section>;
 }
 
@@ -141,7 +143,7 @@ export function ManagerDashboard() {
   const failure = error ? dashboardFailure(error) : null;
   if (!user) return null;
   return <AppShell user={user}><main className="mx-auto max-w-[1120px] pb-10">
-    <header className="flex flex-wrap items-end justify-between gap-5"><div><p className="text-sm font-semibold text-maestro-teal">Sua equipe em perspectiva</p><h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Olá, {user.name.split(' ')[0]}</h1></div><div className="flex flex-wrap gap-3"><label className="text-xs text-slate-500">Mês de referência<input aria-label="Mês de referência" type="month" max={lastCompleteMonth} value={referenceMonth || lastCompleteMonth} onChange={(event) => setReferenceMonth(event.target.value)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"/></label><label className="text-xs text-slate-500">Período<select aria-label="Período" value={period} onChange={(event) => setPeriod(event.target.value as DashboardPeriod)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy">{periods.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div></header>
+    <header className="flex flex-wrap items-end justify-between gap-5"><div><p className="text-sm font-semibold text-maestro-teal">{user.department?.name ? `O departamento ${user.department.name} em perspectiva` : 'Seu departamento em perspectiva'}</p><h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Olá, {user.name.split(' ')[0]}</h1><p className="mt-2 text-sm text-slate-600">Os indicadores abaixo representam o departamento, incluindo seu uso. Seus dados individuais estão em <Link to="/gestor/meu-uso" className="font-semibold text-maestro-teal underline underline-offset-4 hover:text-maestro-navy">Meu uso</Link>.</p></div><div className="flex flex-wrap gap-3"><label className="text-xs text-slate-500">Mês de referência<input aria-label="Mês de referência" type="month" max={lastCompleteMonth} value={referenceMonth || lastCompleteMonth} onChange={(event) => setReferenceMonth(event.target.value)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy"/></label><label className="text-xs text-slate-500">Período<select aria-label="Período" value={period} onChange={(event) => setPeriod(event.target.value as DashboardPeriod)} className="mt-1 block min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy">{periods.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div></header>
     {loading && <p role="status" className="mt-7 rounded-2xl bg-white p-6 text-sm">Carregando indicadores…</p>}
     {!loading && failure && <div role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm"><p>{failure.message}</p>{failure.retry && <button type="button" onClick={() => void retry()} className="mt-3 font-semibold text-maestro-teal underline">Tentar novamente</button>}</div>}
     {!loading && !failure && dashboard && <><TeamIndicators data={dashboard}/><DepartmentMetricCards data={dashboard}/></>}

@@ -38,6 +38,11 @@ do próprio gestor, sem alterar o escopo departamental usado nas consultas da eq
 - `GET /api/v1/empresas/{empresaId}/meu-uso/ferramentas-modelos?inicio=YYYY-MM&fim=YYYY-MM`.
 - `GET /api/v1/empresas/{empresaId}/meu-uso/chamadas-mensais?inicio=YYYY-MM&fim=YYYY-MM`.
 
+Em `ferramentas-modelos`, cada par ferramenta/modelo retorna `chamadas`, `tokens`
+(soma de entrada e saída) e `chamadasComTokens`. `tokens` é `null` quando ao menos
+um registro do grupo não tem os dois valores de tokens; `chamadasComTokens`
+permite mostrar a cobertura sem apresentar uma soma parcial como total.
+
 Essas rotas são permitidas para `MANAGER` e `COLLABORATOR`, sempre com filtro pelo
 funcionário autenticado. Os endpoints de detalhes do departamento continuam exclusivos
 do gestor e derivados do departamento vinculado a ele.

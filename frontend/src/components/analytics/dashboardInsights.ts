@@ -70,13 +70,13 @@ export function deriveDashboardRiskSignals(data: DashboardData): DashboardRiskSi
   const metrics = new Map(data.metrics.map((metric) => [metric.metricId, metric]));
   return [
     assessThreshold(metrics.get('MET-07'), 'MET-07', 'Utilização do orçamento', 'Aviso a partir de 70% e crítico a partir de 90%.'),
-    assessThreshold(metrics.get('MET-09'), 'MET-09', 'Chamadas fora de política', 'Sinalizar quando a taxa ou o volume for maior que zero.'),
-    assessThreshold(metrics.get('MET-10'), 'MET-10', 'Eventos de segurança', 'Sinalizar quando o indicador for maior que zero.'),
+    assessThreshold(metrics.get('MET-09'), 'MET-09', 'Chamadas fora das regras de uso', 'Sinalizar quando a taxa ou o volume for maior que zero.'),
+    assessThreshold(metrics.get('MET-10'), 'MET-10', 'Alertas de segurança', 'Sinalizar quando o indicador for maior que zero.'),
   ];
 }
 
 function formatDifference(value: number, unit: string) {
-  if (unit.includes('PERCENTUAL')) return `${numberFormat.format(Math.abs(value))} p.p.`;
+  if (unit.includes('PERCENTUAL')) return `${numberFormat.format(Math.abs(value))} ${Math.abs(value) === 1 ? 'ponto percentual' : 'pontos percentuais'}`;
   const formatted = numberFormat.format(Math.abs(value));
   if (unit === 'USD') return `US$ ${formatted}`;
   if (unit === 'USD_POR_CHAMADA') return `${formatted} US$/chamada`;

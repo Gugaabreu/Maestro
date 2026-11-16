@@ -12,6 +12,7 @@ export interface AuthenticatedUser {
     id: string;
     name: string;
   } | null;
+  department?: { id: string; name: string } | null;
 }
 
 export const roleLabel: Record<UserRole, string> = {

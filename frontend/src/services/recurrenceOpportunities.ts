@@ -1,5 +1,11 @@
 import { apiRequest } from './api';
 
+export interface RecurrenceSummary {
+  contextoId: string;
+  titulo: string;
+  chamadas: number;
+}
+
 interface RecurrenceScope {
   empresaId: string;
   periodo: { inicioInclusivo: string; fimExclusivo: string };
@@ -7,12 +13,6 @@ interface RecurrenceScope {
   versaoRegra: string;
   minimoChamadas: number;
   cobertura: { chamadasElegiveis: number; chamadasContextualizadas: number };
-}
-
-interface RecurrenceSummary {
-  contextoId: string;
-  titulo: string;
-  chamadas: number;
 }
 
 export interface RecurrenceList extends RecurrenceScope {
@@ -29,14 +29,12 @@ export interface RecurrenceDetail extends RecurrenceScope {
   };
 }
 
-const endpoint = '/api/bff/dashboards/company-admin/recurrence-opportunities';
+const base = '/api/bff/dashboards/company-admin/recurrence-opportunities';
 
-export function listRecurrenceOpportunities(month: string, signal: AbortSignal) {
-  const filters = new URLSearchParams({ period: `${month}-01` });
-  return apiRequest<RecurrenceList>(`${endpoint}?${filters}`, { signal });
+export function getRecurrenceOpportunities(month: string, signal: AbortSignal) {
+  return apiRequest<RecurrenceList>(`${base}?period=${month}-01`, { signal });
 }
 
-export function getRecurrenceOpportunity(month: string, contextId: string, signal: AbortSignal) {
-  const filters = new URLSearchParams({ period: `${month}-01` });
-  return apiRequest<RecurrenceDetail>(`${endpoint}/${encodeURIComponent(contextId)}?${filters}`, { signal });
+export function getRecurrenceDetail(contextId: string, month: string, signal: AbortSignal) {
+  return apiRequest<RecurrenceDetail>(`${base}/${encodeURIComponent(contextId)}?period=${month}-01`, { signal });
 }

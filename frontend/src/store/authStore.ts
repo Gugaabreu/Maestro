@@ -7,7 +7,7 @@ interface AuthState {
   user: AuthenticatedUser | null;
   initialized: boolean;
   setSession: (token: string, user: AuthenticatedUser) => void;
-  updateUser: (changes: Partial<Pick<AuthenticatedUser, 'name' | 'avatarDataUrl' | 'company'>>) => void;
+  updateUser: (changes: Partial<Pick<AuthenticatedUser, 'name' | 'avatarDataUrl' | 'company' | 'department'>>) => void;
   clearSession: () => void;
   markInitialized: () => void;
 }

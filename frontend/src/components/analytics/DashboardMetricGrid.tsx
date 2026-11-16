@@ -15,8 +15,8 @@ const definitions: Record<string, { title: string; description: string; icon: Lu
   'MET-06': { title: 'Custo por chamada', description: 'Custo médio por chamada de IA.', icon: BadgeDollarSign },
   'MET-07': { title: 'Orçamento consumido', description: 'Percentual do orçamento utilizado.', icon: Gauge },
   'MET-08': { title: 'Custo sem modelo', description: 'Parcela do custo sem identificação de modelo.', icon: CircleHelp },
-  'MET-09': { title: 'Uso fora da política', description: 'Chamadas identificadas fora das políticas vigentes.', icon: ShieldAlert },
-  'MET-10': { title: 'Eventos de segurança', description: 'Eventos de segurança identificados no período.', icon: TriangleAlert },
+  'MET-09': { title: 'Chamadas fora das regras de uso', description: 'Chamadas identificadas fora das políticas vigentes.', icon: ShieldAlert },
+  'MET-10': { title: 'Alertas de segurança', description: 'Eventos de segurança identificados no período.', icon: TriangleAlert },
 };
 
 function formatValue(metric: MetricSnapshot | null) {

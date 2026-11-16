@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, Activity, Layers3, CheckCircle2 } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
+import { PersonalTaskTimePanel } from '../../components/analytics/PersonalTaskTimePanel';
 import { getCollaboratorHourlyTokens, type HourlyTokens } from '../../services/collaboratorHourlyTokens';
 import { getCollaboratorMonthlyCalls } from '../../services/collaboratorMonthlyCalls';
 import { getCollaboratorToolModelUsage } from '../../services/collaboratorToolModelUsage';
@@ -52,7 +53,7 @@ function deltaText(current: number | null, previous: number | null, id: string) 
   const delta = current - previous;
   if (Math.abs(delta) < 0.05) return { text: 'Sem mudança em relação ao período anterior', direction: 'same' as const };
   const amount = id === 'MET-01' ? integer.format(Math.abs(delta)) : exact.format(Math.abs(delta));
-  return { text: `${delta > 0 ? '+' : '−'}${amount}${id === 'MET-04' ? ' p.p.' : ''} em relação ao período anterior`, direction: delta > 0 ? 'up' as const : 'down' as const };
+  return { text: `${delta > 0 ? '+' : '−'}${amount}${id === 'MET-04' ? Math.abs(delta) === 1 ? ' ponto percentual' : ' pontos percentuais' : ''} em relação ao período anterior`, direction: delta > 0 ? 'up' as const : 'down' as const };
 }
 
 export function ManagerMyUsage() {
@@ -122,5 +123,6 @@ export function ManagerMyUsage() {
         {chartFailures.includes('chamadas') ? <p className="mt-5 rounded-xl bg-white p-5 text-sm text-rose-700">Não foi possível carregar chamadas por mês.</p> : <ManagerMonthlyCalls months={monthlyCalls} audience="pessoais"/>}
       </section>
     </>}
+    {companyId && <PersonalTaskTimePanel companyId={companyId} startMonth={currentRange.inicio} endMonth={chartEnd} />}
   </main></AppShell>;
 }

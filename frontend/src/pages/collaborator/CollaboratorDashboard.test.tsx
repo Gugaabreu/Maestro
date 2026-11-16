@@ -43,12 +43,12 @@ describe('CollaboratorDashboard', () => {
     expect(screen.queryByText('Custo por chamada')).not.toBeInTheDocument();
     expect(screen.queryByText('Orçamento consumido')).not.toBeInTheDocument();
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
-    expect(screen.queryByText('Uso fora da política')).not.toBeInTheDocument();
-    expect(screen.queryByText('Eventos de segurança')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chamadas fora das regras de uso')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alertas de segurança')).not.toBeInTheDocument();
     expect(painel.getByText('+165 em relação ao anterior')).toBeInTheDocument();
     expect(painel.getByText('+11 em relação ao anterior')).toBeInTheDocument();
-    expect(painel.getByText('−0,2 p.p. em relação ao anterior')).toBeInTheDocument();
-    expect(screen.getByText(/a mudança descreve o uso e não é uma nota de desempenho/i)).toBeInTheDocument();
+    expect(painel.getByText('−0,2 pontos percentuais em relação ao anterior')).toBeInTheDocument();
+    expect(screen.queryByText('O que mudou ao longo do tempo?')).not.toBeInTheDocument();
     expect(screen.queryByText(/AI Credits|missões|competente|produtivo/i)).not.toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe('CollaboratorDashboard', () => {
     render(<CollaboratorDashboard />);
     expect((await indicadores()).getByText('+165 em relação ao anterior')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
-    expect(await screen.findByRole('img', { name: 'Chamadas de IA: anterior 80, atual 50' })).toBeInTheDocument();
+    expect((await indicadores()).getByText('50')).toBeInTheDocument();
     expect((await indicadores()).getByText('−30 em relação ao anterior')).toBeInTheDocument();
     await waitFor(() => expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith(
       { period: 'QUARTERLY' }, expect.any(AbortSignal),
@@ -119,7 +119,7 @@ describe('CollaboratorDashboard', () => {
     vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(missingCurrent);
     render(<CollaboratorDashboard />);
     expect((await indicadores()).getByText('Dado ausente')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Tokens por chamada: anterior 499 tokens/chamada, atual —' })).toBeInTheDocument();
+    expect(screen.queryByText('O que mudou ao longo do tempo?')).not.toBeInTheDocument();
   });
 
   it('mostra falha de carregamento e permite tentar novamente', async () => {
