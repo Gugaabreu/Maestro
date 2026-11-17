@@ -55,7 +55,7 @@ it('mostra contextos reais e carrega evidências do item escolhido', async () =>
 it('distingue dados insuficientes de erro', async () => {
   vi.mocked(getRecurrenceOpportunities).mockResolvedValue({ ...list, estado: 'DADOS_INSUFICIENTES', oportunidades: [], cobertura: { chamadasElegiveis: 3, chamadasContextualizadas: 2 } });
   render(<ProcessOpportunitiesPage />);
-  expect(await screen.findByText('Dados insuficientes neste mês')).toBeInTheDocument();
+  expect(await screen.findByText('Nesse mês não encontramos nada')).toBeInTheDocument();
   expect(screen.getByText(/2 de 3 pedidos concluídos dentro das regras/)).toBeInTheDocument();
 });
 
