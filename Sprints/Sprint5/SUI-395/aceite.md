@@ -4,7 +4,7 @@ A interface validada corresponde a `a4a3005b7d0534714141c6085d90c2e96efb566c`. E
 
 ## Reprodução
 
-1. Use o [Compose de homologação da SUI-381](../../Sprint4/SUI-381/README.md), com PostgreSQL isolado e a carga sintética da C01. Antes da carga, confira a adaptação de rótulo em [Pendências](#pendências). Prepare as contas de homologação da SUI-381 e a chave HMAC de recorrência no arquivo local de ambiente. Publique os perfis e as recomendações de julho de 2026 para executar também a regressão do colaborador da SUI-381.
+1. Use o [Compose de homologação da SUI-381](../../Sprint4/SUI-381/README.md), com PostgreSQL isolado e a carga sintética da C01. Prepare as contas de homologação da SUI-381 e a chave HMAC de recorrência no arquivo local de ambiente. Publique os perfis e as recomendações de julho de 2026 para executar também a regressão do colaborador da SUI-381.
 2. No backend, execute `mvn clean verify`. No BFF, execute `npm test`. No frontend, execute `npm ci`, `npm test` e `npm run build`.
 3. No frontend, aponte `E2E_BASE_URL` para o Compose e defina `SUI381_TEST_PASSWORD` com a senha temporária do bootstrap. Execute `npm run test:e2e -- sui395-admin.spec.ts sui381-integrated.spec.ts`. Use o Chromium do Playwright ou um Chrome local configurado com `channel: 'chrome'`.
 4. Use a conta de admin sintético da C01. A recorrência consulta julho de 2026 para o histórico da demonstração e maio de 2025 para o estado sem evidência. O diagnóstico identificado na tela lê a base independente da SUI-378, com cenários em C01, C05 e C09.
@@ -33,7 +33,14 @@ Ambiente local `maestro-sui395-aceite`, com Compose, banco `maestro_sui381_395`,
 
 Os testes de componente cobrem também a distinção entre zero, ausência e indicador inconclusivo, a lista sem oportunidade apesar de amostra suficiente e a falha de consulta.
 
+## Carga limpa repetida em 17/11/2026
+
+Com a correção do importador presente no commit `4082e49`, a carga foi repetida em Compose com PostgreSQL isolado e os 17 CSVs originais de `backend/R_Exportado`, sem adaptação dos arquivos. O relatório registrou `SUCCESS` para a C01, com 99.604 registros de uso importados e zero rejeições. A validação de 16/11 permanece vinculada à candidata e à adaptação descrita naquela execução.
+
+O backend foi verificado com `mvn clean verify`: 963 testes aprovados, 93,32% de linhas, 90,62% de branches e complexidade máxima 10. Os seis cenários Playwright da tabela acima foram executados em 16/11 no SHA indicado e continuam como evidência daquela candidata.
+
 ## Pendências
 
-- A carga limpa dos CSVs versionados falhou ao resolver `JURIDICO`. O carregador já grava o departamento como `JURÍDICO`. Na repetição, copiamos o dataset de `backend/R_Exportado` para fora do Git e trocamos as três ocorrências do rótulo nas linhas C01, somente em `approved_ai_tools.csv`. O override montou essa pasta em `/data/initial` em modo somente leitura no serviço `initial-data`. A validação usou as mesmas empresas, IDs e permissões. A correção definitiva da carga limpa permanece pendente.
+- Executar testes de ponta a ponta das ações da MET-07 e da MET-09.
+- Registrar quem confirmou a inclusão do diagnóstico sintético no escopo do aceite em 16/11.
 - Registrar o aceite humano final e vincular a evidência à revisão no Jira.
