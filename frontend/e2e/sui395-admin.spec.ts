@@ -163,7 +163,7 @@ test('admin C01 verifica oportunidade, abstenção e isolamento entre empresas',
     cobertura: { chamadasElegiveis: 0, chamadasContextualizadas: 0 },
     oportunidades: [],
   });
-  await expect(page.getByRole('heading', { name: 'Dados insuficientes neste mês' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nesse mês não encontramos nada' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Próximo passo' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Contexto 01/ })).toHaveCount(0);
 });
