@@ -67,7 +67,7 @@ O Admin da Empresa também consulta MET-01 a MET-07, MET-09 e MET-10 em
 | MET-08 | `ConsultarMetricasMvpService.custoSemModelo` e `MetricasMvpRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Custo sem modelo) | `ConsultarMetricasMvpServiceTests.mantemCustoTotalValidoENaoFabricaRazoesComDenominadoresFinanceirosNulos` |
 | MET-09 | `ConsultarMetricasSegurancaService` e `MetricasSegurancaRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Uso fora da política) | `MetricasSegurancaPersistenceTests` |
 | MET-10 | `ConsultarMetricasSegurancaService` e `MetricasSegurancaRepositoryJdbc` | `GET .../metricas` | `DashboardMetricGrid` (Eventos de segurança) | `MetricasSegurancaPersistenceTests` |
-| MET-11 | `ConsultarMetricasMvpService.utilidadePercebida` e `MetricasMvpRepository.resumirUtilidade` | `GET .../metricas` | [`ManagerDashboard`](../../frontend/src/pages/manager/ManagerDashboard.tsx) (Utilidade percebida); não aparece na página de métricas do Admin da Empresa | `ConsultarMetricasMvpServiceTests.exigeCincoAvaliacoesNoEscopoIndividualENaoPonderaPorQuantidadeDeChamadas` |
+| MET-11 | `ConsultarMetricasMvpService.utilidadePercebida` e `MetricasMvpRepository.resumirUtilidade` | `GET .../metricas` | [`ManagerDashboard`](../../frontend/src/pages/manager/ManagerDashboard.tsx) (Utilidade das respostas); não aparece na página de métricas do Admin da Empresa | `ConsultarMetricasMvpServiceTests.exigeCincoAvaliacoesNoEscopoIndividualENaoPonderaPorQuantidadeDeChamadas` |
 
 ## Autorização e isolamento multiempresa
 
