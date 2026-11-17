@@ -530,8 +530,8 @@ public class CargaInicialDatasetJdbcAdapter implements CargaInicialDatasetPort {
     private String departamentoPorNome(String empresa, String nome) {
         var ids = jdbc.queryForList("""
                 SELECT department_id FROM departments
-                WHERE company_id = ? AND UPPER(department_name) = UPPER(?)
-                """, String.class, empresa, nome);
+                WHERE company_id = ? AND UPPER(department_name) IN (UPPER(?), UPPER(?))
+                """, String.class, empresa, nome, RotulosSinteticos.corrigir(nome));
         if (ids.size() != 1) throw new CargaInicialException("Departamento aprovado inexistente ou ambíguo: " + nome);
         return ids.getFirst();
     }
