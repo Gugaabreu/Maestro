@@ -294,6 +294,37 @@ class CargaInicialDatasetJdbcAdapterTests {
                 "C01", escopo())).isInstanceOf(CargaInicialException.class).hasMessageContaining("demonstração");
     }
 
+
+    @Test
+    void resolveRotuloCorrigidoOuLegadoSomenteNaEmpresaERejeitaAmbiguidade() throws Exception {
+        var banco = new org.springframework.jdbc.datasource.DriverManagerDataSource(
+                "jdbc:h2:mem:rotulos_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        var consulta = new JdbcTemplate(banco);
+        consulta.execute("CREATE TABLE departments (department_id VARCHAR, company_id VARCHAR, department_name VARCHAR)");
+        consulta.update("INSERT INTO departments VALUES (?, ?, ?)", "D02", "C02", "JURÍDICO");
+        org.mockito.Mockito.doAnswer(invocacao -> {
+            var argumentos = invocacao.getArguments();
+            return consulta.queryForList((String) argumentos[0], String.class,
+                    java.util.Arrays.copyOfRange(argumentos, 2, argumentos.length));
+        }).when(jdbc).queryForList(org.mockito.ArgumentMatchers.contains("UPPER(department_name)"),
+                eq(String.class), any(Object[].class));
+        var arquivo = csv("approved_ai_tools.csv", registros().get("APPROVED_AI_TOOLS")
+                .replace("2025-01-01,\n", "2025-01-01,JURIDICO\n"));
+
+        assertThatThrownBy(() -> adapter.carregar(UUID.randomUUID(), arquivo, "APPROVED_AI_TOOLS",
+                "a".repeat(64), "C01", escopo())).isInstanceOf(CargaInicialException.class);
+
+        consulta.update("INSERT INTO departments VALUES (?, ?, ?)", "D01", "C01", "JURÍDICO");
+        assertThat(adapter.carregar(UUID.randomUUID(), arquivo, "APPROVED_AI_TOOLS",
+                "b".repeat(64), "C01", escopo()).status()).isEqualTo("SUCCESS");
+        consulta.update("UPDATE departments SET department_name = ? WHERE company_id = ?", "JURIDICO", "C01");
+        assertThat(adapter.carregar(UUID.randomUUID(), arquivo, "APPROVED_AI_TOOLS",
+                "c".repeat(64), "C01", escopo()).status()).isEqualTo("SUCCESS");
+        consulta.update("INSERT INTO departments VALUES (?, ?, ?)", "D03", "C01", "JURÍDICO");
+        assertThatThrownBy(() -> adapter.carregar(UUID.randomUUID(), arquivo, "APPROVED_AI_TOOLS",
+                "d".repeat(64), "C01", escopo())).isInstanceOf(CargaInicialException.class);
+    }
+
     private Path csv(String nome, String conteudo) throws Exception {
         var arquivo = diretorio.resolve(nome);
         Files.writeString(arquivo, conteudo, StandardCharsets.UTF_8);
