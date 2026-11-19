@@ -1,6 +1,5 @@
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, CheckCircle2, Download, Info, Layers3, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getCollaboratorDashboard, type DashboardFilters, type DashboardPeriod, type DashboardData, type MetricSnapshot } from '../../services/dashboards';
@@ -83,6 +82,16 @@ export function CollaboratorDashboard() {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><button type="button" aria-expanded={showDefinitions} onClick={() => setShowDefinitions(!showDefinitions)} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-maestro-teal"><Info size={16} aria-hidden="true"/>Entender os indicadores</button><button type="button" onClick={() => downloadDashboardCsv({ ...dashboard, metrics: dashboard.metrics.filter((metric) => ['MET-01', 'MET-03', 'MET-04'].includes(metric.metricId)) }, { view: 'Dashboard individual do colaborador', scope: 'Somente o colaborador autenticado', companyId: user.company?.id, companyName: user.company?.name })} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-maestro-navy"><Download size={16} aria-hidden="true"/>Baixar meus indicadores</button></div>
       {showDefinitions && <div className="mt-2 rounded-xl bg-white p-4 text-sm leading-6 text-slate-600">Chamadas: quantidade de solicitações registradas. Tokens por chamada: média de tokens utilizados. Sucesso técnico: proporção de chamadas concluídas sem falha técnica; não indica se a resposta foi útil. A variação descreve seu uso e não representa uma avaliação de produtividade.</div>}
     </>}
-    {user.company?.id && <AiUsageProfilePanel key={user.id} mode="collaborator" companyId={user.company.id} />}
+    <section aria-labelledby="profile-invitation-title" className="mt-7 overflow-hidden rounded-2xl bg-[#dce9bd] text-maestro-navy">
+      <div className="grid items-center gap-3 px-6 py-5 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6 sm:px-8 lg:grid-cols-[160px_minmax(0,1fr)_auto] lg:gap-8 lg:py-4">
+        <img src="/Maestro_colaborador.png" alt="" className="mx-auto h-36 w-36 object-contain sm:h-40 sm:w-40" aria-hidden="true" />
+        <div className="min-w-0 text-center sm:text-left">
+          <p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Um convite do Maestro</p>
+          <h2 id="profile-invitation-title" className="mt-2 font-poppins text-2xl font-semibold leading-tight sm:text-3xl">Quer ver como você tem usado IA?</h2>
+          <p className="mt-2 text-sm leading-6 text-[#32605a]">Eu te mostro o seu perfil de uso e o que ele revela sobre este período.</p>
+        </div>
+        <a href="/colaborador/perfil-de-uso" className="mx-auto inline-flex min-h-11 w-fit items-center justify-center gap-2 rounded-xl bg-[#003b37] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-maestro-teal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maestro-navy sm:col-start-2 sm:mx-0 lg:col-auto">Ver meu perfil de uso <ArrowRight size={17} aria-hidden="true" /></a>
+      </div>
+    </section>
   </main></AppShell>;
 }
