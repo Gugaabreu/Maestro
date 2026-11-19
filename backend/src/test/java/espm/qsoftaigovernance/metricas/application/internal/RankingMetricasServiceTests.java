@@ -46,6 +46,7 @@ class RankingMetricasServiceTests {
         assertThat(resultado.colaboradores().getFirst().pontuacaoFinal()).isEqualByComparingTo("0.71428571");
         assertThat(resultado.colaboradores().get(1).pontuacaoFinal()).isEqualByComparingTo("-0.71428571");
         assertThat(resultado.colaboradores().getFirst().dentroDoTop()).isTrue();
+        assertThat(resultado.colaboradores().get(1).dentroDoTop()).isFalse();
     }
 
     @Test
@@ -99,8 +100,10 @@ class RankingMetricasServiceTests {
         when(escopo.exigirConsultaRanking("EMP", null)).thenReturn(contextoEmpresa());
         when(pesos.consultar("EMP")).thenReturn(Optional.of(new PesosRanking(3, 3, 3, true)));
         var service = service(repositorio, pesos, escopo);
-        for (var caso : List.of(new int[]{1, 1}, new int[]{19, 1}, new int[]{20, 2}, new int[]{39, 2},
-                new int[]{40, 3}, new int[]{59, 3}, new int[]{60, 4})) {
+        for (var caso : List.of(new int[]{1, 1}, new int[]{5, 1}, new int[]{6, 2}, new int[]{10, 2},
+                new int[]{11, 3}, new int[]{16, 3}, new int[]{19, 3}, new int[]{20, 4},
+                new int[]{39, 4}, new int[]{40, 5}, new int[]{59, 5}, new int[]{60, 6},
+                new int[]{79, 6}, new int[]{80, 7}, new int[]{99, 7})) {
             var colaboradores = java.util.stream.IntStream.range(0, caso[0])
                     .mapToObj(indice -> dados(String.format("FUNC-%02d", indice), "Nome",
                             String.valueOf(indice + 1), "90", "1"))
@@ -123,19 +126,21 @@ class RankingMetricasServiceTests {
         when(pesos.consultar("EMP")).thenReturn(Optional.of(new PesosRanking(5, 1, 1, true)));
         var colaboradores = new java.util.ArrayList<RankingMetricasRepository.MetricasColaborador>();
         colaboradores.add(dados("FUNC-00", "Primeiro", "0", "90", "0"));
-        colaboradores.add(dados("FUNC-01", "Empate A", "1", "90", "0"));
-        colaboradores.add(dados("FUNC-02", "Empate B", "1", "90", "0"));
-        for (int valor = 2; valor <= 18; valor++) {
+        colaboradores.add(dados("FUNC-01", "Segundo", "1", "90", "0"));
+        colaboradores.add(dados("FUNC-02", "Empate A", "2", "90", "0"));
+        colaboradores.add(dados("FUNC-03", "Empate B", "2", "90", "0"));
+        colaboradores.add(dados("FUNC-04", "Empate C", "2", "90", "0"));
+        for (int valor = 4; valor <= 18; valor++) {
             colaboradores.add(dados(String.format("FUNC-%02d", valor + 1), "Pessoa", String.valueOf(valor), "90", "0"));
         }
         when(repositorio.listar(eq("EMP"), any())).thenReturn(colaboradores);
 
         var resultado = service(repositorio, pesos, escopo).consultarRanking("EMP", CONSULTA);
 
-        assertThat(resultado.quantidadePosicoes()).isEqualTo(2);
-        assertThat(resultado.colaboradores()).filteredOn(Colaborador::dentroDoTop).hasSize(3);
-        assertThat(resultado.colaboradores()).filteredOn(item -> item.posicao() == 2)
-                .extracting(Colaborador::funcionarioId).containsExactly("FUNC-01", "FUNC-02");
+        assertThat(resultado.quantidadePosicoes()).isEqualTo(4);
+        assertThat(resultado.colaboradores()).filteredOn(Colaborador::dentroDoTop).hasSize(5);
+        assertThat(resultado.colaboradores()).filteredOn(item -> item.posicao() == 3)
+                .extracting(Colaborador::funcionarioId).containsExactly("FUNC-02", "FUNC-03", "FUNC-04");
     }
 
     @Test
@@ -311,7 +316,9 @@ class RankingMetricasServiceTests {
         when(pesos.consultar("EMP")).thenReturn(Optional.of(new PesosRanking(5, 1, 1, true)));
         when(repositorio.listar(eq("EMP"), any())).thenReturn(List.of(
                 dados("FUNC-ALVO", "Alvo", "100", "90", "1"),
-                dados("FUNC-TOP", "Top", "10", "90", "1")
+                dados("FUNC-TOP", "Top", "10", "90", "1"),
+                dados("FUNC-2", "Segundo", "20", "90", "1"),
+                dados("FUNC-3", "Terceiro", "30", "90", "1")
         ));
 
         var dentroDoTop = service(repositorio, pesos, escopo)

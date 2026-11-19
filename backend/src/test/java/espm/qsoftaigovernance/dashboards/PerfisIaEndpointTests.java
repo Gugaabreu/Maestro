@@ -317,11 +317,17 @@ class PerfisIaEndpointTests {
         assertThat(resposta.path("department_id").asString()).isEqualTo("C01-DEP");
         assertThat(resposta.at("/distribution/0/eligible_count").asInt()).isEqualTo(30);
         assertThat(resposta.at("/distribution/1/profile_count").asInt()).isZero();
+        assertThat(resposta.at("/majority/status").asString()).isEqualTo("DISPONIVEL");
+        assertThat(resposta.at("/majority/profile_id").asString()).isEqualTo("P01");
+        assertThat(resposta.at("/majority/profile_share").asDouble()).isEqualTo(1.0);
+        assertThat(resposta.at("/majority/rule_id").asString()).isEqualTo("REVISAR_USO_EQUIPE");
         assertThat(resposta.toString()).doesNotContain("employee_id", "TRANSFERIDO", "COLEGA");
-        var suprimida = json.readTree(get("C01", AGREGADO + MARCO, jwt).body()).path("distribution");
+        var respostaSuprimida = json.readTree(get("C01", AGREGADO + MARCO, jwt).body());
+        var suprimida = respostaSuprimida.path("distribution");
         assertThat(suprimida.size()).isOne();
         assertThat(suprimida.get(0).path("eligible_count").isNull()).isTrue();
         assertThat(suprimida.get(0).path("profile_id").isNull()).isTrue();
+        assertThat(respostaSuprimida.at("/majority/status").asString()).isEqualTo("SEM_PERFIS_ELEGIVEIS");
     }
 
     @Test
@@ -331,9 +337,11 @@ class PerfisIaEndpointTests {
         assertThat(semCoorte.at("/distribution/0/sample_decision").asString())
                 .isEqualTo("INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION");
         assertThat(semCoorte.at("/distribution/0/eligible_count").isNull()).isTrue();
+        assertThat(semCoorte.at("/majority/status").asString()).isEqualTo("SEM_PERFIS_ELEGIVEIS");
         var semPublicacao = json.readTree(get("C01", AGREGADO + "?period=2025-01-01", jwt).body());
         assertThat(semPublicacao.path("distribution").isNull()).isTrue();
         assertThat(semPublicacao.path("model_version").isNull()).isTrue();
+        assertThat(semPublicacao.has("majority")).isFalse();
     }
 
     @Test
@@ -341,6 +349,7 @@ class PerfisIaEndpointTests {
         var admin = token("ADMIN", "C01", PapelAcesso.TENANT_ADMIN);
         var resposta = json.readTree(get("C01", AGREGADO + ABRIL, admin).body());
         assertThat(resposta.has("department_id")).isFalse();
+        assertThat(resposta.has("majority")).isFalse();
         assertThat(resposta.at("/distribution/1/profile_count").asInt()).isEqualTo(2);
         var global = token("PLATFORM-SUI377", null, PapelAcesso.PLATFORM_ADMIN);
         assertThat(get("C01", AGREGADO + ABRIL, global).statusCode()).isEqualTo(200);

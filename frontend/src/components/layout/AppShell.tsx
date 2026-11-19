@@ -10,6 +10,8 @@ import { endSession } from '../../services/session';
 import { useAuthStore } from '../../store/authStore';
 import { usePlatformCompanyStore } from '../../store/platformCompanyStore';
 import { useAnalysisFilters } from '../../store/analysisFilters';
+import { useCollaboratorFilters } from '../../store/collaboratorFilters';
+import { useManagerFilters } from '../../store/managerFilters';
 import type { AuthenticatedUser } from '../../types/auth';
 import { Header } from './Header';
 import { adminNavigationSections, adminSectionForPath, navigationByRole } from './navigation';
@@ -27,6 +29,8 @@ export function AppShell({ children, user }: AppShellProps) {
   const updateUser = useAuthStore((state) => state.updateUser);
   const clearPlatformCompany = usePlatformCompanyStore((state) => state.clearCompany);
   const clearAnalysisFilters = useAnalysisFilters((state) => state.clear);
+  const clearCollaboratorFilters = useCollaboratorFilters((state) => state.clear);
+  const clearManagerFilters = useManagerFilters((state) => state.clear);
   const navigate = useNavigate();
   const location = useLocation();
   const adminSection = user.role === 'ADMIN' ? adminSectionForPath(location.pathname) : null;
@@ -62,6 +66,8 @@ export function AppShell({ children, user }: AppShellProps) {
     await endSession();
     clearPlatformCompany();
     clearAnalysisFilters();
+    clearCollaboratorFilters();
+    clearManagerFilters();
     navigate('/login', { replace: true });
   }
 
@@ -72,6 +78,8 @@ export function AppShell({ children, user }: AppShellProps) {
         sectionTitle={adminSection?.label}
         sectionDescription={adminSection?.description}
         analysisCompanyId={user.accessRole === 'TENANT_ADMIN' && adminSection?.id === 'analytics' ? user.company?.id : undefined}
+        collaboratorScope={user.role === 'COLLABORATOR' && user.company?.id ? `${user.company.id}:${user.id}` : undefined}
+        managerScope={user.role === 'MANAGER' && user.company?.id ? `${user.company.id}:${user.id}` : undefined}
         isMobileOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
       />
