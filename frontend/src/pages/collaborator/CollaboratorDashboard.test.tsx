@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../store/authStore';
+import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import { ApiError } from '../../services/api';
-import { getAiUsageProfile } from '../../services/aiProfiles';
 import type { DashboardData } from '../../services/dashboards';
 import * as dashboardService from '../../services/dashboards';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
@@ -10,7 +10,6 @@ import { CollaboratorDashboard } from './CollaboratorDashboard';
 
 vi.mock('../../components/layout/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../services/dashboards');
-vi.mock('../../services/aiProfiles', () => ({ getAiUsageProfile: vi.fn() }));
 
 const indicadores = () => screen.findByRole('region', { name: 'Indicadores pessoais' }).then(within);
 
@@ -24,6 +23,7 @@ const dashboard: DashboardData = dashboardFixture({ metrics: dashboardFixture().
 describe('CollaboratorDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useCollaboratorFilters.setState({ scope: 'COMP-1:USER-101', referenceMonth: '2026-10', months: 2 });
     vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(dashboard);
     vi.mocked(dashboardService.getCollaboratorDashboardFilterOptions).mockResolvedValue({ tools: [] });
     useAuthStore.setState({ token: 'access-token', initialized: true,
@@ -49,14 +49,17 @@ describe('CollaboratorDashboard', () => {
     expect(painel.getByText('+11 em relação ao anterior')).toBeInTheDocument();
     expect(painel.getByText('−0,2 pontos percentuais em relação ao anterior')).toBeInTheDocument();
     expect(screen.queryByText('O que mudou ao longo do tempo?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Meu perfil de uso de IA')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Quer ver como você tem usado IA?' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver meu perfil de uso' })).toHaveAttribute('href', '/colaborador/perfil-de-uso');
     expect(screen.queryByText(/AI Credits|missões|competente|produtivo/i)).not.toBeInTheDocument();
   });
 
   it('troca o período enviado e não inclui id de funcionário', async () => {
     render(<CollaboratorDashboard />);
     await indicadores();
-    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
-    expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith({ period: 'QUARTERLY' }, expect.any(AbortSignal));
+    useCollaboratorFilters.getState().setMonths(3);
+    await waitFor(() => expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith({ period: 'QUARTERLY', referenceMonth: '2026-10' }, expect.any(AbortSignal)));
     expect(JSON.stringify(vi.mocked(dashboardService.getCollaboratorDashboard).mock.calls)).not.toMatch(/USER-101|employeeId|companyId/i);
   });
 
@@ -80,11 +83,11 @@ describe('CollaboratorDashboard', () => {
 
     render(<CollaboratorDashboard />);
     expect((await indicadores()).getByText('+165 em relação ao anterior')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
+    useCollaboratorFilters.getState().setMonths(3);
     expect((await indicadores()).getByText('50')).toBeInTheDocument();
     expect((await indicadores()).getByText('−30 em relação ao anterior')).toBeInTheDocument();
     await waitFor(() => expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith(
-      { period: 'QUARTERLY' }, expect.any(AbortSignal),
+      { period: 'QUARTERLY', referenceMonth: '2026-10' }, expect.any(AbortSignal),
     ));
   });
 
@@ -127,15 +130,6 @@ describe('CollaboratorDashboard', () => {
     render(<CollaboratorDashboard />);
     expect(await screen.findByRole('alert')).toHaveTextContent('O serviço está indisponível. Tente novamente.');
     fireEvent.click(screen.getByRole('button', { name: /Tentar novamente/ }));
-    expect((await indicadores()).getByText('284')).toBeInTheDocument();
-  });
-
-  it('mantém os indicadores disponíveis quando a inferência falha', async () => {
-    vi.mocked(getAiUsageProfile).mockRejectedValueOnce(new Error('Inferência indisponível'));
-    const user = useAuthStore.getState().user!;
-    useAuthStore.setState({ user: { ...user, company: { id: 'C01', name: 'Demonstração' } } });
-    render(<CollaboratorDashboard />);
-    expect(await screen.findByText('Perfil de uso indisponível para esta janela.')).toBeInTheDocument();
     expect((await indicadores()).getByText('284')).toBeInTheDocument();
   });
 

@@ -30,17 +30,48 @@ it('preserva ausência e apresenta o perfil quando a nova janela tem inferência
   expect(screen.getByText(/O perfil descreve padrões de uso observados/)).toBeInTheDocument();
 });
 
-it('mostra supressão departamental sem converter contagens em zero', async () => {
+it('mostra o perfil predominante e sua orientação mesmo com a distribuição departamental suprimida', async () => {
   vi.mocked(getAiUsageProfile).mockResolvedValue({
     company_id: 'C01', department_id: 'D1', period: '2026-07-01', model_version: 'sui376-kmeans-1.0.0',
     distribution: [{
       sample_decision: 'INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION', profile_id: null,
       profile_name: null, eligible_count: null, profile_count: null, profile_share: null,
     }],
+    majority: {
+      status: 'DISPONIVEL', profile_id: 'P02', profile_name: 'menos tokens por requisição; maior diversidade de ferramentas',
+      profile_share: 0.9375, rule_id: 'REVISAR_USO_EQUIPE',
+      action: 'Revisar os hábitos de uso de IA com a equipe', rationale: 'Converse com a equipe sobre quando cada ferramenta ajuda.',
+    },
   });
   render(<AiUsageProfilePanel mode="manager" companyId="C01" />);
-  expect(await screen.findByText(/Amostra insuficiente/)).toBeInTheDocument();
-  expect(screen.queryByText(/0 colaboradores/)).not.toBeInTheDocument();
+  const panel = screen.getByRole('region', { name: 'Perfis de uso de IA' });
+  expect(await screen.findByText('Uso diversificado, com menos tokens por chamada')).toBeInTheDocument();
+  expect(panel).toHaveTextContent('93,75%');
+  expect(panel).toHaveTextContent('Revisar os hábitos de uso de IA com a equipe');
+  expect(panel).not.toHaveTextContent('Amostra insuficiente');
+  expect(panel).not.toHaveTextContent('Sugestões personalizadas indisponíveis');
+  expect(panel).not.toHaveTextContent('1 pessoa');
+});
+
+it('mostra apenas o perfil predominante do departamento no painel escuro', async () => {
+  vi.mocked(getAiUsageProfile).mockResolvedValue({
+    company_id: 'C01', department_id: 'D1', period: '2026-07-01', model_version: 'sui376-kmeans-1.0.0',
+    distribution: [{
+      sample_decision: 'OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION', profile_id: 'P01', profile_name: 'Uso intensivo e focado',
+      eligible_count: 20, profile_count: 12, profile_share: 0.6,
+    }],
+    majority: {
+      status: 'DISPONIVEL', profile_id: 'P01', profile_name: 'mais tokens por requisição; menor diversidade de ferramentas',
+      profile_share: 0.6, rule_id: 'REVISAR_USO_EQUIPE',
+      action: 'Revisar os hábitos de uso de IA com a equipe', rationale: 'Converse com a equipe antes de propor mudanças.',
+    },
+  });
+  render(<AiUsageProfilePanel mode="manager" companyId="C01" />);
+  const panel = screen.getByRole('region', { name: 'Perfis de uso de IA' });
+  expect(await screen.findByText('Uso intensivo e focado')).toBeInTheDocument();
+  expect(panel).toHaveTextContent('60%');
+  expect(panel).not.toHaveTextContent('12 pessoas');
+  expect(panel).toHaveClass('bg-[#082f30]');
 });
 
 it.each([{ distribution: null }, { distribution: [{

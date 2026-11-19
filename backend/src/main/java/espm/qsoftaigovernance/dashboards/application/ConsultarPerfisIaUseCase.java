@@ -18,7 +18,10 @@ public interface ConsultarPerfisIaUseCase {
     record Inferencia(String profileStatus, String usageEvidenceBand, String profileId,
                       BigDecimal tokensPerRequest, Integer distinctTools, BigDecimal successRate) { }
 
-    record Agregado(String departamentoId, List<Grupo> distribuicao) { }
+    record Agregado(String departamentoId, List<Grupo> distribuicao, Maioria maioria) { }
+
+    record Maioria(String estado, String profileId, BigDecimal profileShare,
+                   String regraId, String acao, String justificativa) { }
 
     record Grupo(String sampleDecision, String profileId, Long eligibleCount,
                  Long profileCount, BigDecimal profileShare) { }

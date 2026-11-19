@@ -88,6 +88,32 @@ test('aceita supressão sem contagens e recusa contagens indevidas ou amostra pu
   await assert.rejects(query(input), { status: 502 });
 });
 
+test('encaminha apenas o perfil predominante do departamento mesmo com distribuição suprimida', async () => {
+  const majority = {
+    status: 'DISPONIVEL', profile_id: 'P02', profile_name: 'menos tokens por requisição; maior diversidade de ferramentas',
+    profile_share: 0.9375, rule_id: 'REVISAR_USO_EQUIPE',
+    action: 'Revisar os hábitos de uso de IA com a equipe', rationale: 'Converse com a equipe.',
+    employee_id: 'privado',
+  };
+  const api = createMetricsApiClient({
+    baseUrl: 'http://api.example',
+    fetchImplementation: async () => Response.json({
+      company_id: 'C01', department_id: 'D1', period: '2026-07-01',
+      model_version: 'sui376-kmeans-1.0.0', release_scope: 'SYNTHETIC_DEMONSTRATION_ONLY',
+      distribution: [{ sample_decision: 'INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION',
+        profile_id: null, profile_name: null, eligible_count: null, profile_count: null, profile_share: null }],
+      majority,
+    }),
+  });
+  const query = createGetAiProfiles(api, { now, mode: 'manager' });
+  const result = await query({ searchParams: new URLSearchParams(), authorization });
+  assert.equal(result.majority.profile_id, 'P02');
+  assert.equal(result.majority.profile_share, 0.9375);
+  assert.doesNotMatch(JSON.stringify(result), /employee_id|privado/);
+  majority.profile_share = 0.5;
+  await assert.rejects(query({ searchParams: new URLSearchParams(), authorization }), { status: 502 });
+});
+
 test('recusa características pessoais devolvidas para um snapshot inelegível', async () => {
   const resultado = {
     model_version: 'sui376-kmeans-1.0.0', release_scope: 'SYNTHETIC_DEMONSTRATION_ONLY',

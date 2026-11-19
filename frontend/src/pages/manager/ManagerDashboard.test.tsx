@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
 import * as ranking from '../../services/ranking';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { useAuthStore } from '../../store/authStore';
+import { useManagerFilters } from '../../store/managerFilters';
 import { ManagerDashboard } from './ManagerDashboard';
 
 vi.mock('../../components/layout/AppShell', () => ({
@@ -16,6 +17,7 @@ vi.mock('../../services/ranking');
 describe('ManagerDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useManagerFilters.getState().clear();
     const dashboard = dashboardFixture({ metrics: dashboardFixture().metrics.map((metric) => metric.metricId === 'MET-01'
       ? { ...metric, atual: { ...metric.atual!, valor: 45 } } : metric) });
     vi.mocked(dashboards.getManagerDashboard).mockResolvedValue(dashboard);
@@ -43,14 +45,13 @@ describe('ManagerDashboard', () => {
     expect(screen.getByText('O departamento Dados e Analytics em perspectiva')).toBeInTheDocument();
     expect(screen.getByText(/Os indicadores abaixo representam o departamento/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Indicadores da equipe' })).toHaveTextContent('Tokens estimados');
-    expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'MONTHLY' }, expect.any(AbortSignal));
+    expect(dashboards.getManagerDashboard).toHaveBeenCalledWith({ period: 'QUARTERLY', referenceMonth: useManagerFilters.getState().referenceMonth }, expect.any(AbortSignal));
     expect(screen.queryByLabelText('Departamento')).not.toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'SEMESTERLY' } });
-    expect(dashboards.getManagerDashboard).toHaveBeenLastCalledWith(
-      { period: 'SEMESTERLY' }, expect.any(AbortSignal),
-    );
-    expect(ranking.getManagerRanking).toHaveBeenLastCalledWith('SEMESTERLY', expect.any(AbortSignal), undefined);
+    act(() => { useManagerFilters.getState().setReferenceMonth('2026-04'); useManagerFilters.getState().setMonths(6); });
+    await waitFor(() => expect(dashboards.getManagerDashboard).toHaveBeenLastCalledWith(
+      { period: 'SEMESTERLY', referenceMonth: '2026-04' }, expect.any(AbortSignal),
+    ));
+    expect(ranking.getManagerRanking).toHaveBeenLastCalledWith('SEMESTERLY', expect.any(AbortSignal), '2026-04');
     const pathArguments = vi.mocked(dashboards.getManagerDashboard).mock.calls;
     expect(JSON.stringify(pathArguments)).not.toMatch(/companyId|departmentId|employeeId|userId/i);
   });
