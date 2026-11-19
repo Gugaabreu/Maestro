@@ -136,11 +136,13 @@ public class PerfisIaController {
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record MaioriaResposta(String status, String profileId, String profileName,
-                                  BigDecimal profileShare, String ruleId, String action, String rationale) {
+                                  BigDecimal profileShare, Long profileCount, Long eligibleCount,
+                                  String ruleId, String action, String rationale) {
         static MaioriaResposta de(Maioria maioria) {
             if (maioria == null) return null;
             return new MaioriaResposta(maioria.estado(), maioria.profileId(), nome(maioria.profileId()),
-                    maioria.profileShare(), maioria.regraId(), maioria.acao(), maioria.justificativa());
+                    maioria.profileShare(), maioria.profileCount(), maioria.eligibleCount(),
+                    maioria.regraId(), maioria.acao(), maioria.justificativa());
         }
     }
 

@@ -91,7 +91,7 @@ test('aceita supressão sem contagens e recusa contagens indevidas ou amostra pu
 test('encaminha apenas o perfil predominante do departamento mesmo com distribuição suprimida', async () => {
   const majority = {
     status: 'DISPONIVEL', profile_id: 'P02', profile_name: 'menos tokens por requisição; maior diversidade de ferramentas',
-    profile_share: 0.9375, rule_id: 'REVISAR_USO_EQUIPE',
+    profile_share: 0.9375, profile_count: 15, eligible_count: 16, rule_id: 'REVISAR_USO_EQUIPE',
     action: 'Revisar os hábitos de uso de IA com a equipe', rationale: 'Converse com a equipe.',
     employee_id: 'privado',
   };

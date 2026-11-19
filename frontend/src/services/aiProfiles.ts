@@ -27,6 +27,8 @@ export interface MajorityProfile {
   profile_id: string | null;
   profile_name: string | null;
   profile_share: number | null;
+  profile_count: number | null;
+  eligible_count: number | null;
   rule_id: string | null;
   action: string | null;
   rationale: string | null;
