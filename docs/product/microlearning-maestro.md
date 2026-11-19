@@ -1,7 +1,7 @@
 # Microlearning do Maestro — especificação funcional e técnica
 
 > **Task:** SUI-389 (Sprint 5)
-> **Versão:** 1.4
+> **Versão:** 1.5
 > **Status:** Escopo confirmado por Rodrigo em 19/11/2026. Revisão da equipe pendente.
 > **Data:** 18/11/2026
 > **Autor:** Rodrigo Neiland (Tech Lead) com apoio de IA
@@ -118,7 +118,7 @@ Consequência aceita: o colaborador não pode reabrir a própria resposta depois
 
 ## 4. Catálogo da Sprint 5
 
-Nove lições, distribuídas pelos três tipos. Cada lição tem código estável, perfis alvo e um gatilho principal.
+Treze lições, distribuídas pelos três tipos. Cada lição tem código estável, perfis alvo e um gatilho principal.
 
 ### 4.1 Tipo 1 — Melhorar e esclarecer prompts
 
@@ -127,6 +127,26 @@ Nove lições, distribuídas pelos três tipos. Cada lição tem código estáve
 | `ML-P01` | Dados fictícios e anonimização em prompts | Substituição por dados sintéticos; leitura da política da empresa | `COLLABORATOR`, `MANAGER` |
 | `ML-P02` | Saída padronizada com few-shot prompting | Comparação zero-shot e few-shot | `COLLABORATOR`, `MANAGER` |
 | `ML-P03` | Dividir um problema complexo em etapas | Decomposição e prompt chaining | `COLLABORATOR`, `MANAGER` |
+| `ML-P04` | Dizer o objetivo e o contexto antes de pedir | Declaração de objetivo, papel e contexto de uso | `COLLABORATOR` |
+| `ML-P05` | Pedir o formato de saída que você vai usar | Especificação de estrutura, campos e extensão da resposta | `COLLABORATOR` |
+| `ML-P06` | Definir restrições e limites do pedido | Restrição de escopo, tom, extensão e fontes aceitas | `COLLABORATOR` |
+| `ML-P07` | Revisar o resultado antes de usar | Conferência de aderência ao pedido e de afirmações inventadas | `COLLABORATOR` |
+
+#### A trilha de engenharia de prompt
+
+As cinco lições exigidas pela [SUI-390](https://icarodias1978-1786100621291.atlassian.net/browse/SUI-390) formam uma trilha com ordem pedagógica própria, que é a ordem em que uma pessoa monta um prompt:
+
+| Ordem | Tema do card | Lição |
+| --- | --- | --- |
+| 1 | Objetivo e contexto | `ML-P04` |
+| 2 | Formato de saída | `ML-P05` |
+| 3 | Exemplos | `ML-P02` |
+| 4 | Restrições | `ML-P06` |
+| 5 | Revisão do resultado | `ML-P07` |
+
+`ML-P01` e `ML-P03` não pertencem à trilha: são lições de cenário, nascidas dos casos 1 e 3 apontados pela banca, e continuam oferecidas pelo próprio gatilho.
+
+As quatro lições novas existem apenas para `COLLABORATOR` na fase 1. As versões para `MANAGER` ficam para depois da apresentação — decisão de volume de revisão, não de pertinência: o gestor também é usuário operacional de IA e se beneficia da trilha.
 
 ### 4.2 Tipo 2 — Insight para tomada de decisão
 
@@ -148,7 +168,7 @@ Nove lições, distribuídas pelos três tipos. Cada lição tem código estáve
 
 | | Prompts | Insight | Gráficos |
 | --- | --- | --- | --- |
-| `COLLABORATOR` | `ML-P01`, `ML-P02`, `ML-P03` | — | `ML-G01`, `ML-G02` |
+| `COLLABORATOR` | `ML-P01` a `ML-P07` | — | `ML-G01`, `ML-G02` |
 | `MANAGER` | `ML-P01`, `ML-P02`, `ML-P03` | `ML-I01` | `ML-G01`, `ML-G02`, `ML-G03` |
 | `TENANT_ADMIN` | — | `ML-I01`, `ML-I02`, `ML-I03` | `ML-G01`, `ML-G03` |
 
@@ -161,7 +181,13 @@ O `MANAGER` recebe as lições de prompt porque é usuário operacional de IA al
 
 ### 4.5 Total de lições a gerar
 
-Somando as células da matriz: **17 lições** (nove técnicas, cada uma em um, dois ou três perfis). Esse é o número exato que o passo de geração produz e que a equipe revisa.
+Somando as células da matriz: **21 lições** (treze técnicas, cada uma em um, dois ou três perfis). Esse é o número exato que o passo de geração produz e que a equipe revisa.
+
+| Origem | Técnicas | Combinações |
+| --- | --- | --- |
+| Catálogo inicial | 9 | 17 |
+| Trilha de engenharia de prompt (SUI-390), só colaborador | 4 | 4 |
+| **Total** | **13** | **21** |
 
 O `ML-I02` é oferecido ao `TENANT_ADMIN`. A fonte é o alerta de orçamento do FinOps da própria empresa. Seu nível segue as regras vigentes de 70% para aviso e 90% para crítico.
 
@@ -218,6 +244,7 @@ Verificado no repositório em 18/11/2026:
 | `ML-P01` | `OCORRENCIA` | Ocorrência persistida e autorizada, ligada à própria pessoa. Usar alerta `RISCO_BLOQUEADO` ou evento de segurança pessoal cujo tipo curado indique que a lição se aplica. |
 | `ML-P02` | `PEDIDO` na fase 1 | Regra automática especificada e **inativa** — ver 5.4 |
 | `ML-P03` | `PEDIDO` na fase 1 | Regra automática especificada e **inativa** — ver 5.4 |
+| `ML-P04` a `ML-P07` | `PEDIDO` | Trilha da SUI-390. Oferecidas sob demanda e em ordem pedagógica; nenhuma regra automática na Sprint 5 |
 | `ML-I01` | `TELA` | Abertura da visão autorizada de ranking com dados do departamento. A oferta é contextual para gestor e admin com essa visão disponível. |
 | `ML-I02` | `OCORRENCIA` | Alerta persistido e ativo de `ORCAMENTO` do FinOps no escopo da empresa do `TENANT_ADMIN`. |
 | `ML-I03` | `PEDIDO` na fase 1 | Disponível por pedido. Oferta contextual depende de leitura autorizada do estado `OPORTUNIDADE_DISPONIVEL` por interface pública. |
@@ -279,7 +306,7 @@ A fonte é sempre a curadoria. A IA adapta, nunca origina.
 | Rubrica de avaliação do desafio | Curadoria | Nada |
 | Marcadores obrigatórios e termos-chave | Curadoria | Nada — recebe como restrição |
 | Exemplo da prática | Molde curado | Redigir o exemplo a partir do molde, com dados fictícios |
-| Enunciado do desafio | Molde curado | Redigir o enunciado, incluindo os marcadores obrigatórios |
+| Enunciado do desafio | Molde curado | Redigir o enunciado com os marcadores obrigatórios e os termos-chave declarados |
 | Vocabulário e tom | — | Adaptar ao perfil do usuário |
 
 **Regras duras da geração:**
@@ -288,22 +315,22 @@ A fonte é sempre a curadoria. A IA adapta, nunca origina.
 2. A IA não cita, reproduz nem parafraseia conteúdo de prompt de usuário. Ela nunca o recebe.
 3. Toda lição persistida carrega procedência: versão do corpus, modelo, `traceId` e data de geração.
 4. Lição gerada sem procedência completa não é publicada.
-5. Lição cujo enunciado não contenha todos os marcadores obrigatórios da rubrica não é publicada (Seção 6.3).
+5. Para publicação, o enunciado deve conter todos os marcadores obrigatórios e termos-chave declarados na rubrica (Seção 6.3).
 
 ### 6.2 Avaliação do desafio sem LLM
 
-A rubrica curada é escrita de forma que permita avaliação determinística, e não apenas por LLM. Cada critério é verificável por regra e tem um campo `obrigatorio`. Exemplo para `ML-P01`:
+Na fase 1, o avaliador determinístico corrige o desafio e devolve feedback curado por critério. Cada critério, obrigatório ou opcional, declara uma condição verificável mecanicamente e tem um campo `obrigatorio`. A tabela exemplifica a rubrica de `ML-P01`.
 
 | Critério | Obrigatório | Verificação determinística |
 | --- | --- | --- |
 | Não contém padrão de dado pessoal | Sim | Ausência de padrões de CPF, CNPJ, e-mail, telefone e cartão |
-| Usa dado claramente fictício | Sim | Presença de ao menos um marcador obrigatório declarado no enunciado |
+| Usa marcador para o dado fictício | Sim | Presença de ao menos um marcador obrigatório declarado no enunciado |
 | Mantém a tarefa original | Sim | Presença dos termos-chave da tarefa definidos na rubrica |
-| Declara o papel esperado da IA | Não | Presença de instrução de papel ou de formato de saída |
+| Inclui uma instrução de formato de saída | Não | Presença da instrução literal declarada na rubrica, por exemplo `Formato: JSON` |
 
 **Decisão do autor — o corte da aprovação.** `APROVADO` quando **todos** os critérios obrigatórios são atendidos. Critérios não obrigatórios entram no feedback como sugestão de melhoria e não reprovam. Sem pesos e sem nota numérica: o resultado é binário e o detalhamento vem da lista de critérios atendidos e não atendidos.
 
-Quando o LLM está disponível, ele avalia os mesmos critérios e produz o texto de feedback. Quando não está, a avaliação determinística produz o resultado e o feedback vem de textos curados por critério. **O desafio funciona em qualquer cenário de disponibilidade** — isso não é degradação graciosa opcional, é requisito.
+A avaliação por LLM fica para a fase 2. Na fase 1, o uso de IA segue os limites de adaptação da Seção 6.1.
 
 ### 6.3 Conformidade entre enunciado e rubrica
 
@@ -311,9 +338,9 @@ Há um risco real: o enunciado é redigido pela IA, a rubrica é curada e imutá
 
 Resolução, em três partes:
 
-1. A rubrica declara `marcadoresObrigatorios` e `termosChave` como conteúdo curado.
+1. A rubrica declara os valores de `marcadoresObrigatorios` e `termosChave` como conteúdo curado.
 2. Esses valores entram no prompt pedagógico como **restrição obrigatória**: o enunciado tem de apresentá-los explicitamente ao usuário.
-3. Após a geração, um **teste de conformidade** verifica que o enunciado contém todos os marcadores obrigatórios. Falhar nesse teste impede a publicação, como falta de procedência. O item entra também no checklist de revisão humana.
+3. O **teste de conformidade** exige todos os marcadores obrigatórios e termos-chave no enunciado antes da publicação. O revisor verifica a mesma correspondência na revisão humana da Seção 8.1.
 
 ### 6.4 Recuperação do conhecimento
 
@@ -396,6 +423,11 @@ O corpus — nove teorias, nove conceitos, nove moldes de exemplo e nove rubrica
 2. **A redação do corpus e a geração das lições são passos separados.** O rascunho é produzido fora do pipeline, antes do commit. A geração depois lê **apenas o corpus commitado**. Se a mesma chamada que gera a lição também inventasse a política ou a rubrica, não haveria fonte curada alguma — seria o LLM citando a si mesmo.
 
 A procedência registrada em cada lição aponta para a versão do corpus aprovado. Isso torna rastreável, para qualquer lição, qual conteúdo revisado a originou.
+
+**Checklist do revisor da SUI-390 — rubrica e enunciado**
+
+- [ ] **Verificação determinística.** Confira se cada critério obrigatório ou opcional tem uma condição de presença ou ausência que o avaliador consegue checar. Exemplos são padrões de dados pessoais, marcadores, termos-chave e instrução literal de formato. Devolva critérios como “o prompt é claro” ou “o contexto está bem definido” ao autor para reescrita com verificações objetivas.
+- [ ] **Correspondência entre rubrica e enunciado.** Confira se `marcadoresObrigatorios` e `termosChave` têm valores declarados e se todos aparecem explicitamente no enunciado. Uma divergência impede a publicação.
 
 ### 8.2 Histórico sintético para a demonstração
 
@@ -541,3 +573,4 @@ A revisão da equipe em PR deve confirmar a matriz de lições e perfis, a orige
 | 18/11/2026 | 1.2 | Rodrigo Neiland | Equipe | Faseamento para entrega integrada com gates; gatilho por perfil de uso removido por não ter uso; cadeia de curadoria do corpus; histórico sintético da demonstração; crédito confirmado |
 | 19/11/2026 | 1.3 | Rodrigo Neiland | Equipe | Correções após revisão do contrato do gateway e do motor de FinOps: tenant de plataforma `MAESTRO` para a geração; `ML-P02` e `ML-P03` por pedido na fase 1, com regras automáticas inativas; limiares de 85 % e 1 200 marcados como propostas não calibradas; limiar inventado de 80 % substituído pelas severidades reais de 70 % e 90 %; `ML-I02` passa a ler o alerta de `ORCAMENTO` persistido e fica restrito a `TENANT_ADMIN`; recorte da demonstração ampliado para cinco lições cobrindo os três tipos e os três perfis; afirmação errada sobre ausência de agendador corrigida; total de lições de 18 para 17 |
 | 19/11/2026 | 1.4 | Rodrigo Neiland com apoio de IA | Pendente | Confirmações registradas para a demo, supressão, geração prévia e contingência. Fronteiras, avaliação por técnica e rastreabilidade alinhadas. |
+| 19/11/2026 | 1.5 | Rodrigo Neiland com apoio de IA | Pendente | Trilha de engenharia de prompt da SUI-390 incorporada ao catálogo: `ML-P04` a `ML-P07` cobrindo objetivo e contexto, formato de saída, restrições e revisão do resultado, só para colaborador na fase 1, oferecidas por pedido. Total de técnicas de 9 para 13 e de combinações de 17 para 21. |
