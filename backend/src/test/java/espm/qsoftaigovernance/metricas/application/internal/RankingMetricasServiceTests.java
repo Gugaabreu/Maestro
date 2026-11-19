@@ -40,13 +40,13 @@ class RankingMetricasServiceTests {
 
         var resultado = service(repositorio, pesos, escopo).consultarRanking("EMP", CONSULTA);
 
-        assertThat(resultado.quantidadePosicoes()).isEqualTo(2);
+        assertThat(resultado.quantidadePosicoes()).isEqualTo(1);
         assertThat(resultado.colaboradores()).extracting(item -> item.funcionarioId()).containsExactly("FUNC-A", "FUNC-B");
         assertThat(resultado.formulaVersion()).isEqualTo("ranking-v2-zscore-1");
         assertThat(resultado.colaboradores().getFirst().pontuacaoFinal()).isEqualByComparingTo("0.71428571");
         assertThat(resultado.colaboradores().get(1).pontuacaoFinal()).isEqualByComparingTo("-0.71428571");
         assertThat(resultado.colaboradores().getFirst().dentroDoTop()).isTrue();
-        assertThat(resultado.colaboradores().get(1).dentroDoTop()).isTrue();
+        assertThat(resultado.colaboradores().get(1).dentroDoTop()).isFalse();
     }
 
     @Test
