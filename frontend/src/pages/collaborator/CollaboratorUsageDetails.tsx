@@ -5,6 +5,7 @@ import { getCollaboratorHourlyTokens, type HourlyTokens } from '../../services/c
 import { getCollaboratorMonthlyCalls, type CollaboratorMonthlyCalls } from '../../services/collaboratorMonthlyCalls';
 import { getCollaboratorToolModelUsage, type CollaboratorToolModelUsage } from '../../services/collaboratorToolModelUsage';
 import { useAuthStore } from '../../store/authStore';
+import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import { daysInPeriod, monthShift, weeklyTotals, type UsageDay } from './usagePeriods';
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -119,10 +120,8 @@ function MonthlyCallsChart({ months }: { months: CollaboratorMonthlyCalls[] }) {
 
 export function CollaboratorUsageDetails() {
   const user = useAuthStore((state) => state.user);
-  const lastDate = new Date(); lastDate.setMonth(lastDate.getMonth() - 1);
-  const lastCompleteMonth = `${lastDate.getFullYear()}-${String(lastDate.getMonth() + 1).padStart(2, '0')}`;
-  const [referenceMonth, setReferenceMonth] = useState(lastCompleteMonth);
-  const [months, setMonths] = useState(2);
+  const referenceMonth = useCollaboratorFilters(state => state.referenceMonth);
+  const months = useCollaboratorFilters(state => state.months);
   const [hours, setHours] = useState<HourlyTokens[]>([]);
   const [calls, setCalls] = useState<CollaboratorMonthlyCalls[]>([]);
   const [models, setModels] = useState<CollaboratorToolModelUsage[]>([]);
@@ -151,7 +150,7 @@ export function CollaboratorUsageDetails() {
   if (!user) return null;
   return <AppShell user={user}><main className="mx-auto max-w-[1400px] pb-12">
     <header><p className="text-sm font-semibold text-maestro-teal">Seu espaço pessoal</p><h1 className="mt-1 font-poppins text-3xl font-semibold text-maestro-navy sm:text-4xl">Detalhes de uso</h1><p className="mt-2 text-sm text-slate-600">Explore quando e como você utilizou IA.</p></header>
-    <div className="mt-6 flex flex-wrap gap-3 rounded-2xl bg-white p-4"><label className="text-xs text-slate-600">Até o mês<input type="month" aria-label="Mês final dos detalhes de uso" max={lastCompleteMonth} value={referenceMonth} onChange={(event) => { if (event.target.value) setReferenceMonth(event.target.value); }} className="mt-1 block min-h-10 rounded-lg border border-slate-200 px-3 text-sm text-maestro-navy"/></label><label className="text-xs text-slate-600">Período<select aria-label="Período dos detalhes de uso" value={months} onChange={(event) => setMonths(Number(event.target.value))} className="mt-1 block min-h-10 rounded-lg border border-slate-200 px-3 text-sm text-maestro-navy"><option value={2}>2 meses</option><option value={3}>3 meses</option><option value={6}>6 meses</option></select></label></div>
+    <p className="mt-5 text-sm text-slate-600">Período: {from} a {referenceMonth} · ajuste na barra lateral.</p>
     {loading ? <p role="status" className="mt-6 rounded-2xl bg-white p-6 text-sm text-slate-500">Carregando detalhes de uso…</p> : <>
       {failures.includes('tokens') ? <p role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar tokens e calendário.</p> : <><TokenTrend days={days}/><CalendarUsage days={days}/></>}
       {failures.includes('modelos') ? <p role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar ferramentas e modelos.</p> : <ToolTreemap usage={models}/>}

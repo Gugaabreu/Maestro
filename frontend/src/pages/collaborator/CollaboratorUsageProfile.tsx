@@ -10,6 +10,7 @@ import { getCollaboratorToolModelUsage } from '../../services/collaboratorToolMo
 import { getPersonalMetrics } from '../../services/personalMetrics';
 import { getMyProfile, type MyProfile } from '../../services/profile';
 import { useAuthStore } from '../../store/authStore';
+import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import type { AuthenticatedUser } from '../../types/auth';
 import { peakTokenHour, ProfileClusterChart, ProfileRhythm, summarizeTools, ToolShare } from './CollaboratorProfileCharts';
 import { monthShift } from './usagePeriods';
@@ -173,18 +174,26 @@ function WindowMetrics({ data, profile }: { data: ProfileWindow; profile: AiUsag
 
 function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: string }) {
   const [search, setSearch] = useSearchParams();
+  const referenceMonth = useCollaboratorFilters(state => state.referenceMonth);
+  const setReferenceMonth = useCollaboratorFilters(state => state.setReferenceMonth);
   const [identity, setIdentity] = useState<MyProfile | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; data: ProfileWindow | null }>();
   const latestMonth = monthShift(new Date().toISOString().slice(0, 7), -1);
   const requestedMonth = search.get('mes');
-  const selectedMonth = validMonth(requestedMonth, latestMonth) ? requestedMonth : '';
+  const selectedMonth = validMonth(requestedMonth, latestMonth) ? requestedMonth : referenceMonth;
   const key = `${selectedMonth}:${latestMonth}:${attempt}`;
   const result = loaded?.key === key ? loaded : undefined;
   const data = result?.data;
-  const month = selectedMonth || data?.month || '';
+  const month = selectedMonth;
   const inference = data?.inference;
   const profile = inference?.profile_status === 'ELIGIBLE' && inference.profile_name ? inference : null;
+
+  useEffect(() => {
+    if (!validMonth(requestedMonth, latestMonth)) return;
+    setReferenceMonth(requestedMonth);
+    setSearch(previous => { const next = new URLSearchParams(previous); next.delete('mes'); return next; }, { replace: true });
+  }, [requestedMonth, latestMonth, setReferenceMonth, setSearch]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -211,21 +220,7 @@ function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: stri
         </p>
         {data && <p className={`mt-1 text-sm ${support}`}>{windowLabel(data)}</p>}
       </div>
-      <label className={`flex flex-col gap-1 text-xs ${support}`}>
-        Mês final da janela
-        <input type="month" value={month} min={oldestMonth} max={latestMonth}
-          className="min-h-11 w-full rounded-lg border border-white/20 bg-[#092f30] px-3 text-sm text-white [color-scheme:dark]"
-          onChange={(event) => {
-            const value = event.target.value;
-            if (value && !validMonth(value, latestMonth)) return;
-            setSearch((previous) => {
-              const next = new URLSearchParams(previous);
-              if (value) next.set('mes', value);
-              else next.delete('mes');
-              return next;
-            });
-          }} />
-      </label>
+      <p className={`text-xs ${support}`}>Mês final: {month} · janela fixa de três meses completos. Altere o mês na barra lateral.</p>
     </header>
 
     {!result && <p role="status" className={`border-t border-white/10 pt-5 text-sm ${support}`}>Carregando dados da janela…</p>}

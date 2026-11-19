@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
+import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import { CollaboratorUsageProfile } from './CollaboratorUsageProfile';
 
 vi.mock('../../services/api', () => ({ apiRequest: vi.fn() }));
@@ -20,6 +21,7 @@ const profile = {
 
 beforeEach(() => {
   vi.setSystemTime(new Date('2026-11-15T12:00:00Z'));
+  useCollaboratorFilters.setState({ scope: 'C01:C01-E0012', referenceMonth: '2026-07', months: 2 });
   useAuthStore.setState({
     token: 'test',
     initialized: true,
@@ -52,7 +54,7 @@ it('alinha os dados ao mês publicado e mantém as métricas da nova janela quan
 
   render(<MemoryRouter initialEntries={['/colaborador/perfil-de-uso']}><CollaboratorUsageProfile /></MemoryRouter>);
   expect(await screen.findByRole('heading', { name: 'Uso intensivo e focado' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Mês final da janela')).toHaveValue('2026-07');
+  expect(screen.getByText(/Mês final: 2026-07/)).toBeInTheDocument();
   expect(request).toHaveBeenCalledWith(
     '/api/v1/empresas/C01/metricas/meu-uso?inicio=2026-05-01T00%3A00%3A00&fim=2026-08-01T00%3A00%3A00',
     expect.anything(),
@@ -62,7 +64,7 @@ it('alinha os dados ao mês publicado e mantém as métricas da nova janela quan
     expect.anything(),
   );
 
-  fireEvent.change(screen.getByLabelText('Mês final da janela'), { target: { value: '2026-06' } });
+  useCollaboratorFilters.getState().setReferenceMonth('2026-06');
 
   expect(await screen.findByText('Ainda não há três meses completos de histórico para esta janela.')).toBeInTheDocument();
   expect(screen.queryByText('Mais tokens por requisição')).not.toBeInTheDocument();

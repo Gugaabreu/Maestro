@@ -2,16 +2,11 @@ import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, Chec
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
-import { getCollaboratorDashboard, type DashboardFilters, type DashboardPeriod, type DashboardData, type MetricSnapshot } from '../../services/dashboards';
+import { getCollaboratorDashboard, type DashboardFilters, type DashboardData, type MetricSnapshot } from '../../services/dashboards';
 import { downloadDashboardCsv } from '../../services/dashboardCsv';
 import { getMyRankingStatus } from '../../services/myRankingStatus';
 import { useAuthStore } from '../../store/authStore';
-
-const periods: Array<{ value: DashboardPeriod; label: string }> = [
-  { value: 'BIMONTHLY', label: 'Bimestre (2 meses)' },
-  { value: 'QUARTERLY', label: 'Trimestre (3 meses)' },
-  { value: 'SEMESTERLY', label: 'Semestre (6 meses)' },
-];
+import { collaboratorDashboardPeriod, useCollaboratorFilters } from '../../store/collaboratorFilters';
 
 const details = [
   { id: 'MET-01', name: 'Chamadas de IA', unit: 'chamadas', icon: Activity },
@@ -47,10 +42,11 @@ function comparison(data: DashboardData, id: string) {
 
 export function CollaboratorDashboard() {
   const user = useAuthStore((state) => state.user);
-  const [period, setPeriod] = useState<DashboardPeriod>('BIMONTHLY');
+  const referenceMonth = useCollaboratorFilters(state => state.referenceMonth);
+  const months = useCollaboratorFilters(state => state.months);
   const [showDefinitions, setShowDefinitions] = useState(false);
   const [insideRanking, setInsideRanking] = useState(false);
-  const filters = { period };
+  const filters = { period: collaboratorDashboardPeriod(months), referenceMonth };
   const load = useCallback((requestFilters: DashboardFilters, signal?: AbortSignal) => getCollaboratorDashboard(requestFilters, signal), []);
   const { dashboard, error, loading, retry } = useDashboardQuery(load, filters);
   useEffect(() => {
@@ -73,7 +69,6 @@ export function CollaboratorDashboard() {
     </header>
     <section aria-label="Filtros" className="mt-5 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-xs text-slate-500"><CalendarRange size={16} className="text-maestro-teal" aria-hidden="true"/><span>{dashboard?.currentPeriod.label ?? 'Período selecionado'} · comparação automática com o período anterior</span></div>
-      <div className="flex flex-wrap gap-2"><label className="sr-only" htmlFor="collaborator-period">Período</label><select id="collaborator-period" aria-label="Período" value={period} onChange={(event) => setPeriod(event.target.value as DashboardPeriod)} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-maestro-navy">{periods.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
     </section>
     {loading ? <div role="status" className="mt-5 rounded-2xl bg-white p-8 text-center text-sm text-slate-500"><RefreshCw className="mx-auto animate-spin text-maestro-teal" size={22} aria-hidden="true"/><p className="mt-3">Carregando indicadores…</p></div> : failure ? <div role="alert" className="mt-5 rounded-2xl bg-white p-5 text-sm text-rose-700"><strong>{failure.title}</strong><p className="mt-1 text-slate-600">{failure.message}</p>{failure.retry && <button onClick={() => void retry()} className="mt-3 rounded-lg bg-maestro-navy px-4 py-2 text-white">Tentar novamente</button>}</div> : dashboard && <>
       <section aria-label="Indicadores pessoais" className="mt-5 grid gap-px overflow-hidden rounded-2xl bg-[#32605a] sm:grid-cols-3">

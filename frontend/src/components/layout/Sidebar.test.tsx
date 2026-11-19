@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { listDepartments } from '../../services/departments';
 import { useAnalysisFilters } from '../../store/analysisFilters';
+import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import { Sidebar } from './Sidebar';
 
 vi.mock('../../services/departments', () => ({ listDepartments: vi.fn() }));
@@ -43,6 +44,21 @@ function NavigationHarness() {
 }
 
 describe('Sidebar mobile', () => {
+  it('mantém o período entre páginas do colaborador e limpa ao trocar de conta', async () => {
+    useCollaboratorFilters.getState().clear();
+    const items = [
+      { label: 'Meu painel', icon: LayoutDashboard, to: '/colaborador/dashboard' },
+      { label: 'Detalhes de uso', icon: LayoutDashboard, to: '/colaborador/detalhes-de-uso' },
+    ];
+    const { rerender } = render(<MemoryRouter><Sidebar items={items} collaboratorScope="C01:USER-1" isMobileOpen={false} onClose={() => undefined} /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('Até o mês do meu uso'), { target: { value: '2026-04' } });
+    fireEvent.change(screen.getByLabelText('Período do meu uso'), { target: { value: '6' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Detalhes de uso' }));
+    expect(useCollaboratorFilters.getState()).toMatchObject({ referenceMonth: '2026-04', months: 6 });
+    rerender(<MemoryRouter><Sidebar items={items} collaboratorScope="C01:USER-2" isMobileOpen={false} onClose={() => undefined} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByLabelText('Período do meu uso')).toHaveValue('2'));
+    expect(screen.getByLabelText('Até o mês do meu uso')).not.toHaveValue('2026-04');
+  });
   it('mantém os filtros compartilhados ao navegar pelas análises', async () => {
     useAnalysisFilters.getState().clear();
     vi.mocked(listDepartments).mockResolvedValue({ itens: [{ id: 'DEP-1', nome: 'Dados e Analytics', empresaId: 'C01', empresaNome: 'NexoCode', gerenteId: null, gerenteNome: null, gerenteEmail: null, colaboradoresAtivos: 3, ativo: true }], total: 1, pagina: 0, tamanho: 100, totalPaginas: 1 });
