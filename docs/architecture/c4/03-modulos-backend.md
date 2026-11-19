@@ -1,14 +1,14 @@
 # Limites e Módulos do Backend — Complemento ao C4 Nível 2
 
-> **Versão:** 1.2<br>
-> **Atualizado em:** 21/10/2026<br>
+> **Versão:** 1.3<br>
+> **Atualizado em:** 19/11/2026<br>
 > **Status:** Pronto para revisão da equipe<br>
 > **Fonte editável:** este arquivo Markdown<br>
 > **Exportação:** [03-modulos-backend.svg](exports/03-modulos-backend.svg)
 
 ## Objetivo e escopo
 
-Este diagrama complementar apresenta os limites internos da **API Spring Boot com Spring Modulith**, adotada como monólito modular. Ele identifica os módulos de negócio, suas camadas internas, dependências permitidas e os elementos da plataforma que permanecem fora do monólito.
+Este diagrama complementar apresenta os limites internos da **API Spring Boot com Spring Modulith**, adotada como monólito modular. Ele identifica os módulos de negócio, suas camadas internas, dependências permitidas e os elementos da plataforma que permanecem fora do monólito. O bloco tracejado de Aprendizado indica a proposta registrada no ADR-010.
 
 ## Diagrama
 
@@ -36,6 +36,7 @@ flowchart TB
             metricas["Métricas e Maturidade<br/>KPIs, ROI, AI Literacy e Maturity Score"]
             creditos["AI Credits<br/>Pontos, níveis, missões e ranking"]
             dashboards["Dashboards e Relatórios<br/>Consultas por perfil e recomendações"]
+            aprendizado["Aprendizado — planejado<br/>Microlearning, progresso e avaliação"]
 
             camadas["Camadas internas de cada módulo<br/>Apresentação → Aplicação → Domínio ← Infraestrutura<br/>Fronteiras verificadas no build"]
             persistencia["Persistência modular<br/>Repositórios privados e propriedade lógica das tabelas"]
@@ -53,6 +54,7 @@ flowchart TB
     frontend -->|"Uso corporativo de IA"| gateway
     frontend -->|"Dashboards, consultas e relatórios"| bff
     bff -->|"Consulta de métricas com JWT encaminhado"| metricas
+    bff -. "Jornada de microlearning com JWT" .-> aprendizado
 
     gateway -->|"Valida identidade e permissões"| identidade
     gateway -->|"Obtém contexto da empresa e do usuário"| organizacao
@@ -65,6 +67,11 @@ flowchart TB
     dashboards -->|"Consulta KPIs, ROI e maturidade"| metricas
     dashboards -->|"Consulta custos, consumo, risco e auditoria"| governanca
     dashboards -->|"Consulta evolução e ranking conforme o perfil"| creditos
+
+    aprendizado -. "Identidade e escopo" .-> identidade
+    aprendizado -. "Indicadores e estados da métrica" .-> metricas
+    aprendizado -. "Alertas de orçamento" .-> governanca
+    aprendizado -. "Ocorrências autorizadas e geração prévia" .-> gateway
 
     analytics -. "Publicará dados tratados e indicadores" .-> banco
     persistencia -->|"SQL; cada módulo acessa apenas seus repositórios"| banco
@@ -80,7 +87,7 @@ flowchart TB
     class colaborador,gestor,diretor pessoa
     class provedor externo
     class frontend,bff container
-    class analytics planned
+    class analytics,aprendizado planned
     class identidade,organizacao,ingestao,gateway,governanca,metricas,creditos,dashboards modulo
     class camadas,persistencia regra
     class banco database
@@ -98,6 +105,7 @@ flowchart TB
 | Métricas e Maturidade | KPIs, ROI, AI Literacy, AI Maturity Score, metas, pesos, versões de fórmula e histórico. | Indicadores, metas, scores, parâmetros e histórico de cálculo. |
 | AI Credits | Pontos, níveis, missões, evolução, reconhecimento e regras de visibilidade do ranking. | Créditos, missões, níveis e histórico de pontuação. |
 | Dashboards e Relatórios | Modelos de consulta para colaborador, gestor e diretor, relatórios e recomendações. | Projeções ou modelos de leitura quando necessários; não assume propriedade dos dados transacionais dos demais módulos. |
+| Aprendizado (planejado) | Curadoria, oferta de microlearning, progresso, desafios e avaliação por perfil. | Catálogo, lições publicadas, ofertas, progresso e resultados estruturados. |
 
 ## Camadas internas
 
@@ -145,7 +153,15 @@ Cada módulo adotará suas próprias camadas sem expor detalhes internos aos dem
 | Dashboards e Relatórios | Governança e FinOps | Consumo, custos, riscos e auditoria. |
 | Dashboards e Relatórios | AI Credits | Evolução e ranking filtrados pelo perfil. |
 
-As dependências representam a proposta inicial do MVP e devem ser confirmadas na revisão da equipe antes da aprovação definitiva.
+As arestas tracejadas de Aprendizado representam integrações propostas no ADR-010. Os cards de implementação validam os contratos e registram as dependências efetivamente usadas na matriz do Spring Modulith.
+
+| Integração planejada | Contrato a validar na implementação |
+| --- | --- |
+| BFF de Dashboards → Aprendizado | Jornada de microlearning. O BFF encaminha o JWT e o backend resolve o escopo. |
+| Aprendizado → Identidade e Acesso | Escopo autenticado e vínculos autorizados pela interface pública. |
+| Aprendizado → Métricas e Maturidade | Indicadores e estados no escopo do perfil. |
+| Aprendizado → Governança e FinOps | Leitura do alerta de orçamento autorizado. |
+| Aprendizado → Gateway de IA | Leitura autorizada de ocorrências e geração prévia sob o contexto técnico `MAESTRO`. |
 
 ## Decisões arquiteturais relacionadas
 
@@ -158,8 +174,9 @@ As dependências representam a proposta inicial do MVP e devem ser confirmadas n
 - [ADR-007 — Privacidade dos dados de IA](../adr/ADR-007-privacidade-dados-ia.md)
 - [ADR-008 — Comunicação REST/JSON sobre HTTPS](../adr/ADR-008-comunicacao-api-rest.md)
 - [ADR-009 — React na Aplicação Web](../adr/ADR-009-react-frontend.md)
+- [ADR-010 — Módulo de aprendizado e leitura de sinais persistidos](../adr/ADR-010-modulo-aprendizado.md)
 
-O [índice de ADRs](../adr/README.md) mantém a matriz completa entre as decisões aceitas e os elementos destes diagramas.
+O [índice de ADRs](../adr/README.md) mantém a matriz completa entre as decisões propostas e aceitas e os elementos destes diagramas.
 
 ## Histórico de revisão
 
@@ -168,11 +185,12 @@ O [índice de ADRs](../adr/README.md) mantém a matriz completa entre as decisõ
 | 31/08/2026 | 1.0 | Equipe Ananditos | A definir | Aguardando revisão |
 | 31/08/2026 | 1.1 | Equipe Ananditos | A definir | Adicionados Spring Modulith 2.1.1 e regras das camadas internas |
 | 21/10/2026 | 1.2 | Equipe Ananditos | A definir | Incluído BFF de dashboards e indicado o pipeline Python como planejado, sem serviço executável atual. |
+| 19/11/2026 | 1.3 | Rodrigo Neiland | Pendente | Aprendizado representado como módulo planejado, conforme o ADR-010. |
 
 ## Critérios atendidos
 
 - Limite interno do monólito modular representado.
-- Oito módulos de negócio e suas responsabilidades identificados.
+- Oito módulos de negócio vigentes e a proposta de Aprendizado identificados.
 - Gateway de IA explicitamente representado.
 - BFF de dashboards e seu limite de responsabilidade representados.
 - Pipeline analítico diferenciado de containers executáveis atuais.
