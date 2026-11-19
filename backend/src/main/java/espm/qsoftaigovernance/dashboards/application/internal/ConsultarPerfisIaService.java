@@ -47,12 +47,15 @@ public class ConsultarPerfisIaService implements ConsultarPerfisIaUseCase {
         var contexto = escopo.exigirConsultaMetricas(empresa);
         if (contexto.funcionarioId() != null) throw new AcessoEmpresaNegadoException();
         var departamento = contexto.departamentoId();
-        var distribuicao = demonstracaoAtiva(empresa)
-                ? distribuir(repository.agrupar(empresa, departamento, periodo)) : null;
+        var demonstracao = demonstracaoAtiva(empresa);
+        var contagens = demonstracao
+                ? repository.agrupar(empresa, departamento, periodo) : List.<Contagem>of();
+        var distribuicao = demonstracao ? distribuir(contagens) : null;
+        var maioria = departamento == null || !demonstracao ? null : perfilPredominante(contagens);
         if (contexto.usuarioIdAuditoria() != null) {
             auditoria.registrarPermitido(contexto.usuarioIdAuditoria(), null, empresa, "ai-profile-platform-admin-scope");
         }
-        return new Agregado(departamento, distribuicao);
+        return new Agregado(departamento, distribuicao, maioria);
     }
 
     private boolean demonstracaoAtiva(String empresa) {
@@ -68,6 +71,19 @@ public class ConsultarPerfisIaService implements ConsultarPerfisIaUseCase {
             return List.of(new Grupo("INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION", null, null, null, null));
         }
         return List.of(grupo("P01", elegiveis, primeiro), grupo("P02", elegiveis, segundo));
+    }
+
+    static Maioria perfilPredominante(List<Contagem> contagens) {
+        if (contagens.isEmpty()) return null;
+        long primeiro = contar(contagens, "P01");
+        long segundo = contar(contagens, "P02");
+        long elegiveis = primeiro + segundo;
+        if (elegiveis == 0) return new Maioria("SEM_PERFIS_ELEGIVEIS", null, null, null, null, null);
+        if (primeiro == segundo) return new Maioria("EMPATE", null, null, null, null, null);
+        var perfil = primeiro > segundo ? "P01" : "P02";
+        var quantidade = Math.max(primeiro, segundo);
+        var participacao = BigDecimal.valueOf(quantidade).divide(BigDecimal.valueOf(elegiveis), MathContext.DECIMAL64);
+        return CatalogoRecomendacoesPiloto.orientacaoMaioria(perfil, participacao);
     }
 
     private static long contar(List<Contagem> contagens, String perfil) {

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase;
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Grupo;
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Inferencia;
+import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Maioria;
 import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.FormatoIdentificador;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
@@ -59,7 +60,7 @@ public class PerfisIaController {
                 : consulta.distribuicao().stream().map(GrupoResposta::de).toList();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new AgregadoResposta(
                 empresaId, consulta.departamentoId(), periodo, grupos == null ? null : MODEL_VERSION,
-                RELEASE_SCOPE, grupos));
+                RELEASE_SCOPE, grupos, MaioriaResposta.de(consulta.maioria())));
     }
 
     static LocalDate periodo(String empresaId, MultiValueMap<String, String> parametros, Clock clock) {
@@ -130,7 +131,18 @@ public class PerfisIaController {
     public record AgregadoResposta(String companyId,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String departmentId,
                                     LocalDate period, String modelVersion, String releaseScope,
-                                    List<GrupoResposta> distribution) { }
+                                    List<GrupoResposta> distribution,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) MaioriaResposta majority) { }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record MaioriaResposta(String status, String profileId, String profileName,
+                                  BigDecimal profileShare, String ruleId, String action, String rationale) {
+        static MaioriaResposta de(Maioria maioria) {
+            if (maioria == null) return null;
+            return new MaioriaResposta(maioria.estado(), maioria.profileId(), nome(maioria.profileId()),
+                    maioria.profileShare(), maioria.regraId(), maioria.acao(), maioria.justificativa());
+        }
+    }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record GrupoResposta(String sampleDecision, String profileId, String profileName,

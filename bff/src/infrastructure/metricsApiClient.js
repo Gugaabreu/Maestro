@@ -276,6 +276,27 @@ function projectProfileDistribution(distribution) {
   return groups;
 }
 
+function projectProfileMajority(majority) {
+  if (majority === null || majority === undefined) return null;
+  const result = selectProfileFields(majority, [
+    'status', 'profile_id', 'profile_name', 'profile_share', 'rule_id', 'action', 'rationale',
+  ]);
+  if (result.status === 'DISPONIVEL') {
+    if (!['P01', 'P02'].includes(result.profile_id) || typeof result.profile_name !== 'string'
+      || !Number.isFinite(result.profile_share) || result.profile_share <= 0.5 || result.profile_share > 1
+      || result.rule_id !== 'REVISAR_USO_EQUIPE'
+      || typeof result.action !== 'string' || !result.action
+      || typeof result.rationale !== 'string' || !result.rationale) {
+      throw new TypeError('Perfil predominante incompatível.');
+    }
+  } else if (!['EMPATE', 'SEM_PERFIS_ELEGIVEIS'].includes(result.status)
+    || !['profile_id', 'profile_name', 'profile_share', 'rule_id', 'action', 'rationale']
+      .every((field) => result[field] === null)) {
+    throw new TypeError('Perfil predominante incompatível.');
+  }
+  return result;
+}
+
 function projectAiProfiles(body, employeeId, companyId, period) {
   if (body.company_id !== companyId || body.period !== period) {
     throw new TypeError('Escopo de perfil incompatível.');
@@ -298,6 +319,7 @@ function projectAiProfiles(body, employeeId, companyId, period) {
     ...(typeof body.department_id === 'string' ? { department_id: body.department_id } : {}),
     ...selectProfileFields(body, ['model_version', 'release_scope']),
     distribution: projectProfileDistribution(body.distribution),
+    ...(typeof body.department_id === 'string' ? { majority: projectProfileMajority(body.majority) } : {}),
   };
 }
 

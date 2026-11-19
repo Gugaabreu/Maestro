@@ -2,6 +2,7 @@ package espm.qsoftaigovernance.dashboards.application.internal;
 
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Grupo;
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Inferencia;
+import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Maioria;
 import espm.qsoftaigovernance.dashboards.application.ConsultarRecomendacoesIaUseCase.Acao;
 import espm.qsoftaigovernance.dashboards.application.ConsultarRecomendacoesIaUseCase.EstadoMl;
 import espm.qsoftaigovernance.dashboards.application.ConsultarRecomendacoesIaUseCase.Evidencia;
@@ -9,6 +10,7 @@ import espm.qsoftaigovernance.dashboards.application.ConsultarRecomendacoesIaUse
 import espm.qsoftaigovernance.dashboards.application.spi.RecomendacoesIaRepository.Snapshot;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
 import java.util.ArrayList;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -80,6 +82,14 @@ final class CatalogoRecomendacoesPiloto {
     static boolean elegivel(Inferencia perfil) {
         return perfil != null && "ELIGIBLE".equals(perfil.profileStatus())
                 && "FIVE_OR_MORE_REQUESTS".equals(perfil.usageEvidenceBand());
+    }
+
+    static Maioria orientacaoMaioria(String perfil, BigDecimal participacao) {
+        var motivo = "P01".equals(perfil)
+                ? "O perfil mais frequente concentra o uso em menos ferramentas e usa mais tokens por chamada. Converse com a equipe sobre quais práticas atendem às tarefas antes de propor mudanças."
+                : "O perfil mais frequente usa mais ferramentas e menos tokens por chamada. Converse com a equipe sobre quando cada ferramenta ajuda e quais práticas vale manter.";
+        return new Maioria("DISPONIVEL", perfil, participacao, "REVISAR_USO_EQUIPE",
+                "Revisar os hábitos de uso de IA com a equipe", motivo);
     }
 
     private static Acao ml(String regra, String perfil, String acao, String justificativa, List<Evidencia> evidencias) {

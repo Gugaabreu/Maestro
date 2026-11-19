@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AiRecommendationsPanel } from './AiRecommendationsPanel';
-import { getAiUsageProfile, type AiUsageInference, type AiUsageProfileSnapshot, type ProfileDashboard } from '../../services/aiProfiles';
+import { getAiUsageProfile, type AiUsageInference, type AiUsageProfileSnapshot, type MajorityProfile, type ProfileDashboard } from '../../services/aiProfiles';
 import { getAdminDashboard, getPlatformAdminDashboard, type DashboardData } from '../../services/dashboards';
 import { useAnalysisFilters } from '../../store/analysisFilters';
+import { useManagerFilters } from '../../store/managerFilters';
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
@@ -11,6 +12,10 @@ const unavailableByStatus: Partial<Record<AiUsageInference['profile_status'], st
   INSUFFICIENT_HISTORY: 'Ainda não há três meses completos de histórico para esta janela.',
   NO_OBSERVED_USAGE: 'Não houve uso observado nesta janela.',
   EMPLOYMENT_STATUS_UNDATED: 'O histórico do vínculo não permite atribuir um perfil para esta janela.',
+};
+const profileTitles: Record<string, string> = {
+  P01: 'Uso intensivo e focado',
+  P02: 'Uso diversificado, com menos tokens por chamada',
 };
 
 export function AiUsageProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: string }) {
@@ -21,7 +26,8 @@ export function AiUsageProfilePanel({ mode, companyId }: { mode: ProfileDashboar
 function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: string }) {
   const [localMonth, setLocalMonth] = useState('');
   const referenceMonth = useAnalysisFilters(state => state.referenceMonth);
-  const month = mode === 'company-admin' ? referenceMonth : localMonth;
+  const managerMonth = useManagerFilters(state => state.referenceMonth);
+  const month = mode === 'company-admin' ? referenceMonth : mode === 'manager' ? managerMonth : localMonth;
   const [state, setState] = useState<{ month: string; snapshot: AiUsageProfileSnapshot | null } | null>(null);
 
   useEffect(() => {
@@ -34,26 +40,31 @@ function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: 
 
   const selected = state?.month === month ? state : null;
   const snapshot = selected?.snapshot;
+  const dark = mode === 'manager';
   const title = mode === 'collaborator' ? 'Meu perfil de uso de IA'
-    : mode === 'manager' ? 'Perfis de uso no departamento' : 'Perfis de uso na empresa';
+    : dark ? 'Perfis de uso de IA' : 'Perfis de uso na empresa';
 
   return (
-    <section aria-label={title} className="mx-auto mt-6 max-w-[1400px] rounded-2xl bg-white p-5 shadow-sm">
+    <section aria-label={title} className={dark
+      ? 'flex h-full min-w-0 flex-col rounded-2xl bg-[#082f30] p-5 text-white shadow-sm sm:p-6'
+      : 'mx-auto mt-6 max-w-[1400px] rounded-2xl bg-white p-5 shadow-sm'}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="font-poppins text-lg font-semibold text-maestro-navy">{title}</h2>
-          <p className="mt-1 text-sm text-slate-500">Cada janela termina no mês selecionado e cobre três meses completos.</p>
+          {dark && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-maestro-yellow">Leitura de uso do departamento</p>}
+          <h2 className={`font-poppins font-semibold ${dark ? 'text-xl text-white' : 'text-lg text-maestro-navy'}`}>{title}</h2>
+          {!dark && <p className="mt-1 text-sm text-slate-500">Cada janela termina no mês selecionado e cobre três meses completos.</p>}
         </div>
-        {mode !== 'company-admin' && <label className="text-xs text-slate-600">
+        {mode !== 'company-admin' && mode !== 'manager' && <label className="text-xs text-slate-600">
           Mês final do perfil
           <input type="month" value={month || snapshot?.period.slice(0, 7) || ''}
             onChange={event => setLocalMonth(event.target.value)} className="ml-2 rounded-lg border border-slate-200 p-2" />
         </label>}
       </div>
-      {!selected ? <p className="mt-3 text-sm text-slate-500">Carregando perfil de uso…</p>
+      {!selected ? <p className={`mt-4 text-sm ${dark ? 'text-[#b1cbc8]' : 'text-slate-500'}`}>Carregando perfil de uso…</p>
         : snapshot ? <SnapshotContent snapshot={snapshot} mode={mode} />
-        : <p className="mt-3 text-sm text-slate-600">{unavailable}</p>}
-      <AiRecommendationsPanel key={month} mode={mode} companyId={companyId} month={month} />
+        : <p className={`mt-4 text-sm ${dark ? 'text-[#b1cbc8]' : 'text-slate-600'}`}>{unavailable}</p>}
+      {dark ? <div className="mt-auto pt-5"><AiRecommendationsPanel key={month} mode={mode} companyId={companyId} month={month} tone="dark" hideWhenEmpty /></div>
+        : <AiRecommendationsPanel key={month} mode={mode} companyId={companyId} month={month} />}
     </section>
   );
 }
@@ -62,16 +73,17 @@ function SnapshotContent({ snapshot, mode }: { snapshot: AiUsageProfileSnapshot;
   if ('resultado' in snapshot) {
     const result = snapshot.resultado;
     if (!result?.profile_name) {
-      return <p className="mt-3 text-sm text-slate-600">{(result && unavailableByStatus[result.profile_status]) || unavailable}</p>;
+      return <p className={`mt-3 text-sm ${mode === 'manager' ? 'text-[#b1cbc8]' : 'text-slate-600'}`}>{(result && unavailableByStatus[result.profile_status]) || unavailable}</p>;
     }
-    return <div className="mt-3 text-sm text-slate-700">
-      <p className="mb-1 text-xs text-slate-500">Demonstração com dados sintéticos.</p>
-      <p className="font-semibold text-maestro-navy">{result.profile_name}</p>
-      <ProfileModelNote version={result.model_version} />
+    return <div className={`mt-3 text-sm ${mode === 'manager' ? 'text-[#d3e8e5]' : 'text-slate-700'}`}>
+      <p className={`mb-1 text-xs ${mode === 'manager' ? 'text-[#b1cbc8]' : 'text-slate-500'}`}>Demonstração com dados sintéticos.</p>
+      <p className={`font-semibold ${mode === 'manager' ? 'text-white' : 'text-maestro-navy'}`}>{result.profile_name}</p>
+      <ProfileModelNote version={result.model_version} dark={mode === 'manager'} />
       <p className="mt-1">Na sua janela: {format(result.tokens_per_request_3m)} tokens por chamada,
         {' '}{format(result.distinct_tools_3m)} ferramentas e {formatRatio(result.success_rate_3m)} de sucesso técnico.</p>
     </div>;
   }
+  if (mode === 'manager') return <MajorityContent majority={snapshot.majority ?? null} />;
   return <>
     <Distribution groups={snapshot.distribution} version={snapshot.model_version} />
     {(mode === 'company-admin' || mode === 'platform-admin') &&
@@ -79,26 +91,60 @@ function SnapshotContent({ snapshot, mode }: { snapshot: AiUsageProfileSnapshot;
   </>;
 }
 
+function MajorityContent({ majority }: { majority: MajorityProfile | null }) {
+  if (!majority) return <p className="mt-4 text-sm text-[#b1cbc8]">Perfil predominante indisponível nesta janela.</p>;
+  if (majority.status === 'SEM_PERFIS_ELEGIVEIS') {
+    return <p className="mt-4 text-sm text-[#b1cbc8]">Ainda não há pessoas com perfil calculado nesta janela.</p>;
+  }
+  if (majority.status === 'EMPATE') {
+    return <p className="mt-4 text-sm text-[#b1cbc8]">Os perfis têm a mesma participação nesta janela; não há um predominante.</p>;
+  }
+  if (!majority.profile_id || majority.profile_share === null) {
+    return <p className="mt-4 text-sm text-[#b1cbc8]">Perfil predominante indisponível nesta janela.</p>;
+  }
+  return <><div className="mt-5 min-w-0 rounded-xl border border-white/10 bg-[#164545] p-4 sm:p-5">
+    <span className="inline-block rounded bg-[#a9eadb] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#003c35]">Perfil predominante · {majority.profile_id}</span>
+    <h3 className="mt-3 font-poppins text-lg font-semibold text-white">{profileTitles[majority.profile_id] ?? majority.profile_name}</h3>
+    <p className="mt-3 font-poppins text-3xl font-semibold tabular-nums text-white">{formatRatio(majority.profile_share)}</p>
+    <p className="text-xs text-[#b1cbc8]">das pessoas com perfil calculado neste departamento</p>
+  </div>
+  <div className="mt-4 space-y-2 text-sm">
+    <details className="rounded-lg border border-white/10 px-4 py-3"><summary className="cursor-pointer font-semibold text-white">Entender a seção</summary>
+      <p className="mt-2 text-[#b1cbc8]">Os perfis mostram padrões de uso no departamento, sem medir competência ou produtividade. A análise considera três meses completos até o mês selecionado.</p>
+    </details>
+    {majority.action && <details className="rounded-lg border border-white/10 px-4 py-3"><summary className="cursor-pointer font-semibold text-white">Ver recomendação</summary>
+      <p className="mt-2 font-semibold text-white">{majority.action}</p>
+      {majority.rationale && <p className="mt-1 leading-5 text-[#b1cbc8]">{majority.rationale}</p>}
+    </details>}
+  </div></>;
+}
+
 type DistributionSnapshot = Extract<AiUsageProfileSnapshot, { distribution: unknown }>;
 
-function Distribution({ groups, version }: { groups: DistributionSnapshot['distribution']; version: string | null }) {
-  if (!groups?.length) return <p className="mt-3 text-sm text-slate-600">{unavailable}</p>;
+function Distribution({ groups, version, dark = false }: { groups: DistributionSnapshot['distribution']; version: string | null; dark?: boolean }) {
+  const subdued = dark ? 'text-[#b1cbc8]' : 'text-slate-600';
+  if (!groups?.length) return <p className={`mt-3 text-sm ${subdued}`}>{unavailable}</p>;
   if (groups[0].sample_decision === 'INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION') {
-    return <p className="mt-3 text-sm text-slate-600">Amostra insuficiente para mostrar a distribuição de perfis.</p>;
+    return <p className={`mt-3 text-sm ${subdued}`}>Amostra insuficiente para mostrar a distribuição de perfis.</p>;
   }
   return <>
-    <p className="mt-3 text-xs text-slate-500">Demonstração com dados sintéticos.</p>
-    <ProfileModelNote version={version} />
-    <ul className="mt-3 grid gap-2 text-sm text-slate-700">
-      {groups.map(group => <li key={group.profile_id}>
+    <p className={`mt-3 text-xs ${dark ? 'text-[#b1cbc8]' : 'text-slate-500'}`}>Demonstração com dados sintéticos.</p>
+    {!dark && <ProfileModelNote version={version} />}
+    <ul className={`mt-3 grid gap-2 ${dark ? '' : 'text-sm text-slate-700'}`}>
+      {groups.map(group => dark ? <li key={group.profile_id} className="min-w-0 rounded-xl border border-white/10 bg-[#164545] p-4">
+        <span className="inline-block rounded bg-[#a9eadb] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#003c35]">Perfil {group.profile_id ?? 'não identificado'}</span>
+        <p className="mt-2 text-sm font-semibold text-white">{group.profile_name ?? 'Perfil sem identificação'}</p>
+        <p className="mt-2 font-poppins text-2xl font-semibold tabular-nums text-white">{formatRatio(group.profile_share)} <span className="font-inter text-xs font-normal text-[#b1cbc8]">· {format(group.profile_count)} pessoas</span></p>
+      </li> : <li key={group.profile_id}>
         <strong>{formatRatio(group.profile_share)}</strong> · {group.profile_name} ({format(group.profile_count)} colaboradores)
       </li>)}
     </ul>
+    {dark && <p className="mt-3 text-xs text-[#b1cbc8]">{version && `Modelo ${version}. `}Participação entre pessoas elegíveis na janela.</p>}
   </>;
 }
 
-function ProfileModelNote({ version }: { version: string | null }) {
-  return <p className="mt-1 text-xs text-slate-600">
+function ProfileModelNote({ version, dark = false }: { version: string | null; dark?: boolean }) {
+  return <p className={`mt-1 text-xs ${dark ? 'text-[#b1cbc8]' : 'text-slate-600'}`}>
     {version && <span>Modelo {version}. </span>}O perfil descreve padrões de uso observados. Competência e produtividade exigem avaliação própria.
   </p>;
 }

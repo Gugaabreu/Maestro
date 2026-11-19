@@ -6,6 +6,7 @@ import { useModalFocus } from '../../hooks/useModalFocus';
 import { listDepartments, type DepartmentRecord } from '../../services/departments';
 import { lastCompleteMonth, useAnalysisFilters } from '../../store/analysisFilters';
 import { useCollaboratorFilters } from '../../store/collaboratorFilters';
+import { useManagerFilters, type ManagerMonths } from '../../store/managerFilters';
 import type { NavigationItem } from './navigation';
 
 interface SidebarProps {
@@ -16,13 +17,14 @@ interface SidebarProps {
   sectionDescription?: string;
   analysisCompanyId?: string;
   collaboratorScope?: string;
+  managerScope?: string;
 }
 
-interface SidebarContentProps extends Pick<SidebarProps, 'items' | 'onClose' | 'sectionTitle' | 'sectionDescription' | 'analysisCompanyId' | 'collaboratorScope'> {
+interface SidebarContentProps extends Pick<SidebarProps, 'items' | 'onClose' | 'sectionTitle' | 'sectionDescription' | 'analysisCompanyId' | 'collaboratorScope' | 'managerScope'> {
   showClose: boolean;
 }
 
-function SidebarContent({ items, onClose, sectionTitle, sectionDescription, analysisCompanyId, collaboratorScope, showClose }: SidebarContentProps) {
+function SidebarContent({ items, onClose, sectionTitle, sectionDescription, analysisCompanyId, collaboratorScope, managerScope, showClose }: SidebarContentProps) {
   return (
     <>
       <div className="flex h-20 shrink-0 items-center justify-between border-b border-white/10 px-7">
@@ -61,8 +63,27 @@ function SidebarContent({ items, onClose, sectionTitle, sectionDescription, anal
       </nav>
       {sectionTitle === 'Análises' && analysisCompanyId && <AnalysisFilterControls companyId={analysisCompanyId} />}
       {collaboratorScope && <CollaboratorFilterControls scope={collaboratorScope} />}
+      {managerScope && <ManagerFilterControls scope={managerScope} />}
     </>
   );
+}
+
+function ManagerFilterControls({ scope }: { scope: string }) {
+  const referenceMonth = useManagerFilters(state => state.referenceMonth);
+  const months = useManagerFilters(state => state.months);
+  const setScope = useManagerFilters(state => state.setScope);
+  const setReferenceMonth = useManagerFilters(state => state.setReferenceMonth);
+  const setMonths = useManagerFilters(state => state.setMonths);
+  useEffect(() => { setScope(scope); }, [scope, setScope]);
+  const field = 'mt-1 w-full rounded-lg border border-white bg-white px-2 py-2 text-sm text-maestro-navy [color-scheme:light] focus:outline-none focus:ring-2 focus:ring-[#ffbc11]';
+  return <div className="shrink-0 border-t border-white/10 px-5 py-4 text-white">
+    <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-[#dce9bd]">Período das análises</p>
+    <div className="grid gap-3">
+      <label className="text-xs text-white/70">Até o mês<input aria-label="Até o mês do gestor" type="month" max={lastCompleteMonth} value={referenceMonth} onChange={event => { if (event.target.value && event.target.value <= lastCompleteMonth) setReferenceMonth(event.target.value); }} className={field} /></label>
+      <label className="text-xs text-white/70">Período<select aria-label="Período do gestor" value={months} onChange={event => setMonths(Number(event.target.value) as ManagerMonths)} className={field}><option value={1}>1 mês</option><option value={2}>2 meses</option><option value={3}>3 meses</option><option value={6}>6 meses</option></select></label>
+    </div>
+    <p className="mt-3 text-xs leading-5 text-white/60">Os perfis de uso consideram sempre três meses completos até o mês escolhido.</p>
+  </div>;
 }
 
 function CollaboratorFilterControls({ scope }: { scope: string }) {
@@ -120,24 +141,24 @@ function AnalysisFilterControls({ companyId }: { companyId: string }) {
   </div>;
 }
 
-function MobileSidebar({ items, onClose, sectionTitle, sectionDescription, analysisCompanyId, collaboratorScope }: Omit<SidebarProps, 'isMobileOpen'>) {
+function MobileSidebar({ items, onClose, sectionTitle, sectionDescription, analysisCompanyId, collaboratorScope, managerScope }: Omit<SidebarProps, 'isMobileOpen'>) {
   const dialogRef = useModalFocus(onClose);
   return (
     <div className="fixed inset-0 z-40 lg:hidden">
       <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-maestro-navy/45" onClick={onClose} />
       <aside ref={dialogRef} role="dialog" aria-modal="true" aria-label="Menu principal" tabIndex={-1} className="absolute inset-y-0 left-0 flex w-72 max-w-[calc(100vw-2rem)] flex-col bg-maestro-navy text-white shadow-2xl">
-        <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} collaboratorScope={collaboratorScope} showClose />
+        <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} collaboratorScope={collaboratorScope} managerScope={managerScope} showClose />
       </aside>
     </div>
   );
 }
 
-export function Sidebar({ items, isMobileOpen, onClose, sectionTitle, sectionDescription, analysisCompanyId, collaboratorScope }: SidebarProps) {
+export function Sidebar({ items, isMobileOpen, onClose, sectionTitle, sectionDescription, analysisCompanyId, collaboratorScope, managerScope }: SidebarProps) {
   return (
     <>
-      {isMobileOpen && <MobileSidebar items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} collaboratorScope={collaboratorScope} />}
+      {isMobileOpen && <MobileSidebar items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} collaboratorScope={collaboratorScope} managerScope={managerScope} />}
       <aside className="hidden w-72 shrink-0 flex-col bg-maestro-navy text-white lg:flex">
-        <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} collaboratorScope={collaboratorScope} showClose={false} />
+        <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} collaboratorScope={collaboratorScope} managerScope={managerScope} showClose={false} />
       </aside>
     </>
   );
