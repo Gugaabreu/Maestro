@@ -399,12 +399,12 @@ A procedência registrada em cada lição aponta para a versão do corpus aprova
 
 ### 8.2 Histórico sintético para a demonstração
 
-A tela de catálogo de eficácia precisa de histórico para mostrar algo: cinco respondentes para a nota média, cinco concluintes para o agregado departamental, taxa de aprovação. A demonstração ao vivo gera uma ocorrência só.
+A tela de catálogo de eficácia precisa de histórico para mostrar algo: cinco respondentes para a nota média, cinco concluintes para o agregado departamental e cinco tentativas avaliadas para a taxa de aprovação. A demonstração ao vivo gera uma ocorrência só.
 
 A equipe decidiu **semear histórico sintético** de ofertas, progresso, resultados de desafio e notas de utilidade para a empresa de demonstração `C01`. Regras:
 
 - O seed vai para `scripts/environment`, junto das fixtures de demonstração que já existem, e **não** para uma migration de produção.
-- A fixture cobre grupos nos dois lados do piso de supressão, incluindo a nota com cinco respondentes e o agregado departamental com cinco concluintes.
+- A fixture cobre grupos abaixo e no piso de cada medida: cinco respondentes para a nota, cinco concluintes para o agregado departamental e cinco tentativas avaliadas para a taxa de aprovação.
 - O seed prepara apenas os registros de aprendizagem. A carga de consumo e os indicadores existentes seguem suas fontes vigentes.
 - A interface declara que os dados são sintéticos. A base do projeto é 100 % sintética e isso já é dito na apresentação; a tela do catálogo não é exceção e não deve sugerir histórico real de uso.
 
@@ -444,7 +444,7 @@ O gestor vê o catálogo de eficácia agregado do departamento autorizado. O adm
 | --- | --- |
 | Alcance | Ofertadas, iniciadas, concluídas, dispensadas, expiradas |
 | Utilidade | Nota média e número de respondentes; ausente quando há menos de 5 respostas |
-| Desafio | Taxa de aprovação e número de tentativas avaliadas |
+| Desafio | Taxa de aprovação e número de tentativas avaliadas. A taxa é suprimida abaixo de 5 tentativas avaliadas. |
 | Variação | Direção observada no indicador aplicável, com cobertura, denominador e janela. A interpretação segue a seção 9.1. |
 
 Ordenar o catálogo por qualquer uma dessas colunas é permitido. Produzir um ranking único de lições "que funcionaram" não é — a decisão de aposentar ou reescrever uma lição é da curadoria, informada pelas quatro colunas.
@@ -488,13 +488,14 @@ A operação técnica em `MAESTRO` segue a autorização do gateway. Os painéis
 
 ### 10.1 Supressão de grupos pequenos
 
-| Escopo | Mínimo de pessoas | Justificativa |
+| Estatística ou visão | Mínimo para publicação | Justificativa |
 | --- | --- | --- |
 | Agregado de departamento para o gestor | 5 concluintes | Piso de anonimato; abaixo disso o gestor poderia inferir quem concluiu |
 | Nota média de utilidade por lição | 5 respondentes | Mesma proteção, aplicada à nota |
+| Taxa de aprovação no desafio | 5 tentativas avaliadas | Piso aplicado ao denominador da taxa |
 | Distribuição por perfil de uso | 30 elegíveis na empresa | Mantém coerência com a supressão já adotada nos perfis de uso (SUI-376) |
 
-Suprimido não é zero. O agregado suprimido retorna estado próprio e a interface explica a razão — e é exatamente o gatilho da lição `ML-G03`. Valor suprimido nunca é apresentado como zero, seguindo a regra geral das métricas do projeto.
+Cada estatística publicada aplica o piso ao seu próprio denominador. A visão departamental do gestor precisa atingir também o piso de concluintes. Use zero para resultados válidos e um estado próprio para supressão, com explicação na interface. A supressão é o gatilho da lição `ML-G03`.
 
 Rodrigo confirmou em 19/11/2026 o piso de cinco concluintes para o agregado do gestor e o de cinco respondentes para a nota de utilidade. A regra vigente de 30 elegíveis continua vinculada à distribuição de perfis de uso.
 
