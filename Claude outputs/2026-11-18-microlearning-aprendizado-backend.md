@@ -459,6 +459,16 @@ git commit -am "feat(aprendizado): porta de leitura de indicadores"
 
 O terceiro método serve ao `ML-I02` e lê o alerta de `ORCAMENTO` que o motor de FinOps já persiste, em qualquer severidade. É escopado por empresa e não por pessoa, porque o alerta é da empresa.
 
+**De qual módulo vem cada sinal, confirmado no repositório:**
+
+| Sinal | Módulo | Porta |
+| --- | --- | --- |
+| Alerta de orçamento (`ML-I02`) | `governanca::api` | `ConsultarAlertasFinOpsUseCase` |
+| Violação de política de risco (`ML-P01`) | `gatewayia::api` | Alerta registrado por `RegistradorAlertaGovernanca` |
+| Evento de segurança (`ML-P01`) | `governanca::api` | — |
+
+Os nomes `AlertasFinOpsUseCase`, em `gatewayia`, e `ConsultarAlertasFinOpsUseCase`, em `governanca`, são parecidos e tratam de coisas diferentes. O alerta de orçamento é o da governança.
+
 - [ ] **Passo 1: Verificar o que `gatewayia::api` já expõe**
 
 Inspecionar `AlertasFinOpsUseCase`. Se já permitir filtrar alertas por usuário e período, consumir como está. Se não, acrescentar **um** método de leitura ao named interface `api` do gateway, sem criar dependência modular nova — `aprendizado` já declara `gatewayia::api`. Registrar no commit qual dos dois caminhos foi tomado.
@@ -788,6 +798,8 @@ git commit -am "feat(aprendizado): avaliacao do desafio sem persistir texto"
 @Test void agregadoSuprimidoNaoEhZero() { /* estado próprio, valor ausente */ }
 @Test void notaMediaComQuatroRespondentesEhSuprimida() { }
 @Test void notaMediaComCincoRespondentesEhPublicada() { }
+@Test void taxaAprovacaoComQuatroTentativasAvaliadasEhSuprimida() { }
+@Test void cadaCelulaEhSuprimidaPeloProprioDenominador() { /* alcance publicado e nota suprimida na mesma linha */ }
 
 // Escopo por papel
 @Test void gestorVeApenasODepartamentoGerenciado() { }
@@ -811,7 +823,7 @@ Esperado: FALHA.
 
 - [ ] **Passo 3: Implementar os agregados, o catálogo e as rotas**
 
-Pisos de supressão: 5 concluintes para agregado departamental, 5 respondentes para nota média. Supressão devolve estado próprio, nunca zero. Rotas `GET /agregados` e `GET /catalogo`. O `PLATFORM_ADMIN` recebe `403` nos agregados na fase 1, conforme o faseamento da Seção 7.7 da especificação.
+Piso de supressão: **cinco, aplicado ao denominador de cada estatística publicada** — cinco concluintes para o agregado departamental, cinco respondentes para a nota média, cinco tentativas avaliadas para a taxa de aprovação. Cada célula é avaliada de forma independente, então uma linha pode ter alcance publicado e nota suprimida. Supressão devolve estado próprio, nunca zero. Rotas `GET /agregados` e `GET /catalogo`. O `PLATFORM_ADMIN` recebe `403` nos agregados na fase 1, conforme o faseamento da Seção 7.7 da especificação.
 
 A coluna de variação lê o snapshot gravado na conclusão da oferta, não recalcula o período anterior.
 
@@ -916,8 +928,18 @@ git commit -am "feat(aprendizado): geracao offline das licoes com porta de confo
 @Test void todaTecnicaTemPeloMenosUmPerfilAlvo() { }
 @Test void todaTecnicaTemTrechoGlobalDePoliticaEMoldeDeExemplo() { }
 @Test void seedCarregaUmaRegraDeGatilhoPorTecnica() { }
-@Test void limiaresPadraoCorrespondemAEspecificacao() { /* 85%, 1200, 80%, 10 */ }
+@Test void regrasDeMl_p02EMl_p03NascemInativas() { /* ativo = false ate calibracao */ }
+@Test void regrasDeMl_p01Ml_i02EMl_g01NascemAtivas() { }
+@Test void nenhumaRegraAtivaDependeDeLimiarNaoCalibrado() { }
 @Test void scriptDeDemonstracaoNaoEstaEmDbMigration() { /* fixture não é migration de produção */ }
+
+// Tenant de plataforma
+@Test void seedCriaOTenantDePlataformaMaestro() { }
+@Test void seedCriaOUsuarioTecnicoVinculadoAoTenantMaestro() { }
+@Test void seedAutorizaGpt4oMiniNoCatalogoDoTenantMaestro() { }
+@Test void tenantMaestroNaoTemOrcamentoDefinido() { }
+@Test void tenantMaestroNaoTemPoliticaDeCustoRestritiva() { }
+@Test void tenantMaestroNaoEhUmaDasDezoitoEmpresasSinteticas() { }
 ```
 
 - [ ] **Passo 2: Rodar para verificar que falham**
@@ -928,6 +950,10 @@ Esperado: FALHA.
 - [ ] **Passo 3: Escrever a migration de seed**
 
 Conteúdo curado das nove técnicas, revisado pela equipe em PR antes deste commit — a migration é o que torna a revisão auditável, conforme a Seção 8.1 da especificação. O rascunho produzido com apoio de IA não entra sem revisão.
+
+A mesma migration cria o **tenant de plataforma `MAESTRO`**, o usuário técnico dele e a entrada `AUTORIZADO` de OpenAI + `gpt-4o-mini` no catálogo desse tenant, conforme a Seção 8.3 da especificação. Sem essas três linhas a Tarefa 12 é recusada pelo gateway antes de chegar ao provedor. Nenhum orçamento e nenhuma política restritiva de custo ou de tokens de saída para esse tenant.
+
+As regras de gatilho de `ML-P02` e `ML-P03` entram com `ativo = false`. Os valores 85 % e 1 200 vão no seed como propostas registradas, não como limiares em vigor.
 
 - [ ] **Passo 4: Escrever a fixture de demonstração**
 
