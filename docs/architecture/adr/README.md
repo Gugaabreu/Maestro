@@ -61,6 +61,7 @@ Novos ADRs devem utilizar o arquivo [ADR-000-modelo.md](ADR-000-modelo.md). As s
 | [ADR-007](ADR-007-privacidade-dados-ia.md) | Minimização de dados e proteção de conteúdo sensível | Aceito | Gateway de IA, Governança e FinOps e metadados |
 | [ADR-008](ADR-008-comunicacao-api-rest.md) | REST/JSON sobre HTTPS para frontend e API | Aceito | Relação Aplicação Web–API de Negócio |
 | [ADR-009](ADR-009-react-frontend.md) | React para a Aplicação Web | Aceito | Container Aplicação Web |
+| [ADR-010](ADR-010-modulo-aprendizado.md) | Módulo de aprendizado e leitura de sinais persistidos | Proposto | Módulos da API de Negócio |
 
 ## Processo de criação e revisão
 
