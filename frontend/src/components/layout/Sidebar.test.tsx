@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { listDepartments } from '../../services/departments';
 import { useAnalysisFilters } from '../../store/analysisFilters';
 import { useCollaboratorFilters } from '../../store/collaboratorFilters';
+import { useManagerFilters } from '../../store/managerFilters';
 import { Sidebar } from './Sidebar';
 
 vi.mock('../../services/departments', () => ({ listDepartments: vi.fn() }));
@@ -44,6 +45,21 @@ function NavigationHarness() {
 }
 
 describe('Sidebar mobile', () => {
+  it('mantém o filtro entre páginas do gestor e limpa ao trocar de conta', async () => {
+    useManagerFilters.getState().clear();
+    const items = [
+      { label: 'Painel do departamento', icon: LayoutDashboard, to: '/gestor/dashboard' },
+      { label: 'Meu uso', icon: LayoutDashboard, to: '/gestor/meu-uso' },
+    ];
+    const { rerender } = render(<MemoryRouter><Sidebar items={items} managerScope="C01:GESTOR-1" isMobileOpen={false} onClose={() => undefined} /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('Até o mês do gestor'), { target: { value: '2026-04' } });
+    fireEvent.change(screen.getByLabelText('Período do gestor'), { target: { value: '6' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Meu uso' }));
+    expect(useManagerFilters.getState()).toMatchObject({ referenceMonth: '2026-04', months: 6 });
+    rerender(<MemoryRouter><Sidebar items={items} managerScope="C01:GESTOR-2" isMobileOpen={false} onClose={() => undefined} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByLabelText('Período do gestor')).toHaveValue('3'));
+    expect(screen.getByLabelText('Até o mês do gestor')).not.toHaveValue('2026-04');
+  });
   it('mantém o período entre páginas do colaborador e limpa ao trocar de conta', async () => {
     useCollaboratorFilters.getState().clear();
     const items = [

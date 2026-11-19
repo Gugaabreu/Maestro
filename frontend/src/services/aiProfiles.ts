@@ -22,9 +22,19 @@ interface ProfileDistributionGroup {
   profile_share: number | null;
 }
 
+export interface MajorityProfile {
+  status: 'DISPONIVEL' | 'EMPATE' | 'SEM_PERFIS_ELEGIVEIS';
+  profile_id: string | null;
+  profile_name: string | null;
+  profile_share: number | null;
+  rule_id: string | null;
+  action: string | null;
+  rationale: string | null;
+}
+
 export type AiUsageProfileSnapshot = { company_id: string; period: string } & (
   { employee_id: string; resultado: AiUsageInference | null }
-  | { department_id?: string; model_version: string | null; distribution: ProfileDistributionGroup[] | null }
+  | { department_id?: string; model_version: string | null; distribution: ProfileDistributionGroup[] | null; majority?: MajorityProfile | null }
 );
 
 export function getAiUsageProfile(mode: ProfileDashboard, companyId: string, month: string, signal: AbortSignal) {

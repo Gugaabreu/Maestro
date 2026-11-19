@@ -14,8 +14,8 @@ const labels: Record<string, string> = {
   'MET-08': 'Faturamento sem modelo identificado',
 };
 
-export function AiRecommendationsPanel({ mode, companyId, month, tone = 'light' }: {
-  mode: ProfileDashboard; companyId: string; month: string; tone?: 'light' | 'dark';
+export function AiRecommendationsPanel({ mode, companyId, month, tone = 'light', hideWhenEmpty = false }: {
+  mode: ProfileDashboard; companyId: string; month: string; tone?: 'light' | 'dark'; hideWhenEmpty?: boolean;
 }) {
   const [result, setResult] = useState<AiRecommendations | null>();
   useEffect(() => {
@@ -28,6 +28,8 @@ export function AiRecommendationsPanel({ mode, companyId, month, tone = 'light' 
 
   const dark = tone === 'dark';
   const subdued = `mt-2 text-sm ${dark ? 'text-[#b1cbc8]' : 'text-slate-600'}`;
+
+  if (hideWhenEmpty && !result?.acoes.length) return null;
 
   return <section className={dark ? 'rounded-2xl border border-white/10 bg-[#113e3e] p-5 sm:p-6' : 'mt-5 border-t border-slate-200 pt-4'} aria-label="Próximas ações sugeridas">
     <h3 className={dark ? 'font-poppins text-lg font-semibold' : 'font-semibold text-maestro-navy'}>Próximas ações sugeridas</h3>

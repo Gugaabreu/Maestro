@@ -165,7 +165,11 @@ public class RankingMetricasService implements RankingMetricasUseCase {
     }
 
     private static int quantidadePosicoes(int elegiveis) {
-        return elegiveis == 0 ? 0 : elegiveis / 20 + 1;
+        if (elegiveis == 0) return 0;
+        if (elegiveis <= 5) return 1;
+        if (elegiveis <= 10) return 2;
+        if (elegiveis <= 19) return 3;
+        return 4 + (elegiveis - 20) / 20;
     }
 
     private record Classificacao(List<Candidato> elegiveis, List<Colaborador> colaboradores) { }
