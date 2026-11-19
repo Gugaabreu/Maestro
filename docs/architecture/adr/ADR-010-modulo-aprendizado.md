@@ -5,7 +5,7 @@
 | Status | Proposto |
 | Data da decisão | 19/11/2026 |
 | Última atualização | 19/11/2026 |
-| Responsável | Rodrigo Neiland |
+| Responsáveis | Rodrigo Neiland |
 | Escopo | Catálogo, oferta, progresso, avaliação e geração prévia de microlearning |
 | Substitui | Não se aplica |
 | Substituído por | Não se aplica |
@@ -52,24 +52,28 @@ A decisão concentra na aprendizagem a jornada dos quatro passos e permite demon
 - A equipe pode versionar lições e rubricas e comparar os resultados por versão.
 - A avaliação determinística mantém a execução do desafio independente do provedor.
 
-### Limites
+### Negativas e trade-offs
 
 - Gatilhos individuais que dependem de sinais sem leitura pública adequada precisam de um contrato interno revisado no card de implementação.
 - A implementação da geração prévia depende de provisionamento e validação do ator, das permissões e do modelo de `MAESTRO`.
 
 ## Riscos e mitigações
 
-| Risco | Mitigação |
-| --- | --- |
-| Oferta criada para outra pessoa ou empresa | Resolver escopo pelo JWT e pelos vínculos persistidos. Cobrir acesso cruzado e idempotência em testes. |
-| Incluir texto submetido na persistência ou na observabilidade | Avaliar em memória. Registrar somente resultado estruturado. Verificar entidade, logs, auditoria e mensagens de erro. |
-| Inferir risco a partir de um alerta genérico | Confirmar o vínculo com a pessoa e o tipo de ocorrência autorizado antes de oferecer P01. |
-| Associar o custo da geração a uma empresa cliente | Validar a execução via gateway no tenant `MAESTRO` e conferir a atribuição dos metadados. |
-| Identificar uma pessoa a partir de agregado pequeno | Aplicar os pisos confirmados de cinco concluintes no departamento e cinco respondentes para a nota. |
+| Risco | Impacto | Mitigação |
+| --- | --- | --- |
+| Oferta criada para outra pessoa ou empresa | Alto | Resolver escopo pelo JWT e pelos vínculos persistidos. Cobrir acesso cruzado e idempotência em testes. |
+| Incluir texto submetido na persistência ou na observabilidade | Alto | Avaliar em memória. Registrar somente resultado estruturado. Verificar entidade, logs, auditoria e mensagens de erro. |
+| Inferir risco a partir de um alerta genérico | Alto | Confirmar o vínculo com a pessoa e o tipo de ocorrência autorizado antes de oferecer P01. |
+| Associar o custo da geração a uma empresa cliente | Alto | Validar a execução via gateway no tenant `MAESTRO` e conferir a atribuição dos metadados. |
+| Identificar uma pessoa a partir de agregado pequeno | Alto | Aplicar os pisos confirmados de cinco concluintes no departamento e cinco respondentes para a nota. |
 
 ## Relação com a arquitetura C4
 
-A proposta se insere na API de Negócio do [diagrama de contêineres](../c4/02-container.md). A SUI-392 atualiza o [diagrama de módulos](../c4/03-modulos-backend.md) e a [matriz de dependências](../backend-structure.md) quando o módulo entrar no código. A interface do gateway segue a ADR-006.
+| Diagrama | Elementos ou relacionamentos afetados |
+| --- | --- |
+| [Contexto](../c4/01-contexto.md) | Colaborador, gestor e administrador usam o microlearning no Maestro. |
+| [Contêineres](../c4/02-container.md) | A jornada passa pela Aplicação Web e pelo BFF e pertence à API de Negócio. |
+| [Módulos do backend](../c4/03-modulos-backend.md) | Aprendizado consta como planejado com as integrações propostas. A SUI-392 valida as arestas e registra as dependências implementadas na [matriz de dependências](../backend-structure.md). |
 
 ## Critérios de conformidade
 
