@@ -84,11 +84,11 @@ final class CatalogoRecomendacoesPiloto {
                 && "FIVE_OR_MORE_REQUESTS".equals(perfil.usageEvidenceBand());
     }
 
-    static Maioria orientacaoMaioria(String perfil, BigDecimal participacao) {
+    static Maioria orientacaoMaioria(String perfil, BigDecimal participacao, long quantidade, long elegiveis) {
         var motivo = "P01".equals(perfil)
                 ? "O perfil mais frequente concentra o uso em menos ferramentas e usa mais tokens por chamada. Converse com a equipe sobre quais práticas atendem às tarefas antes de propor mudanças."
                 : "O perfil mais frequente usa mais ferramentas e menos tokens por chamada. Converse com a equipe sobre quando cada ferramenta ajuda e quais práticas vale manter.";
-        return new Maioria("DISPONIVEL", perfil, participacao, "REVISAR_USO_EQUIPE",
+        return new Maioria("DISPONIVEL", perfil, participacao, quantidade, elegiveis, "REVISAR_USO_EQUIPE",
                 "Revisar os hábitos de uso de IA com a equipe", motivo);
     }
 

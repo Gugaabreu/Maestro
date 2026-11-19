@@ -18,12 +18,12 @@ const profileTitles: Record<string, string> = {
   P02: 'Uso diversificado, com menos tokens por chamada',
 };
 
-export function AiUsageProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: string }) {
+export function AiUsageProfilePanel({ mode, companyId, darkCard = false }: { mode: ProfileDashboard; companyId: string; darkCard?: boolean }) {
   if (companyId !== 'C01') return null;
-  return <ProfilePanel key={`${mode}:${companyId}`} mode={mode} companyId={companyId} />;
+  return <ProfilePanel key={`${mode}:${companyId}`} mode={mode} companyId={companyId} darkCard={darkCard} />;
 }
 
-function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: string }) {
+function ProfilePanel({ mode, companyId, darkCard }: { mode: ProfileDashboard; companyId: string; darkCard: boolean }) {
   const [localMonth, setLocalMonth] = useState('');
   const referenceMonth = useAnalysisFilters(state => state.referenceMonth);
   const managerMonth = useManagerFilters(state => state.referenceMonth);
@@ -40,7 +40,7 @@ function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: 
 
   const selected = state?.month === month ? state : null;
   const snapshot = selected?.snapshot;
-  const dark = mode === 'manager';
+  const dark = mode === 'manager' || darkCard;
   const title = mode === 'collaborator' ? 'Meu perfil de uso de IA'
     : dark ? 'Perfis de uso de IA' : 'Perfis de uso na empresa';
 
@@ -50,7 +50,7 @@ function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: 
       : 'mx-auto mt-6 max-w-[1400px] rounded-2xl bg-white p-5 shadow-sm'}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          {dark && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-maestro-yellow">Leitura de uso do departamento</p>}
+          {dark && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-maestro-yellow">{mode === 'manager' ? 'Leitura de uso do departamento' : 'Leitura de uso da empresa'}</p>}
           <h2 className={`font-poppins font-semibold ${dark ? 'text-xl text-white' : 'text-lg text-maestro-navy'}`}>{title}</h2>
           {!dark && <p className="mt-1 text-sm text-slate-500">Cada janela termina no mês selecionado e cobre três meses completos.</p>}
         </div>
@@ -61,7 +61,7 @@ function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: 
         </label>}
       </div>
       {!selected ? <p className={`mt-4 text-sm ${dark ? 'text-[#b1cbc8]' : 'text-slate-500'}`}>Carregando perfil de uso…</p>
-        : snapshot ? <SnapshotContent snapshot={snapshot} mode={mode} />
+        : snapshot ? <SnapshotContent snapshot={snapshot} mode={mode} dark={dark} />
         : <p className={`mt-4 text-sm ${dark ? 'text-[#b1cbc8]' : 'text-slate-600'}`}>{unavailable}</p>}
       {dark ? <div className="mt-auto pt-5"><AiRecommendationsPanel key={month} mode={mode} companyId={companyId} month={month} tone="dark" hideWhenEmpty /></div>
         : <AiRecommendationsPanel key={month} mode={mode} companyId={companyId} month={month} />}
@@ -69,7 +69,7 @@ function ProfilePanel({ mode, companyId }: { mode: ProfileDashboard; companyId: 
   );
 }
 
-function SnapshotContent({ snapshot, mode }: { snapshot: AiUsageProfileSnapshot; mode: ProfileDashboard }) {
+function SnapshotContent({ snapshot, mode, dark }: { snapshot: AiUsageProfileSnapshot; mode: ProfileDashboard; dark: boolean }) {
   if ('resultado' in snapshot) {
     const result = snapshot.resultado;
     if (!result?.profile_name) {
@@ -85,8 +85,8 @@ function SnapshotContent({ snapshot, mode }: { snapshot: AiUsageProfileSnapshot;
   }
   if (mode === 'manager') return <MajorityContent majority={snapshot.majority ?? null} />;
   return <>
-    <Distribution groups={snapshot.distribution} version={snapshot.model_version} />
-    {(mode === 'company-admin' || mode === 'platform-admin') &&
+    <Distribution groups={snapshot.distribution} version={snapshot.model_version} dark={dark} />
+    {!dark && (mode === 'company-admin' || mode === 'platform-admin') &&
       <CompanyIndicators key={snapshot.period} mode={mode} companyId={snapshot.company_id} period={snapshot.period} />}
   </>;
 }
@@ -106,7 +106,9 @@ function MajorityContent({ majority }: { majority: MajorityProfile | null }) {
     <span className="inline-block rounded bg-[#a9eadb] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#003c35]">Perfil predominante · {majority.profile_id}</span>
     <h3 className="mt-3 font-poppins text-lg font-semibold text-white">{profileTitles[majority.profile_id] ?? majority.profile_name}</h3>
     <p className="mt-3 font-poppins text-3xl font-semibold tabular-nums text-white">{formatRatio(majority.profile_share)}</p>
-    <p className="text-xs text-[#b1cbc8]">das pessoas com perfil calculado neste departamento</p>
+    <p className="text-xs text-[#b1cbc8]">{majority.profile_count !== null && majority.eligible_count !== null
+      ? `${format(majority.profile_count)} de ${format(majority.eligible_count)} pessoas com perfil calculado neste departamento`
+      : 'das pessoas com perfil calculado neste departamento'}</p>
   </div>
   <div className="mt-4 space-y-2 text-sm">
     <details className="rounded-lg border border-white/10 px-4 py-3"><summary className="cursor-pointer font-semibold text-white">Entender a seção</summary>

@@ -78,7 +78,7 @@ describe('AdminDashboard', () => {
     expect(screen.getByText('Adoção de IA')).toBeInTheDocument();
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
     expect(dashboards.getAdminDashboard).toHaveBeenCalledWith({ period: 'SEMESTERLY', referenceMonth: useAnalysisFilters.getState().referenceMonth }, expect.any(AbortSignal));
-    expect(await screen.findByRole('heading', { name: 'Ranking de colaboradores' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Colaboradores em destaque' })).toBeInTheDocument();
     expect(ranking.getCompanyAdminRanking).not.toHaveBeenCalled();
     useAnalysisFilters.getState().setReferenceMonth('2026-07');
     useAnalysisFilters.getState().setDepartmentId('DEP-1');

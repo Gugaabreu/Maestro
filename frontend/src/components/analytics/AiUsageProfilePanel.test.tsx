@@ -39,7 +39,7 @@ it('mostra o perfil predominante e sua orientação mesmo com a distribuição d
     }],
     majority: {
       status: 'DISPONIVEL', profile_id: 'P02', profile_name: 'menos tokens por requisição; maior diversidade de ferramentas',
-      profile_share: 0.9375, rule_id: 'REVISAR_USO_EQUIPE',
+      profile_share: 0.9375, profile_count: 15, eligible_count: 16, rule_id: 'REVISAR_USO_EQUIPE',
       action: 'Revisar os hábitos de uso de IA com a equipe', rationale: 'Converse com a equipe sobre quando cada ferramenta ajuda.',
     },
   });
@@ -47,6 +47,7 @@ it('mostra o perfil predominante e sua orientação mesmo com a distribuição d
   const panel = screen.getByRole('region', { name: 'Perfis de uso de IA' });
   expect(await screen.findByText('Uso diversificado, com menos tokens por chamada')).toBeInTheDocument();
   expect(panel).toHaveTextContent('93,75%');
+  expect(panel).toHaveTextContent('15 de 16 pessoas');
   expect(panel).toHaveTextContent('Revisar os hábitos de uso de IA com a equipe');
   expect(panel).not.toHaveTextContent('Amostra insuficiente');
   expect(panel).not.toHaveTextContent('Sugestões personalizadas indisponíveis');
@@ -62,7 +63,7 @@ it('mostra apenas o perfil predominante do departamento no painel escuro', async
     }],
     majority: {
       status: 'DISPONIVEL', profile_id: 'P01', profile_name: 'mais tokens por requisição; menor diversidade de ferramentas',
-      profile_share: 0.6, rule_id: 'REVISAR_USO_EQUIPE',
+      profile_share: 0.6, profile_count: 12, eligible_count: 20, rule_id: 'REVISAR_USO_EQUIPE',
       action: 'Revisar os hábitos de uso de IA com a equipe', rationale: 'Converse com a equipe antes de propor mudanças.',
     },
   });

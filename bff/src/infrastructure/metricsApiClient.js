@@ -279,18 +279,20 @@ function projectProfileDistribution(distribution) {
 function projectProfileMajority(majority) {
   if (majority === null || majority === undefined) return null;
   const result = selectProfileFields(majority, [
-    'status', 'profile_id', 'profile_name', 'profile_share', 'rule_id', 'action', 'rationale',
+    'status', 'profile_id', 'profile_name', 'profile_share', 'profile_count', 'eligible_count', 'rule_id', 'action', 'rationale',
   ]);
   if (result.status === 'DISPONIVEL') {
     if (!['P01', 'P02'].includes(result.profile_id) || typeof result.profile_name !== 'string'
       || !Number.isFinite(result.profile_share) || result.profile_share <= 0.5 || result.profile_share > 1
+      || !Number.isSafeInteger(result.profile_count) || !Number.isSafeInteger(result.eligible_count)
+      || result.profile_count < 1 || result.eligible_count < result.profile_count
       || result.rule_id !== 'REVISAR_USO_EQUIPE'
       || typeof result.action !== 'string' || !result.action
       || typeof result.rationale !== 'string' || !result.rationale) {
       throw new TypeError('Perfil predominante incompatível.');
     }
   } else if (!['EMPATE', 'SEM_PERFIS_ELEGIVEIS'].includes(result.status)
-    || !['profile_id', 'profile_name', 'profile_share', 'rule_id', 'action', 'rationale']
+    || !['profile_id', 'profile_name', 'profile_share', 'profile_count', 'eligible_count', 'rule_id', 'action', 'rationale']
       .every((field) => result[field] === null)) {
     throw new TypeError('Perfil predominante incompatível.');
   }
