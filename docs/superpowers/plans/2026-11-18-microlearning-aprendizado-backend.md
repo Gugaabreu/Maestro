@@ -234,6 +234,7 @@ git commit -m "feat(aprendizado): declara modulo e cria tabelas do catalogo"
 @Test void separaCriteriosObrigatorios() { /* rubrica com 3 obrigatórios e 1 opcional → criteriosObrigatorios() tem 3 */ }
 @Test void rejeitaRubricaSemCriterioObrigatorio() { /* IllegalArgumentException: nenhum critério obrigatório torna todo desafio aprovado */ }
 @Test void rejeitaRubricaSemMarcadorObrigatorio() { /* IllegalArgumentException */ }
+@Test void rejeitaRubricaSemTermosChave() { /* IllegalArgumentException */ }
 
 // TecnicaTest
 @Test void rejeitaDuracaoAlvoNaoPositiva() { }
@@ -248,7 +249,7 @@ Esperado: FALHA com erro de compilação — classes não existem.
 
 - [ ] **Passo 3: Implementar o domínio do catálogo**
 
-Records ou classes imutáveis com validação no construtor, sem Spring e sem anotação de persistência. `Rubrica` valida, na construção, que há pelo menos um critério obrigatório e pelo menos um marcador obrigatório — essas duas invariantes são o que impede uma rubrica inútil de chegar ao avaliador.
+Records ou classes imutáveis com validação no construtor, sem Spring e sem anotação de persistência. `Rubrica` valida na construção a presença de pelo menos um critério obrigatório, um marcador obrigatório e um termo-chave.
 
 - [ ] **Passo 4: Rodar para verificar que passam**
 
@@ -712,6 +713,7 @@ git commit -am "feat(aprendizado): entrega da licao, progresso, dispensa e utili
 @Test void reprovaTextoComNumeroDeCartao() { }
 @Test void reprovaTextoSemMarcadorObrigatorio() { }
 @Test void reprovaTextoSemTermosChaveDaTarefa() { }
+@Test void reprovaTextoSemInstrucaoDeFormatoQuandoObrigatoria() { }
 @Test void aprovaTextoQueAtendeTodosOsCriteriosObrigatorios() { }
 @Test void criterioOpcionalNaoAtendidoEntraNoFeedbackSemReprovar() { }
 
@@ -746,7 +748,7 @@ Esperado: FALHA.
 
 - [ ] **Passo 3: Implementar o avaliador e o serviço**
 
-O avaliador percorre os critérios da rubrica e aplica a verificação declarada em cada um; as expressões regulares de dado pessoal ficam a critério de quem implementa, desde que cubram os cinco padrões testados. O serviço valida tamanho e vazio antes de qualquer avaliação, confere `aceitaSubmissao()` da oferta, avalia, persiste **apenas** `AvaliacaoDesafio` e devolve o feedback na resposta.
+O avaliador aplica a verificação mecânica declarada para cada critério da rubrica. As expressões regulares de dado pessoal cobrem os cinco padrões testados. A verificação de formato usa a instrução literal declarada na rubrica. O serviço valida tamanho e vazio antes de qualquer avaliação, confere `aceitaSubmissao()` da oferta, avalia, persiste **apenas** `AvaliacaoDesafio` e devolve o feedback na resposta.
 
 O texto submetido não é atribuído a nenhum campo de entidade, nem interpolado em mensagem de exceção, nem passado a logger. Rota `POST /ofertas/{ofertaId}/desafio`.
 
@@ -851,6 +853,7 @@ git commit -am "feat(aprendizado): agregados com supressao e catalogo de eficaci
 // Conformidade — porta de publicação
 @Test void licaoSemProcedenciaCompletaNaoEhPublicada() { }
 @Test void licaoCujoEnunciadoNaoTrazTodosOsMarcadoresObrigatoriosNaoEhPublicada() { }
+@Test void licaoCujoEnunciadoNaoTrazTodosOsTermosChaveNaoEhPublicada() { }
 @Test void licaoConformeEhPublicada() { }
 @Test void reprovacaoInformaOMotivo() { }
 
@@ -879,9 +882,9 @@ Esperado: FALHA.
 
 - [ ] **Passo 3: Implementar a geração**
 
-`GeradorLicaoGatewayIa` monta a `SolicitacaoIa` com o prompt pedagógico, passando os trechos recuperados e os marcadores obrigatórios como restrição. O `ContextoUsoIa` usa o **tenant de plataforma `MAESTRO` e o usuário técnico dele**, lidos de propriedade de configuração — nunca uma empresa de negócio. É a decisão da Seção 8.3 da especificação, e o contrato do gateway não admite alternativa: `tenantId` e `usuarioId` são obrigatórios, e o modelo precisa estar `AUTORIZADO` no catálogo daquele tenant, ou a chamada é recusada antes do provedor.
+`GeradorLicaoGatewayIa` monta a `SolicitacaoIa` com o prompt pedagógico, passando os trechos recuperados, os marcadores obrigatórios e os termos-chave como restrições. O `ContextoUsoIa` usa o **tenant de plataforma `MAESTRO` e o usuário técnico dele**, lidos de propriedade de configuração — nunca uma empresa de negócio. É a decisão da Seção 8.3 da especificação, e o contrato do gateway não admite alternativa: `tenantId` e `usuarioId` são obrigatórios, e o modelo precisa estar `AUTORIZADO` no catálogo daquele tenant, ou a chamada é recusada antes do provedor.
 
-`ConformidadeLicao` é a porta de publicação: procedência completa e todos os marcadores obrigatórios presentes no enunciado. Reprovada não é persistida. Rota `POST /geracao`, restrita a `PLATFORM_ADMIN`.
+`ConformidadeLicao` exige procedência completa e a presença de todos os marcadores obrigatórios e termos-chave no enunciado para persistir e publicar a lição. Rota `POST /geracao`, restrita a `PLATFORM_ADMIN`.
 
 Nos testes, `GeradorLicao` é substituído por duplo. Nenhum teste chama a OpenAI.
 
@@ -915,6 +918,7 @@ git commit -am "feat(aprendizado): geracao offline das licoes com porta de confo
 @Test void seedCarregaAsNoveTecnicasDoCatalogo() { /* ML-P01..P03, ML-I01..I03, ML-G01..G03 */ }
 @Test void todaTecnicaTemRubricaComPeloMenosUmCriterioObrigatorio() { }
 @Test void todaTecnicaTemPeloMenosUmMarcadorObrigatorio() { }
+@Test void todaTecnicaTemPeloMenosUmTermoChave() { }
 @Test void todaTecnicaTemPeloMenosUmPerfilAlvo() { }
 @Test void todaTecnicaTemTrechoGlobalDePoliticaEMoldeDeExemplo() { }
 @Test void seedCarregaUmaRegraDeGatilhoPorTecnica() { }
