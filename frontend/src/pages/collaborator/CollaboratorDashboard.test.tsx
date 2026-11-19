@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../store/authStore';
+import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import { ApiError } from '../../services/api';
 import type { DashboardData } from '../../services/dashboards';
 import * as dashboardService from '../../services/dashboards';
@@ -22,6 +23,7 @@ const dashboard: DashboardData = dashboardFixture({ metrics: dashboardFixture().
 describe('CollaboratorDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useCollaboratorFilters.setState({ scope: 'COMP-1:USER-101', referenceMonth: '2026-10', months: 2 });
     vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(dashboard);
     vi.mocked(dashboardService.getCollaboratorDashboardFilterOptions).mockResolvedValue({ tools: [] });
     useAuthStore.setState({ token: 'access-token', initialized: true,
@@ -56,8 +58,8 @@ describe('CollaboratorDashboard', () => {
   it('troca o período enviado e não inclui id de funcionário', async () => {
     render(<CollaboratorDashboard />);
     await indicadores();
-    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
-    expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith({ period: 'QUARTERLY' }, expect.any(AbortSignal));
+    useCollaboratorFilters.getState().setMonths(3);
+    await waitFor(() => expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith({ period: 'QUARTERLY', referenceMonth: '2026-10' }, expect.any(AbortSignal)));
     expect(JSON.stringify(vi.mocked(dashboardService.getCollaboratorDashboard).mock.calls)).not.toMatch(/USER-101|employeeId|companyId/i);
   });
 
@@ -81,11 +83,11 @@ describe('CollaboratorDashboard', () => {
 
     render(<CollaboratorDashboard />);
     expect((await indicadores()).getByText('+165 em relação ao anterior')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'QUARTERLY' } });
+    useCollaboratorFilters.getState().setMonths(3);
     expect((await indicadores()).getByText('50')).toBeInTheDocument();
     expect((await indicadores()).getByText('−30 em relação ao anterior')).toBeInTheDocument();
     await waitFor(() => expect(dashboardService.getCollaboratorDashboard).toHaveBeenLastCalledWith(
-      { period: 'QUARTERLY' }, expect.any(AbortSignal),
+      { period: 'QUARTERLY', referenceMonth: '2026-10' }, expect.any(AbortSignal),
     ));
   });
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, ChevronDown, HeartHandshake, ShieldAlert } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, ChevronDown, HeartHandshake, Layers3, ShieldAlert, UsersRound } from 'lucide-react';
 import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { AppShell } from '../../components/layout/AppShell';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
@@ -42,9 +42,9 @@ function comparison(data: DashboardData, current: number | null, previous: numbe
 
 function TeamIndicators({ data }: { data: DashboardData }) {
   const entries = [
-    { title: 'Adoção de IA', value: metric(data, 'MET-02'), previous: metric(data, 'MET-02', true), unit: '%' as const, note: 'Colaboradores ativos hoje com uso no período' },
-    { title: 'Tokens estimados', value: tokens(data), previous: tokens(data, true), unit: 'tokens' as const, note: 'Total calculado a partir das chamadas e tokens por chamada' },
-    { title: 'Chamadas fora das regras de uso', value: metric(data, 'MET-09'), previous: metric(data, 'MET-09', true), unit: '%' as const, note: 'Parcela das chamadas classificadas fora das regras de uso' },
+    { title: 'Adoção de IA', icon: UsersRound, value: metric(data, 'MET-02'), previous: metric(data, 'MET-02', true), unit: '%' as const, note: 'Colaboradores ativos hoje com uso no período' },
+    { title: 'Tokens estimados', icon: Layers3, value: tokens(data), previous: tokens(data, true), unit: 'tokens' as const, note: 'Total calculado a partir das chamadas e tokens por chamada' },
+    { title: 'Chamadas fora das regras de uso', icon: ShieldAlert, value: metric(data, 'MET-09'), previous: metric(data, 'MET-09', true), unit: '%' as const, note: 'Parcela das chamadas classificadas fora das regras de uso' },
   ];
   const display = (value: number | null, unit: '%' | 'tokens') => value === null
     ? 'Inconclusivo' : `${unit === 'tokens' ? integer.format(value) : format.format(value)}${unit === '%' ? '%' : ''}`;
@@ -54,8 +54,9 @@ function TeamIndicators({ data }: { data: DashboardData }) {
     {entries.map((item) => {
       const change = comparison(data, item.value, item.previous, item.unit);
       const ChangeIcon = change.direction === 'up' ? ArrowUpRight : change.direction === 'down' ? ArrowDownRight : ArrowRight;
+      const Icon = item.icon;
       return <article key={item.title} className="bg-[#003b37] p-5 text-white sm:p-6">
-        <h2 className="text-sm text-white/75">{item.title}</h2>
+        <h2 className="flex items-center gap-2 text-sm text-white/75"><Icon size={17} className="shrink-0 text-maestro-yellow" aria-hidden="true" />{item.title}</h2>
         <p className="mt-3 font-poppins text-3xl font-semibold tracking-tight tabular-nums">{display(item.value, item.unit)}</p>
         <p className="mt-2 flex items-start gap-1.5 text-xs text-[#d6e2b9]"><ChangeIcon size={14} className="mt-0.5 shrink-0" aria-hidden="true"/><span>{change.text}</span></p>
         <p className="mt-2 text-xs text-white/60">{item.note}</p>

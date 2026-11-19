@@ -31,6 +31,7 @@ export function AiRecommendationsPanel({ mode, companyId, month, tone = 'light' 
 
   return <section className={dark ? 'rounded-2xl border border-white/10 bg-[#113e3e] p-5 sm:p-6' : 'mt-5 border-t border-slate-200 pt-4'} aria-label="Próximas ações sugeridas">
     <h3 className={dark ? 'font-poppins text-lg font-semibold' : 'font-semibold text-maestro-navy'}>Próximas ações sugeridas</h3>
+    <p className={subdued}>As ações aparecem após a publicação da análise do período selecionado, quando há evidências suficientes.</p>
     {result === undefined ? <p className={subdued}>Carregando sugestões…</p> : null}
     {result === null || result?.estado_ml === 'INDISPONIVEL' ?
       <p className={subdued}>Sugestões personalizadas indisponíveis para esta janela.</p> : null}
