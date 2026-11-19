@@ -70,8 +70,8 @@ flowchart TB
 
     aprendizado -. "Identidade e escopo" .-> identidade
     aprendizado -. "Indicadores e estados da métrica" .-> metricas
-    aprendizado -. "Alertas de orçamento" .-> governanca
-    aprendizado -. "Ocorrências autorizadas e geração prévia" .-> gateway
+    aprendizado -. "Orçamento (ML-I02)" .-> governanca
+    aprendizado -. "Ocorrências de segurança e geração prévia" .-> gateway
 
     analytics -. "Publicará dados tratados e indicadores" .-> banco
     persistencia -->|"SQL; cada módulo acessa apenas seus repositórios"| banco
@@ -160,8 +160,8 @@ As arestas tracejadas de Aprendizado representam integrações propostas no ADR-
 | BFF de Dashboards → Aprendizado | Jornada de microlearning. O BFF encaminha o JWT e o backend resolve o escopo. |
 | Aprendizado → Identidade e Acesso | Escopo autenticado e vínculos autorizados pela interface pública. |
 | Aprendizado → Métricas e Maturidade | Indicadores e estados no escopo do perfil. |
-| Aprendizado → Governança e FinOps | Leitura do alerta de orçamento autorizado. |
-| Aprendizado → Gateway de IA | Leitura autorizada de ocorrências e geração prévia sob o contexto técnico `MAESTRO`. |
+| Aprendizado → Governança e FinOps | Para `ML-I02`, leitura do alerta `ORCAMENTO` da própria empresa pelo `ConsultarAlertasFinOpsUseCase`. |
+| Aprendizado → Gateway de IA | Para `ML-P01`, validar a leitura de ocorrências de segurança vinculadas à própria pessoa. `AlertasFinOpsUseCase` expõe `RISCO_BLOQUEADO`, e a origem deve sustentar a elegibilidade. O Gateway também atende à geração prévia sob o contexto técnico `MAESTRO`. |
 
 ## Decisões arquiteturais relacionadas
 

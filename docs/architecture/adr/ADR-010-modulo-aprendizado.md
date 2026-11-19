@@ -24,7 +24,7 @@ A [SUI-389](https://icarodias1978-1786100621291.atlassian.net/browse/SUI-389) de
 
 O módulo proposto `aprendizado` será o dono do catálogo, da curadoria, das lições publicadas, das ofertas, do progresso e da avaliação. O domínio concentra as regras de aprendizagem. Os casos de uso resolvem o escopo autenticado pela interface pública de identidade e consultam métricas e ocorrências pelos contratos públicos dos respectivos módulos. As interfaces e os adaptadores seguem as camadas do Maestro.
 
-O backend lê sinais persistidos sob demanda. A leitura consulta elegibilidade. Um comando autorizado e idempotente efetiva a oferta considerando empresa, pessoa, lição e competência. O gateway permanece responsável por autorização do modelo, políticas e metadados de consumo da geração prévia. A SUI-391 valida o tenant técnico `MAESTRO` e um ator autorizado, com atribuição de consumo ao contexto da plataforma.
+O backend lê sinais persistidos sob demanda. Para `ML-I02`, a origem é o alerta `ORCAMENTO` da Governança e FinOps, lido pelo `ConsultarAlertasFinOpsUseCase` no escopo da própria empresa. A leitura consulta elegibilidade. Um comando autorizado e idempotente efetiva a oferta considerando empresa, pessoa, lição e competência. O gateway permanece responsável por autorização do modelo, políticas e metadados de consumo da geração prévia. A SUI-391 valida o tenant técnico `MAESTRO` e um ator autorizado, com atribuição de consumo ao contexto da plataforma.
 
 ## Alternativas consideradas
 
@@ -65,7 +65,7 @@ A decisão concentra na aprendizagem a jornada dos quatro passos e permite demon
 | Incluir texto submetido na persistência ou na observabilidade | Alto | Avaliar em memória. Registrar somente resultado estruturado. Verificar entidade, logs, auditoria e mensagens de erro. |
 | Inferir risco a partir de um alerta genérico | Alto | Confirmar o vínculo com a pessoa e o tipo de ocorrência autorizado antes de oferecer P01. |
 | Associar o custo da geração a uma empresa cliente | Alto | Validar a execução via gateway no tenant `MAESTRO` e conferir a atribuição dos metadados. |
-| Identificar uma pessoa a partir de agregado pequeno | Alto | Aplicar os pisos confirmados de cinco concluintes no departamento e cinco respondentes para a nota. |
+| Identificar uma pessoa a partir de agregado pequeno | Alto | Aplicar a supressão ao denominador de cada estatística publicada, conforme os critérios de conformidade. |
 
 ## Relação com a arquitetura C4
 
@@ -80,6 +80,7 @@ A decisão concentra na aprendizagem a jornada dos quatro passos e permite demon
 - O módulo e suas dependências públicas passam por `ApplicationModules.verify()` e pelos testes de camadas com ArchUnit.
 - O colaborador vê a própria prática. O gestor vê agregados do departamento autorizado. O admin vê catálogo e resultados agregados da própria empresa.
 - O resultado persistido do desafio contém apenas dados estruturados. A nota de utilidade da lição fica separada da MET-11.
+- A publicação do agregado departamental do gestor exige cinco concluintes. A nota média exige cinco respondentes. A taxa de aprovação exige cinco tentativas avaliadas. A supressão é aplicada ao denominador de cada estatística publicada.
 - O acesso cruzado, a supressão e os estados sem evidência são cobertos pelo card de implementação.
 - A geração prévia usa apenas corpus revisado. A evidência identifica a versão publicada e o contexto técnico aprovado para a geração.
 - Endpoints, OpenAPI, DTOs, persistência e códigos de erro são revisados no card responsável pela implementação.
