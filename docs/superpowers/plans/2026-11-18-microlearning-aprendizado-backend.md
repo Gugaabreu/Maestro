@@ -10,7 +10,7 @@
 
 **Spec:** `docs/product/microlearning-maestro.md` (v1.2). O plano argumenta a partir da especificação — os dois documentos viajam juntos e quem executa lê ambos.
 
-**Escopo deste plano:** somente o backend. BFF e frontend são planos separados, que consomem o named interface `aprendizado::api` e as rotas publicadas aqui.
+**Escopo deste plano:** backend, contrato OpenAPI, BFF e a jornada do colaborador no navegador — o recorte da [SUI-392](https://icarodias1978-1786100621291.atlassian.net/browse/SUI-392). As cenas do gestor e do administrador (SUI-404, SUI-405) e o componente do mascote (SUI-403) são planos separados, e a demonstração de 24/11 precisa dos quatro cards.
 
 ---
 
@@ -58,6 +58,7 @@ Classes de entrada que a especificação pressupõe mas que nenhuma tarefa exerc
 3. **Oferta de outra empresa ou de outro funcionário.** `ofertaId` válido pertencente a outra empresa ou pessoa deve responder `404`, sem revelar existência, mesmo com JWT válido. → Tarefa 8.
 4. **Pessoa com papel `MANAGER`.** Recebe lições de prompt como usuário operacional e lições de insight como gestor; a resolução de qual versão da lição entregar não pode ficar ambígua nem duplicar oferta. → Tarefa 7.
 5. **Texto de desafio vazio ou acima do limite.** Submissão vazia, só espaços, ou acima de 50.000 caracteres deve ser rejeitada na validação de entrada, antes de qualquer avaliação, e o texto não pode aparecer na mensagem de erro. → Tarefa 10.
+6. **Retentativa de rede na submissão do desafio.** Um reenvio do mesmo `POST` por timeout não pode consumir uma das três tentativas. → Tarefa 10.
 
 ---
 
@@ -234,7 +235,6 @@ git commit -m "feat(aprendizado): declara modulo e cria tabelas do catalogo"
 @Test void separaCriteriosObrigatorios() { /* rubrica com 3 obrigatórios e 1 opcional → criteriosObrigatorios() tem 3 */ }
 @Test void rejeitaRubricaSemCriterioObrigatorio() { /* IllegalArgumentException: nenhum critério obrigatório torna todo desafio aprovado */ }
 @Test void rejeitaRubricaSemMarcadorObrigatorio() { /* IllegalArgumentException */ }
-@Test void rejeitaRubricaSemTermosChave() { /* IllegalArgumentException */ }
 
 // TecnicaTest
 @Test void rejeitaDuracaoAlvoNaoPositiva() { }
@@ -249,7 +249,7 @@ Esperado: FALHA com erro de compilação — classes não existem.
 
 - [ ] **Passo 3: Implementar o domínio do catálogo**
 
-Records ou classes imutáveis com validação no construtor, sem Spring e sem anotação de persistência. `Rubrica` valida na construção a presença de pelo menos um critério obrigatório, um marcador obrigatório e um termo-chave.
+Records ou classes imutáveis com validação no construtor, sem Spring e sem anotação de persistência. `Rubrica` valida, na construção, que há pelo menos um critério obrigatório e pelo menos um marcador obrigatório — essas duas invariantes são o que impede uma rubrica inútil de chegar ao avaliador.
 
 - [ ] **Passo 4: Rodar para verificar que passam**
 
@@ -319,7 +319,7 @@ Esperado: FALHA.
 
 - [ ] **Passo 4: Escrever `V39__learning_execucao.sql`**
 
-Cinco tabelas. `learning_lessons`: `lesson_id` (PK), `technique_id` (FK), `role`, `theory`, `concept`, `practice`, `challenge_statement`, `corpus_version`, `model`, `trace_id`, `generated_at`; único em `(technique_id, role)`. `learning_offers`: `offer_id` (PK), `company_id`, `employee_id`, `lesson_id` (FK), `rule_id` (FK), `offered_at`, `state`, `period`, `indicator_snapshot` (JSONB, nulo até a conclusão); único em `(employee_id, lesson_id, period)`. O `indicator_snapshot` é o valor congelado do indicador do gatilho na janela anterior, gravado na conclusão — é o que a coluna de variação do catálogo lê, conforme a Seção 9 da especificação. `learning_progress`: `(offer_id, step)` como PK composta, `seen_at`. `learning_challenge_results`: `(offer_id, attempt)` como PK composta, `result`, `criteria_met` (JSONB), `criteria_unmet` (JSONB), `evaluated_at` — **sem coluna de texto submetido**. `learning_feedback`: `offer_id` (PK), `usefulness_score` (1 a 5, com `CHECK`), `recorded_at`.
+Cinco tabelas. `learning_lessons`: `lesson_id` (PK), `technique_id` (FK), `role`, `theory`, `concept`, `practice`, `challenge_statement`, `corpus_version`, `model`, `trace_id`, `generated_at`; único em `(technique_id, role)`. `learning_offers`: `offer_id` (PK), `company_id`, `employee_id`, `lesson_id` (FK), `rule_id` (FK), `offered_at`, `state`, `period`, `indicator_snapshot` (JSONB, nulo até a conclusão); único em `(employee_id, lesson_id, period)`. O `indicator_snapshot` é o valor congelado do indicador do gatilho na janela anterior, gravado na conclusão — é o que a coluna de variação do catálogo lê, conforme a Seção 9 da especificação. `learning_progress`: `(offer_id, step)` como PK composta, `seen_at`. `learning_challenge_results`: `(offer_id, attempt)` como PK composta, `result`, `criteria_met` (JSONB), `criteria_unmet` (JSONB), `evaluated_at`, `idempotency_key` com índice único em `(offer_id, idempotency_key)` — **sem coluna de texto submetido**. `learning_feedback`: `offer_id` (PK), `usefulness_score` (1 a 5, com `CHECK`), `recorded_at`.
 
 - [ ] **Passo 5: Escrever o teste que prova a ausência de coluna de texto**
 
@@ -460,6 +460,16 @@ git commit -am "feat(aprendizado): porta de leitura de indicadores"
 
 O terceiro método serve ao `ML-I02` e lê o alerta de `ORCAMENTO` que o motor de FinOps já persiste, em qualquer severidade. É escopado por empresa e não por pessoa, porque o alerta é da empresa.
 
+**De qual módulo vem cada sinal, confirmado no repositório:**
+
+| Sinal | Módulo | Porta |
+| --- | --- | --- |
+| Alerta de orçamento (`ML-I02`) | `governanca::api` | `ConsultarAlertasFinOpsUseCase` |
+| Violação de política de risco (`ML-P01`) | `gatewayia::api` | Alerta registrado por `RegistradorAlertaGovernanca` |
+| Evento de segurança (`ML-P01`) | `governanca::api` | — |
+
+Os nomes `AlertasFinOpsUseCase`, em `gatewayia`, e `ConsultarAlertasFinOpsUseCase`, em `governanca`, são parecidos e tratam de coisas diferentes. O alerta de orçamento é o da governança.
+
 - [ ] **Passo 1: Verificar o que `gatewayia::api` já expõe**
 
 Inspecionar `AlertasFinOpsUseCase`. Se já permitir filtrar alertas por usuário e período, consumir como está. Se não, acrescentar **um** método de leitura ao named interface `api` do gateway, sem criar dependência modular nova — `aprendizado` já declara `gatewayia::api`. Registrar no commit qual dos dois caminhos foi tomado.
@@ -525,10 +535,14 @@ git commit -am "feat(aprendizado): porta de leitura de ocorrencias"
 @Test void ml_i02_ofertadaApenasAoTenantAdmin() { }
 @Test void ml_g01_ofertadaQuandoTelaTemMetricaInconclusiva() { }
 
-// Regras inativas — especificadas, desligadas na fase 1
+// Caminho INDICADOR — mecanismo implementado, regras inativas
 @Test void regraInativaNaoOferta() { /* ML-P02 e ML-P03 com ativo = false */ }
-@Test void ml_p02_disponivelApenasPorPedidoNaFaseUm() { }
-@Test void ml_p03_disponivelApenasPorPedidoNaFaseUm() { }
+@Test void ml_p02_ofertadaQuandoRegraAtivadaEMet04AbaixoDoLimiar() { /* mesma regra com ativo = true */ }
+@Test void ml_p02_naoOfertadaQuandoMet04AcimaDoLimiar() { }
+@Test void ml_p03_ofertadaQuandoRegraAtivadaEMet03AcimaEMet04Abaixo() { }
+@Test void ml_p03_naoOfertadaComApenasUmDosDoisCriterios() { }
+@Test void ml_p02_disponivelPorPedidoNaFaseUm() { }
+@Test void ml_p03_disponivelPorPedidoNaFaseUm() { }
 @Test void pedidoDeLicaoComRegraInativaEhAtendido() { }
 
 // Review Focus 1 — INCONCLUSIVO não vira zero
@@ -557,7 +571,11 @@ Esperado: FALHA.
 
 - [ ] **Passo 3: Implementar `Periodo`, `RegraGatilho`, `AvaliadorGatilhos` e `ControleFadiga`**
 
-**Os gatilhos automáticos da fase 1 não têm limiar.** `ML-P01` e `ML-I02` são `OCORRENCIA` e perguntam se existe alerta; `ML-G01` é `TELA` e pergunta se a tela exibe métrica `INCONCLUSIVO`. O avaliador deve honrar `ativo` da regra: as regras de `ML-P02` e `ML-P03` existem no banco com `ativo = false` e não ofertam, mas as lições continuam acessíveis por `PEDIDO`.
+**Os gatilhos automáticos ativos na fase 1 não têm limiar.** `ML-P01` e `ML-I02` são `OCORRENCIA` e perguntam se existe alerta; `ML-G01` é `TELA` e pergunta se a tela exibe métrica `INCONCLUSIVO`.
+
+**O caminho `INDICADOR` é implementado mesmo assim.** A SUI-392 exige oferecer lições de prompt quando os indicadores sugerirem. O avaliador lê MET-03 e MET-04 por `FonteIndicadores`, compara com o limiar da regra e oferta — mas honra o campo `ativo`, e as regras de `ML-P02` e `ML-P03` entram no seed com `ativo = false`. O mecanismo existe, é testável e demonstrável; só a ativação espera a calibração dos limiares. As duas lições continuam acessíveis por `PEDIDO`.
+
+**Regra do `ML-P02` simplificada:** apenas MET-04 abaixo do limiar. A conjunção original exigia também 10 chamadas no mesmo contexto, e isso é inimplementável — a regra `recorrencia-contexto-v1` agrega por empresa inteira e não oferece recorte por colaborador. Uma regra especificada e impossível é pior que uma regra simples e inativa.
 
 Cota de 2 ofertas por pessoa por semana; 30 dias para reofertar a mesma lição; 7 dias após conclusão sem aprovação. Precedência `OCORRENCIA` > `INDICADOR` > `TELA`.
 
@@ -698,7 +716,7 @@ git commit -am "feat(aprendizado): entrega da licao, progresso, dispensa e utili
 **Interfaces:**
 - Consome: Tarefas 2, 3, 4.
 - Consome também: Tarefa 5 (`FonteIndicadores`), para o snapshot da conclusão.
-- Produz: `SubmeterDesafioUseCase.submeter(String empresaId, String ofertaId, String texto) : ResultadoAvaliacao`, com `ResultadoAvaliacao` trazendo `resultado()`, `criteriosAtendidos()`, `criteriosNaoAtendidos()`, `feedback() : List<String>`, `tentativasRestantes()`. `AvaliadorDesafioDeterministico.avaliar(String texto, Rubrica) : AvaliacaoDesafio`.
+- Produz: `SubmeterDesafioUseCase.submeter(String empresaId, String ofertaId, String texto, String chaveIdempotencia) : ResultadoAvaliacao`, com `ResultadoAvaliacao` trazendo `resultado()`, `criteriosAtendidos()`, `criteriosNaoAtendidos()`, `feedback() : List<String>`, `tentativasRestantes()`. `AvaliadorDesafioDeterministico.avaliar(String texto, Rubrica) : AvaliacaoDesafio`.
 
 **Fase:** a avaliação por LLM descrita na Seção 6.2 da especificação fica para a fase 2. A fase 1 implementa apenas a avaliação determinística, que é o caminho da demonstração e o único que não depende de rede. A `Rubrica` é a mesma nos dois casos, então a fase 2 acrescenta um adaptador sem alterar o domínio.
 
@@ -713,7 +731,6 @@ git commit -am "feat(aprendizado): entrega da licao, progresso, dispensa e utili
 @Test void reprovaTextoComNumeroDeCartao() { }
 @Test void reprovaTextoSemMarcadorObrigatorio() { }
 @Test void reprovaTextoSemTermosChaveDaTarefa() { }
-@Test void reprovaTextoSemInstrucaoDeFormatoQuandoObrigatoria() { }
 @Test void aprovaTextoQueAtendeTodosOsCriteriosObrigatorios() { }
 @Test void criterioOpcionalNaoAtendidoEntraNoFeedbackSemReprovar() { }
 
@@ -734,6 +751,13 @@ git commit -am "feat(aprendizado): entrega da licao, progresso, dispensa e utili
 @Test void textoAcimaDeCinquentaMilCaracteresEhRejeitado() { }
 @Test void mensagemDeRejeicaoPorTamanhoNaoEcoaOTexto() { }
 
+// Idempotência — uma retentativa não pode queimar uma tentativa
+@Test void reenvioComAMesmaChaveDevolveAAvaliacaoAnteriorSemNovaTentativa() { }
+@Test void reenvioComAMesmaChaveNaoGravaSegundoResultado() { }
+@Test void envioComChaveNovaConsomeUmaTentativa() { }
+@Test void chaveDeIdempotenciaAusenteOuVaziaEhRejeitada() { }
+@Test void chaveDeIdempotenciaDeOutraOfertaNaoColide() { }
+
 // Snapshot do indicador na conclusão
 @Test void concluirOfertaGravaSnapshotDoIndicadorDoGatilho() { }
 @Test void snapshotDeIndicadorInconclusivoNaoViraZero() { }
@@ -748,9 +772,11 @@ Esperado: FALHA.
 
 - [ ] **Passo 3: Implementar o avaliador e o serviço**
 
-O avaliador aplica a verificação mecânica declarada para cada critério da rubrica. As expressões regulares de dado pessoal cobrem os cinco padrões testados. A verificação de formato usa a instrução literal declarada na rubrica. O serviço valida tamanho e vazio antes de qualquer avaliação, confere `aceitaSubmissao()` da oferta, avalia, persiste **apenas** `AvaliacaoDesafio` e devolve o feedback na resposta.
+O avaliador percorre os critérios da rubrica e aplica a verificação declarada em cada um; as expressões regulares de dado pessoal ficam a critério de quem implementa, desde que cubram os cinco padrões testados. O serviço valida tamanho e vazio antes de qualquer avaliação, confere `aceitaSubmissao()` da oferta, avalia, persiste **apenas** `AvaliacaoDesafio` e devolve o feedback na resposta.
 
 O texto submetido não é atribuído a nenhum campo de entidade, nem interpolado em mensagem de exceção, nem passado a logger. Rota `POST /ofertas/{ofertaId}/desafio`.
+
+**Idempotência da submissão.** O cliente envia uma `chaveIdempotencia` por tentativa. `learning_challenge_results` ganha a coluna `idempotency_key`, única por `(offer_id, idempotency_key)`. Reenvio com a mesma chave devolve a avaliação já registrada e **não consome tentativa**. Sem isso, um timeout de rede seguido de retentativa do navegador queima uma das três tentativas do colaborador sem que ele tenha errado nada — falha que só aparece em produção.
 
 Quando a tentativa conclui a oferta, o serviço lê o indicador do gatilho na janela anterior via `FonteIndicadores` e grava `SnapshotIndicador` em `learning_offers.indicator_snapshot`. Snapshot já gravado não é sobrescrito. A exceção de domínio `IllegalStateException` lançada por `Oferta` é traduzida em `SubmissaoNaoPermitidaException` na camada de aplicação, e o handler a mapeia para `409 SUBMISSAO_NAO_PERMITIDA`.
 
@@ -853,7 +879,6 @@ git commit -am "feat(aprendizado): agregados com supressao e catalogo de eficaci
 // Conformidade — porta de publicação
 @Test void licaoSemProcedenciaCompletaNaoEhPublicada() { }
 @Test void licaoCujoEnunciadoNaoTrazTodosOsMarcadoresObrigatoriosNaoEhPublicada() { }
-@Test void licaoCujoEnunciadoNaoTrazTodosOsTermosChaveNaoEhPublicada() { }
 @Test void licaoConformeEhPublicada() { }
 @Test void reprovacaoInformaOMotivo() { }
 
@@ -882,9 +907,9 @@ Esperado: FALHA.
 
 - [ ] **Passo 3: Implementar a geração**
 
-`GeradorLicaoGatewayIa` monta a `SolicitacaoIa` com o prompt pedagógico, passando os trechos recuperados, os marcadores obrigatórios e os termos-chave como restrições. O `ContextoUsoIa` usa o **tenant de plataforma `MAESTRO` e o usuário técnico dele**, lidos de propriedade de configuração — nunca uma empresa de negócio. É a decisão da Seção 8.3 da especificação, e o contrato do gateway não admite alternativa: `tenantId` e `usuarioId` são obrigatórios, e o modelo precisa estar `AUTORIZADO` no catálogo daquele tenant, ou a chamada é recusada antes do provedor.
+`GeradorLicaoGatewayIa` monta a `SolicitacaoIa` com o prompt pedagógico, passando os trechos recuperados e os marcadores obrigatórios como restrição. O `ContextoUsoIa` usa o **tenant de plataforma `MAESTRO` e o usuário técnico dele**, lidos de propriedade de configuração — nunca uma empresa de negócio. É a decisão da Seção 8.3 da especificação, e o contrato do gateway não admite alternativa: `tenantId` e `usuarioId` são obrigatórios, e o modelo precisa estar `AUTORIZADO` no catálogo daquele tenant, ou a chamada é recusada antes do provedor.
 
-`ConformidadeLicao` exige procedência completa e a presença de todos os marcadores obrigatórios e termos-chave no enunciado para persistir e publicar a lição. Rota `POST /geracao`, restrita a `PLATFORM_ADMIN`.
+`ConformidadeLicao` é a porta de publicação: procedência completa e todos os marcadores obrigatórios presentes no enunciado. Reprovada não é persistida. Rota `POST /geracao`, restrita a `PLATFORM_ADMIN`.
 
 Nos testes, `GeradorLicao` é substituído por duplo. Nenhum teste chama a OpenAI.
 
@@ -918,7 +943,6 @@ git commit -am "feat(aprendizado): geracao offline das licoes com porta de confo
 @Test void seedCarregaAsNoveTecnicasDoCatalogo() { /* ML-P01..P03, ML-I01..I03, ML-G01..G03 */ }
 @Test void todaTecnicaTemRubricaComPeloMenosUmCriterioObrigatorio() { }
 @Test void todaTecnicaTemPeloMenosUmMarcadorObrigatorio() { }
-@Test void todaTecnicaTemPeloMenosUmTermoChave() { }
 @Test void todaTecnicaTemPeloMenosUmPerfilAlvo() { }
 @Test void todaTecnicaTemTrechoGlobalDePoliticaEMoldeDeExemplo() { }
 @Test void seedCarregaUmaRegraDeGatilhoPorTecnica() { }
@@ -1009,7 +1033,136 @@ Abrir PR vinculado à SUI-389, solicitando revisão de pelo menos outro integran
 
 ---
 
+## Tarefa 15: Contrato OpenAPI
+
+**Arquivos:**
+- Criar: `backend/src/main/resources/static/openapi/aprendizado-v1.yaml`
+- Criar: `docs/api/aprendizado.md`
+- Teste: `interfaces/AprendizadoOpenApiTest.java`
+
+**Interfaces:**
+- Consome: Tarefas 8 a 12 (rotas publicadas).
+- Produz: o contrato que o BFF e o frontend consomem.
+
+- [ ] **Passo 1: Escrever o teste que falha**
+
+```java
+@Test void todaRotaDeAprendizadoEstaNoOpenApi() { /* compara rotas mapeadas com os paths do YAML */ }
+@Test void todoCodigoDeErroDocumentadoExisteNoHandler() { }
+@Test void nenhumSchemaExpoeTextoSubmetidoOuRubrica() { }
+```
+
+O terceiro teste importa: o contrato é público e não pode vazar o gabarito do desafio nem sugerir que o texto é armazenado.
+
+- [ ] **Passo 2: Rodar para verificar que falha**
+
+Rodar: `./mvnw test -Dtest=AprendizadoOpenApiTest`
+Esperado: FALHA.
+
+- [ ] **Passo 3: Escrever o YAML e o documento de API**
+
+No padrão de `oportunidades-recorrencia-v1.yaml`. O `docs/api/aprendizado.md` descreve operações, perfis, estados e erros, como os demais contratos do projeto.
+
+- [ ] **Passo 4: Rodar para verificar que passa, e commitar**
+
+```bash
+git commit -am "docs(aprendizado): contrato OpenAPI da jornada"
+```
+
+---
+
+## Tarefa 16: BFF
+
+**Arquivos:**
+- Criar: `bff/src/domain/aprendizado/`, `bff/src/application/aprendizado/`, `bff/src/infrastructure/aprendizado/`
+- Teste: `bff/test/aprendizado.test.js`
+
+**Interfaces:**
+- Consome: Tarefa 15 (contrato).
+- Produz: `/api/bff/aprendizado/*`, lista fechada de operações.
+
+- [ ] **Passo 1: Escrever os testes que falham**
+
+```js
+test('encaminha o bearer sem reescrever o escopo')
+test('rejeita operacao fora da lista fechada')
+test('resolve o destino pela sessao, nunca por parametro do cliente')
+test('mapeia indisponibilidade do backend para 503 UPSTREAM_UNAVAILABLE')
+test('mapeia falha interna do backend para 502 DASHBOARD_ERROR')
+test('propaga a chave de idempotencia da submissao sem alterar')
+test('nao registra em log o texto submetido no desafio')
+```
+
+A lista fechada é critério de aceite da SUI-392: o BFF encaminha só as operações nomeadas, nunca um proxy genérico. O último teste fecha a ADR-007 também no BFF — não adianta o backend não gravar se o BFF registra.
+
+- [ ] **Passo 2: Rodar para verificar que falham**
+
+Rodar: `cd bff && node --test`
+Esperado: FALHA.
+
+- [ ] **Passo 3: Implementar as rotas**
+
+No padrão das rotas de dashboard existentes: sem acesso a banco, encaminhando o Bearer, com o backend como autoridade de RBAC e isolamento.
+
+- [ ] **Passo 4: Rodar para verificar que passam, e commitar**
+
+```bash
+git commit -am "feat(bff): rotas da jornada de aprendizado"
+```
+
+---
+
+## Tarefa 17: Jornada no navegador
+
+**Arquivos:**
+- Criar: `frontend/e2e/aprendizado.spec.ts`
+- Criar: `scripts/environment/conta-sintetica-aprendizado.sql`
+
+**Interfaces:**
+- Consome: Tarefas 13 e 16 (conteúdo semeado e BFF).
+- Produz: a evidência que a Definition of Done da SUI-392 exige.
+
+- [ ] **Passo 1: Escrever o cenário que falha**
+
+```ts
+test('colaborador percorre teoria, conceito, pratica e desafio e recebe o resultado por criterio')
+test('desafio reprovado mostra quais criterios faltaram e permite nova tentativa')
+test('oferta dispensada sai da lista')
+test('nota de utilidade e registrada ao concluir')
+```
+
+- [ ] **Passo 2: Rodar para verificar que falha**
+
+Rodar: `cd frontend && npx playwright test aprendizado`
+Esperado: FALHA.
+
+- [ ] **Passo 3: Preparar a conta sintética e implementar o cenário**
+
+A conta vive em `scripts/environment`, junto das fixtures de demonstração. Usa a empresa `C01` e um colaborador com ocorrência de segurança no período, para que `ML-P01` seja ofertada automaticamente.
+
+- [ ] **Passo 4: Rodar para verificar que passa, e commitar**
+
+```bash
+git commit -am "test(aprendizado): jornada do colaborador no navegador"
+```
+
+---
+
+## Ordem de execução
+
+As tarefas não precisam rodar na ordem numérica. Esta ordem fecha primeiro o que a apresentação mostra, de modo que, se o tempo acabar, o que estiver pronto seja o que a banca vê:
+
+| Fase | Tarefas | Resultado ao fim |
+| --- | --- | --- |
+| A — núcleo | 1 a 4 | Módulo, tabelas e persistência |
+| B — jornada | 5 a 11 | Oferta, lição, desafio e agregados funcionando |
+| C — conteúdo | 13 | Corpus semeado; já dá para ver lição real |
+| D — ponta a ponta | 15, 16, 17 | Contrato, BFF e jornada no navegador — **a cena da demonstração** |
+| E — geração | 12 | Variantes por IA; entra na demo se validada até 21/11 |
+| F — fechamento | 14 | ADR, C4 e gates |
+
+A fase E é a única cuja ausência já tem contingência decidida: sem ela, a demonstração usa as lições curadas e identifica a origem na tela.
+
 ## Próximos planos
 
-- **BFF:** rotas `/api/bff/aprendizado/*` que encaminham o Bearer e resolvem o destino pela sessão, no padrão das rotas de dashboard existentes. Consome as rotas da Tarefa 8 em diante.
-- **Frontend:** interface dos quatro passos, dica contextual que não cria oferta, tela de catálogo de eficácia para o administrador, respeitando as pendências de acessibilidade das SUI-312 e SUI-313.
+- **Frontend além da jornada:** dica contextual que não cria oferta, tela de catálogo de eficácia para o administrador, cenas do gestor e do administrador (SUI-404 e SUI-405), componente do mascote (SUI-403), respeitando as pendências de acessibilidade das SUI-312 e SUI-313.

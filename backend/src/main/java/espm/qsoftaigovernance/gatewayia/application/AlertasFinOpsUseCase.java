@@ -11,6 +11,8 @@ public interface AlertasFinOpsUseCase {
 
     Optional<Alerta> consultar(String empresaId, String departamentoId, UUID alertaId);
 
+    boolean existeBloqueioDeRiscoProprio(String empresaId, String usuarioId, Instant inicioInclusivo, Instant fimExclusivo);
+
     Alerta alterarEstado(String empresaId, String departamentoId, UUID alertaId,
                          String usuarioId, AlteracaoEstado alteracao);
 
