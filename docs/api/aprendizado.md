@@ -29,7 +29,9 @@ A avaliação devolve `resultado` (`APROVADO` ou `NAO_APROVADO`), `criteriosAten
 
 ## Persistência
 
-O Flyway cria o catálogo e o corpus na V38 e as lições, ofertas, passos, avaliações e notas na V39. Cada publicação aponta para uma versão da técnica e sua rubrica. Ao publicar uma nova versão da técnica, a carga desativa a versão anterior no catálogo e preserva suas lições e ofertas para leitura e avaliação. `CURADA` identifica a lição revisada. `GERADA` requer modelo, identificador de rastreabilidade e instante de geração.
+O Flyway cria o catálogo e o corpus na V38 e as lições, ofertas, passos, avaliações e notas na V39. A V40 garante uma única versão ativa por código de técnica e uma única oferta aberta por empresa, colaborador, lição e competência mensal em UTC. Ofertas encerradas ficam no histórico, inclusive quando a regra autoriza um novo ciclo no mesmo mês. Ofertas explícitas por pedido têm `rule_id` nulo. A tabela de gatilhos guarda regras de oferta automática. Cada publicação aponta para uma versão da técnica e sua rubrica. Ao publicar uma nova versão da técnica, a carga desativa a versão anterior no catálogo e preserva suas lições e ofertas para leitura e avaliação. `CURADA` identifica a lição revisada. `GERADA` requer modelo, identificador de rastreabilidade e instante de geração.
+
+Se a base V39 tiver duas versões ativas do mesmo código, ofertas abertas duplicadas ou regras de gatilho `PEDIDO`, o Flyway interrompe a aplicação da V40. Revise os registros conflitantes antes da migração.
 
 ## Erros
 
@@ -46,6 +48,6 @@ O Flyway cria o catálogo e o corpus na V38 e as lições, ofertas, passos, aval
 
 A [fixture da SUI-392](../../scripts/environment/seed-aprendizado-demo.sql) prepara uma conta, uma lição curada de teste e uma ocorrência sintética. Use um banco temporário `sui392_app` ou `sui392_app_final`, com as migrations aplicadas e a conta exclusiva de bootstrap indicada no script. Essa massa é destinada à homologação.
 
-Com o frontend, o BFF e o backend apontados para esse ambiente, execute `npm run test:e2e -- aprendizado` a partir de `frontend`. Informe `E2E_BASE_URL`, `SUI392_TEST_EMAIL`, `SUI392_TEST_PASSWORD`, `SUI392_TEST_LESSON_TITLE` e `SUI392_TEST_CHALLENGE_EXAMPLE` no ambiente. O cenário percorre a oferta contextual, as quatro etapas, uma reprovação, uma aprovação e a nota de utilidade.
+O roteiro configura os dados e as variáveis do teste de navegador. O cenário percorre a oferta contextual, as quatro etapas, uma reprovação, uma aprovação e a nota de utilidade. [Homologação da SUI-392](../operations/sui-392-homologacao-microlearning.md)
 
-Os erros da aplicação seguem Problem Detail. O BFF devolve `{code, message}` com mensagens próprias e códigos HTTP correspondentes. As respostas de erro seguem o contrato de autenticação e a lista fechada de operações já aplicada pelo BFF.
+Os erros da aplicação seguem Problem Detail com `codigo` e `traceId`. O BFF devolve `{code, message, traceId?}` com mensagens próprias e códigos HTTP correspondentes. As respostas de erro seguem o contrato de autenticação e a lista fechada de operações já aplicada pelo BFF.

@@ -142,7 +142,7 @@ backend/src/main/java/espm/qsoftaigovernance/aprendizado/
 backend/src/main/resources/db/migration/
 ├── V38__learning_catalogo.sql
 ├── V39__learning_execucao.sql
-└── V40__learning_seed_corpus.sql
+└── V41__learning_seed_corpus.sql
 
 scripts/environment/
 └── seed-aprendizado-demo.sql
@@ -638,7 +638,7 @@ Esperado: FALHA.
 
 - [ ] **Passo 3: Implementar o caso de uso, o serviço, o controller e o handler**
 
-Rota `GET /api/v1/empresas/{empresaId}/aprendizado/ofertas`, com `tela` opcional restrito a um enum. O serviço chama o avaliador, materializa as ofertas novas e devolve as ativas do período. A idempotência é garantida pelo índice único `(employee_id, lesson_id, period)`: conflito de inserção é tratado como oferta já existente, não como erro.
+`GET /api/v1/empresas/{empresaId}/aprendizado/ofertas` consulta ofertas e catálogo. `POST /ofertas/contextuais` efetiva sinais autorizados, e `POST /ofertas/pedidos` efetiva um pedido explícito com `rule_id` nulo. A V40 garante uma oferta aberta por empresa, colaborador, lição e competência. A repetição consulta a mesma oferta sob bloqueio. O histórico encerrado permite a reoferta no mesmo mês quando a regra de negócio a autoriza.
 
 O handler traduz `AprendizadoInvalidoException` para `400 APRENDIZADO_INVALIDO` e `OfertaNaoEncontradaException` para `404 RECURSO_NAO_ENCONTRADO`, no padrão Problem Detail do projeto.
 
@@ -929,7 +929,7 @@ git commit -am "feat(aprendizado): geracao offline das licoes com porta de confo
 ## Tarefa 13: Seed do corpus e fixture de demonstração
 
 **Arquivos:**
-- Criar: `backend/src/main/resources/db/migration/V40__learning_seed_corpus.sql`
+- Criar: `backend/src/main/resources/db/migration/V41__learning_seed_corpus.sql`
 - Criar: `scripts/environment/seed-aprendizado-demo.sql`
 - Teste: `backend/src/test/.../aprendizado/SeedCorpusTest.java`
 

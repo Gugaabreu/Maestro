@@ -1,5 +1,7 @@
 import { companyIdFromBearer } from './metricsApiClient.js';
 
+const VALID_TRACE_ID = /^[A-Za-z0-9._-]{1,100}$/;
+
 const ERRORS = new Map([
   [400, ['INVALID_REQUEST', 'Não foi possível validar os dados da operação.']],
   [401, ['UNAUTHORIZED', 'Autenticação obrigatória.']],
@@ -59,7 +61,12 @@ export function createLearningApiClient({ baseUrl, fetchImplementation = fetch, 
     }
 
     if (upstream.status === 204) return { status: 204, body: null };
-    if (!upstream.ok) return learningFailure(upstream.status);
+    if (!upstream.ok) {
+      const failure = learningFailure(upstream.status);
+      const traceId = upstream.headers.get('X-Trace-Id');
+      if (traceId !== null && VALID_TRACE_ID.test(traceId)) failure.body.traceId = traceId;
+      return failure;
+    }
     try {
       return { status: upstream.status, body: await upstream.json() };
     } catch {
