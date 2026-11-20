@@ -33,7 +33,12 @@ const LEARNING_OPERATIONS = [
   { path: new RegExp('^/ofertas/' + OFFER_ID + '$'), method: 'GET' },
   { path: new RegExp('^/ofertas/' + OFFER_ID + '/passos/(TEORIA|CONCEITO|PRATICA|DESAFIO)$'), method: 'POST' },
   { path: new RegExp('^/ofertas/' + OFFER_ID + '/dispensa$'), method: 'POST' },
-  { path: new RegExp('^/ofertas/' + OFFER_ID + '/desafio$'), method: 'POST', field: 'texto' },
+  {
+    path: new RegExp('^/ofertas/' + OFFER_ID + '/desafio$'),
+    method: 'POST',
+    field: 'texto',
+    forwardIdempotencyKey: true,
+  },
   { path: new RegExp('^/ofertas/' + OFFER_ID + '/utilidade$'), method: 'POST', field: 'nota' },
 ];
 
@@ -83,7 +88,7 @@ async function requestLearningOperation(requestLearning, request, requestUrl) {
 
   return requestLearning({
     path, method: operation.method, searchParams, authorization, body,
-    idempotencyKey: operation.field === 'texto' ? request.headers['idempotency-key'] : undefined,
+    idempotencyKey: operation.forwardIdempotencyKey ? request.headers['idempotency-key'] : undefined,
   });
 }
 

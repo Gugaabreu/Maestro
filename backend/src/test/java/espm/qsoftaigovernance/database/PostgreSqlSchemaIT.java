@@ -99,6 +99,29 @@ class PostgreSqlSchemaIT {
     }
 
     @Test
+    void instalaRestricoesDeAprendizadoNoPostgreSql() {
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM flyway_schema_history WHERE version = '40' AND success = TRUE
+                """, Integer.class)).isOne();
+        assertThat(definicaoIndice("learning_techniques", "uk_learning_techniques_active"))
+                .contains("CREATE UNIQUE INDEX", "(code)", " WHERE ");
+        assertThat(definicaoIndice("learning_offers", "uk_learning_offers_open_period"))
+                .contains("CREATE UNIQUE INDEX", "(company_id, employee_id, lesson_id, period)", " WHERE ",
+                        "'OFERECIDA'", "'INICIADA'");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                WHERE conrelid = 'public.learning_trigger_rules'::regclass AND conname = 'ck_learning_trigger_type'
+                """, String.class)).contains("'OCORRENCIA'", "'INDICADOR'", "'TELA'").doesNotContain("'PEDIDO'");
+    }
+
+    private String definicaoIndice(String tabela, String indice) {
+        return jdbcTemplate.queryForObject("""
+                SELECT indexdef FROM pg_indexes
+                WHERE schemaname = 'public' AND tablename = ? AND indexname = ?
+                """, String.class, tabela, indice);
+    }
+
+    @Test
     void aplicaMigrationEValidaEsquemaFisicoNoPostgreSql() throws SQLException {
         try (var connection = dataSource.getConnection()) {
             assertThat(connection.getMetaData().getDatabaseProductName())

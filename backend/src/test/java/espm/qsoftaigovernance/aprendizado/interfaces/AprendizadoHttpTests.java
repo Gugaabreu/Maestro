@@ -1,5 +1,7 @@
 package espm.qsoftaigovernance.aprendizado.interfaces;
 
+import espm.qsoftaigovernance.governanca.application.TraceContext;
+import espm.qsoftaigovernance.governanca.infrastructure.TraceIdFilter;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import org.springframework.test.context.transaction.AfterTransaction;
 import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +41,7 @@ import java.util.UUID;
 import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -68,6 +72,7 @@ class AprendizadoHttpTests {
     @Autowired JwtEncoder jwtEncoder;
     @Autowired WebApplicationContext contexto;
     @Autowired @Qualifier("springSecurityFilterChain") Filter seguranca;
+    @Autowired TraceIdFilter rastreamento;
 
     private MockMvc http;
     private String autorizacao;
@@ -83,7 +88,7 @@ class AprendizadoHttpTests {
 
     @BeforeEach
     void preparar() {
-        http = MockMvcBuilders.webAppContextSetup(contexto).addFilters(seguranca).build();
+        http = MockMvcBuilders.webAppContextSetup(contexto).addFilters(rastreamento, seguranca).build();
         cadastrarLicao("ML-P02");
         autorizacao = bearer(EMPRESA, COLABORADOR);
     }
@@ -103,6 +108,7 @@ class AprendizadoHttpTests {
         var oferta = solicitarLicao();
         assertThat(solicitarLicao()).isEqualTo(oferta);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM learning_offers", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT rule_id FROM learning_offers", UUID.class)).isNull();
 
         http.perform(get(oferta).header("Authorization", autorizacao))
                 .andExpect(status().isOk())
@@ -112,7 +118,7 @@ class AprendizadoHttpTests {
                 .andExpect(jsonPath("$.origem").value("CURADA"))
                 .andExpect(jsonPath("$.rubrica").doesNotHaveJsonPath());
         http.perform(post(oferta + "/passos/CONCEITO").header("Authorization", autorizacao))
-                .andExpect(status().isConflict());
+                .andExpect(problemaComTrace(409, "SUBMISSAO_NAO_PERMITIDA"));
         for (var passo : List.of("TEORIA", "CONCEITO", "PRATICA", "DESAFIO")) {
             http.perform(post(oferta + "/passos/" + passo).header("Authorization", autorizacao))
                     .andExpect(status().isNoContent());
@@ -187,10 +193,17 @@ class AprendizadoHttpTests {
 
         http.perform(contexto(bearer(EMPRESA, COLEGA))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ofertas").isEmpty());
+        var primeiraResposta = http.perform(contexto(autorizacao)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ofertas[0].codigoTecnica").value("ML-P01"))
+                .andReturn().getResponse().getContentAsString();
+        var ofertaId = json.readTree(primeiraResposta).path("ofertas").path(0).path("ofertaId").asString();
         http.perform(contexto(autorizacao)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.ofertas[0].codigoTecnica").value("ML-P01"));
-        http.perform(contexto(autorizacao)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.ofertas.length()").value(1));
+                .andExpect(jsonPath("$.ofertas.length()").value(1))
+                .andExpect(jsonPath("$.ofertas[0].ofertaId").value(ofertaId));
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM learning_offers", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT offer_id FROM learning_offers", UUID.class))
+                .isEqualTo(UUID.fromString(ofertaId));
         assertThat(jdbc.queryForObject("SELECT employee_id FROM learning_offers", String.class)).isEqualTo(COLABORADOR);
     }
 
@@ -205,14 +218,14 @@ class AprendizadoHttpTests {
 
         var outraAutorizacao = bearer(OUTRA_EMPRESA, PESSOA_OUTRA_EMPRESA);
         http.perform(get(oferta).header("Authorization", outraAutorizacao))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+                .andExpect(problemaComTrace(403, "ACESSO_NEGADO"));
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM authentication_login_events
                 WHERE company_id = ? AND target_company_id = ? AND user_id = ?
                 """, Integer.class, OUTRA_EMPRESA, EMPRESA, PESSOA_OUTRA_EMPRESA)).isEqualTo(1);
         var ofertaNaOutraEmpresa = oferta.replace(base(EMPRESA), base(OUTRA_EMPRESA));
         http.perform(get(ofertaNaOutraEmpresa).header("Authorization", outraAutorizacao))
-                .andExpect(status().isNotFound());
+                .andExpect(problemaComTrace(404, "RECURSO_NAO_ENCONTRADO"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM learning_progress", Integer.class)).isZero();
     }
 
@@ -246,6 +259,18 @@ class AprendizadoHttpTests {
         jdbc.update("UPDATE learning_offers SET offered_at = ? WHERE offer_id = ?", data, id);
         jdbc.update("UPDATE learning_progress SET seen_at = ? WHERE offer_id = ?", data, id);
         jdbc.update("UPDATE learning_challenge_results SET evaluated_at = ? WHERE offer_id = ?", data, id);
+    }
+
+    @Test
+    void jsonMalformadoRetornaProblemDetailComTraceIdDoCabecalho() throws Exception {
+        var traceId = "sui392-json-invalido";
+        http.perform(post(base(EMPRESA) + "/contextuais")
+                        .header("Authorization", autorizacao)
+                        .header(TraceContext.HEADER, traceId)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"tela\":"))
+                .andExpect(problemaComTrace(400, "APRENDIZADO_INVALIDO"))
+                .andExpect(header().string(TraceContext.HEADER, traceId));
     }
 
     @Test
@@ -352,6 +377,18 @@ class AprendizadoHttpTests {
             jdbc.update("DELETE FROM learning_techniques WHERE technique_id = ?", tecnica);
             TestTransaction.start();
         }
+    }
+
+    private static ResultMatcher problemaComTrace(int statusEsperado, String codigo) {
+        return resultado -> {
+            status().is(statusEsperado).match(resultado);
+            content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON).match(resultado);
+            header().string("Cache-Control", "no-store").match(resultado);
+            jsonPath("$.codigo").value(codigo).match(resultado);
+            var traceId = resultado.getResponse().getHeader(TraceContext.HEADER);
+            assertThat(traceId).isNotBlank();
+            jsonPath("$.traceId").value(traceId).match(resultado);
+        };
     }
 
     private String solicitarLicao() throws Exception {

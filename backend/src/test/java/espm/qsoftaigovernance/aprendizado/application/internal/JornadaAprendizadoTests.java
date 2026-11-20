@@ -95,7 +95,9 @@ class JornadaAprendizadoTests {
 
         var posterior = servico(Instant.parse("2026-11-01T00:00:00Z")).pedir(EMPRESA, licao.codigo());
         assertThat(posterior.ofertaId()).isNotEqualTo(oferta.id());
-        verify(repositorio).inserir(eq(PESSOA), any(Oferta.class));
+        var novaOferta = ArgumentCaptor.forClass(Oferta.class);
+        verify(repositorio).inserir(eq(PESSOA), novaOferta.capture());
+        assertThat(novaOferta.getValue().periodo()).isEqualTo("2026-11");
     }
 
     @Test
@@ -119,6 +121,46 @@ class JornadaAprendizadoTests {
 
         assertThat(nova.ofertaId()).isNotEqualTo(oferta.id());
         assertThat(nova.estado()).isEqualTo("OFERECIDA");
+        verify(repositorio).atualizarEstado(PESSOA, oferta.id(), Estado.EXPIRADA);
+    }
+
+    @Test
+    void pedidoRetornaOfertaConcluidaEnquantoAguardavaTravaDeExpiracao() {
+        var licao = licao("ML-P01");
+        var original = publicacao(licao, Estado.INICIADA, AGORA.minus(30, ChronoUnit.DAYS), null);
+        var oferta = original.oferta();
+        var concluida = comEstado(original, Estado.CONCLUIDA);
+        when(repositorio.catalogo(PERFIL)).thenReturn(List.of(licao));
+        when(repositorio.ofertas(PESSOA)).thenReturn(List.of(original));
+        when(repositorio.bloquearOferta(PESSOA, oferta.id())).thenReturn(true);
+        when(repositorio.buscar(PESSOA, oferta.id())).thenReturn(Optional.of(concluida));
+        when(repositorio.ultimaInteracao(concluida.oferta())).thenReturn(AGORA.minusSeconds(1));
+
+        var existente = servico(AGORA).pedir(EMPRESA, licao.codigo());
+
+        assertThat(existente.ofertaId()).isEqualTo(oferta.id());
+        assertThat(existente.estado()).isEqualTo("CONCLUIDA");
+        verify(repositorio, never()).atualizarEstado(any(), any(), any());
+        verify(repositorio, never()).inserir(any(), any());
+    }
+
+    @Test
+    void pedidoEmNovoMesPreservaDispensaDaOfertaAnteriorEnquantoAguardavaTrava() {
+        var licao = licao("ML-P01");
+        var original = publicacao(licao, Estado.INICIADA, AGORA.minus(30, ChronoUnit.DAYS), null);
+        var oferta = original.oferta();
+        var dispensada = comEstado(original, Estado.DISPENSADA);
+        when(repositorio.catalogo(PERFIL)).thenReturn(List.of(licao));
+        when(repositorio.ofertas(PESSOA)).thenReturn(List.of(original));
+        when(repositorio.bloquearOferta(PESSOA, oferta.id())).thenReturn(true);
+        when(repositorio.buscar(PESSOA, oferta.id())).thenReturn(Optional.of(dispensada));
+
+        var nova = servico(AGORA).pedir(EMPRESA, licao.codigo());
+
+        assertThat(nova.ofertaId()).isNotEqualTo(oferta.id());
+        assertThat(nova.estado()).isEqualTo("OFERECIDA");
+        verify(repositorio, never()).atualizarEstado(any(), any(), any());
+        verify(repositorio).inserir(eq(PESSOA), any(Oferta.class));
     }
 
     @Test
@@ -259,6 +301,12 @@ class JornadaAprendizadoTests {
         var periodo = YearMonth.from(instante.atOffset(ZoneOffset.UTC)).toString();
         var oferta = new Oferta(UUID.randomUUID(), licao.id(), regraId, estado, instante, periodo);
         return new Publicacao(oferta, licao);
+    }
+
+    private static Publicacao comEstado(Publicacao anterior, Estado estado) {
+        var oferta = anterior.oferta();
+        return new Publicacao(new Oferta(oferta.id(), oferta.licaoId(), oferta.regraId(), estado,
+                oferta.oferecidaEm(), oferta.periodo()), anterior.licao());
     }
 
     private static ResultadoMetricasMvp.Metrica metrica(String codigo, String valor) {

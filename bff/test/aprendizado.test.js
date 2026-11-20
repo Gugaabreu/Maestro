@@ -111,11 +111,14 @@ test('preserva 204 sem corpo em operações de progresso, dispensa e utilidade',
     ['dispensa', undefined],
     ['utilidade', JSON.stringify({ nota: 4 })],
   ]) {
-    const result = await call(handler, '/ofertas/' + offerId + '/' + operation, { method: 'POST', body });
+    const result = await call(handler, '/ofertas/' + offerId + '/' + operation, {
+      method: 'POST', body, headers: { 'idempotency-key': key },
+    });
     assert.equal(result.status, 204);
     assert.equal(result.body, undefined);
     assert.equal(result.headers['Cache-Control'], 'no-store');
     assert.equal(calls.at(-1).options.body, body);
+    assert.equal(calls.at(-1).options.headers['Idempotency-Key'], undefined);
   }
 });
 
@@ -144,17 +147,30 @@ test('bloqueia rotas, métodos, parâmetros de escopo e corpo fora do contrato',
 
 test('preserva autorização e conflito sem expor detalhes do backend', async () => {
   let status;
+  let traceId;
   const detail = 'Resposta do desafio e dados internos';
-  const { handler } = setup(() => Response.json({ detail, texto: exercise }, { status }));
-  for (const [responseStatus, expectedCode] of [
-    [403, 'FORBIDDEN'], [404, 'NOT_FOUND'], [409, 'CONFLICT'], [503, 'UPSTREAM_UNAVAILABLE'], [500, 'DASHBOARD_ERROR'],
+  const backendTraceId = 'trace-aprendizado.392_01';
+  const { handler } = setup(() => Response.json({ detail, texto: exercise, traceId: 'ignorar-corpo' }, {
+    status,
+    headers: traceId ? { 'X-Trace-Id': traceId } : undefined,
+  }));
+  for (const [responseStatus, expectedCode, responseTraceId] of [
+    [403, 'FORBIDDEN'],
+    [404, 'NOT_FOUND'],
+    [409, 'CONFLICT', backendTraceId],
+    [413, 'PAYLOAD_TOO_LARGE', 'detalhe/interno'],
+    [422, 'INVALID_REQUEST', 'a'.repeat(101)],
+    [503, 'UPSTREAM_UNAVAILABLE'],
+    [500, 'DASHBOARD_ERROR'],
   ]) {
     status = responseStatus;
+    traceId = responseTraceId;
     const result = await call(handler, '/ofertas/' + offerId + '/desafio', {
       method: 'POST', body: JSON.stringify({ texto: exercise }),
     });
     assert.equal(result.status, status === 500 ? 502 : status);
     assert.equal(result.body.code, expectedCode);
+    assert.equal(result.body.traceId, status === 409 ? backendTraceId : undefined);
     assert.equal(JSON.stringify(result.body).includes(detail), false);
     assert.equal(JSON.stringify(result.body).includes(exercise), false);
   }

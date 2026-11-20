@@ -34,7 +34,7 @@ npm test
 Set-Location ../frontend
 npm test -- --run
 npm run build
-npm run test:e2e
+npm run test:e2e -- metrics-profiles.spec.ts
 ```
 
 Para o fluxo integrado em execução, configure as credenciais exclusivamente como variáveis do processo e siga `docs/operations/mvp-integrated-smoke.md`. A evidência JSON deve ser gravada em `artifacts/smoke/` e anexada à SUI-360.

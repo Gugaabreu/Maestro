@@ -110,7 +110,7 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
             return false;
         }
         repositorio.bloquearLicao(licao.tecnicaId());
-        if (!podeReofertar(ultimaDaTecnica(pessoa, licao), agora)) {
+        if (ofertaQueImpedeNovoCiclo(pessoa, ultimaDaTecnica(pessoa, licao), agora).isPresent()) {
             return false;
         }
         criar(pessoa, licao, regra.id(), agora);
@@ -137,11 +137,11 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
                 .orElseThrow(() -> new AprendizadoException(NAO_ENCONTRADO));
         repositorio.bloquearLicao(licao.tecnicaId());
         var agora = clock.instant();
-        var ultima = ultimaDaTecnica(pessoa, licao);
-        if (podeReofertar(ultima, agora)) {
+        var impedimento = ofertaQueImpedeNovoCiclo(pessoa, ultimaDaTecnica(pessoa, licao), agora);
+        if (impedimento.isEmpty()) {
             return resumo(criar(pessoa, licao, null, agora), agora);
         }
-        var existente = ultima.orElseThrow();
+        var existente = impedimento.get();
         if (estado(existente.oferta(), agora) == Estado.DISPENSADA) {
             throw new AprendizadoException(SUBMISSAO_NAO_PERMITIDA);
         }
@@ -304,8 +304,28 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
                 .filter(oferta -> oferta.licao().codigo().equals(licao.codigo())).findFirst();
     }
 
-    private boolean podeReofertar(Optional<Publicacao> ultima, Instant agora) {
-        return ultima.map(item -> permiteNovoCiclo(item.oferta(), agora)).orElse(true);
+    private Optional<Publicacao> ofertaQueImpedeNovoCiclo(Pessoa pessoa, Optional<Publicacao> ultima, Instant agora) {
+        if (ultima.isEmpty()) {
+            return Optional.empty();
+        }
+        var anterior = ultima.get().oferta();
+        if (!permiteNovoCiclo(anterior, agora)) {
+            return ultima;
+        }
+        if (!anterior.aberta()) {
+            return Optional.empty();
+        }
+
+        // Revalida a expiração sob a mesma trava usada para registrar progresso.
+        var atual = bloquear(pessoa, anterior.id());
+        var bloqueada = atual.oferta();
+        if (!permiteNovoCiclo(bloqueada, agora)) {
+            return Optional.of(atual);
+        }
+        if (bloqueada.aberta()) {
+            repositorio.atualizarEstado(pessoa, bloqueada.id(), Estado.EXPIRADA);
+        }
+        return Optional.empty();
     }
 
     private boolean permiteNovoCiclo(Oferta oferta, Instant agora) {
