@@ -78,12 +78,12 @@ public class ConsultarPerfisIaService implements ConsultarPerfisIaUseCase {
         long primeiro = contar(contagens, "P01");
         long segundo = contar(contagens, "P02");
         long elegiveis = primeiro + segundo;
-        if (elegiveis == 0) return new Maioria("SEM_PERFIS_ELEGIVEIS", null, null, null, null, null);
-        if (primeiro == segundo) return new Maioria("EMPATE", null, null, null, null, null);
+        if (elegiveis == 0) return new Maioria("SEM_PERFIS_ELEGIVEIS", null, null, null, null, null, null, null);
+        if (primeiro == segundo) return new Maioria("EMPATE", null, null, null, null, null, null, null);
         var perfil = primeiro > segundo ? "P01" : "P02";
         var quantidade = Math.max(primeiro, segundo);
         var participacao = BigDecimal.valueOf(quantidade).divide(BigDecimal.valueOf(elegiveis), MathContext.DECIMAL64);
-        return CatalogoRecomendacoesPiloto.orientacaoMaioria(perfil, participacao);
+        return CatalogoRecomendacoesPiloto.orientacaoMaioria(perfil, participacao, quantidade, elegiveis);
     }
 
     private static long contar(List<Contagem> contagens, String perfil) {

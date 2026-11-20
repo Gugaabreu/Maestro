@@ -172,9 +172,12 @@ function ModelUsageCostChart({ models }: { models: ModelUsageCost[] }) {
       </aside>
       </div>
     </>}
-    {models.some((item) => item.custoFaturadoUsd === null) && <p className="mt-4 text-xs text-amber-800">{models.filter((item) => item.custoFaturadoUsd === null).length} modelo(s) sem faturamento USD atribuível e completo foram deixados fora da comparação de custo.</p>}
-    {models.some((item) => item.registrosFaturamentoSemModelo > 0) && <p className="mt-2 text-xs text-amber-800">Há faturas sem modelo associado no período; por isso, o custo por modelo da ferramenta afetada fica inconclusivo.</p>}
-    <p className="mt-2 text-xs text-slate-500">Faturamento é agregado por mês, ferramenta e modelo; não é custo por chamada. O filtro de departamento não se aplica às faturas. Os quadrantes comparam os modelos deste período, não limites de política.</p>
+    <details className="mt-4 border-t border-slate-100 pt-3 text-xs">
+      <summary className="cursor-pointer font-semibold text-maestro-teal">Entender os dados de custo</summary>
+      {models.some((item) => item.custoFaturadoUsd === null) && <p className="mt-3 text-amber-800">{models.filter((item) => item.custoFaturadoUsd === null).length} modelo(s) sem faturamento USD atribuível e completo foram deixados fora da comparação de custo.</p>}
+      {models.some((item) => item.registrosFaturamentoSemModelo > 0) && <p className="mt-2 text-amber-800">Há faturas sem modelo associado no período; por isso, o custo por modelo da ferramenta afetada fica inconclusivo.</p>}
+      <p className="mt-2 text-slate-500">Faturamento é agregado por mês, ferramenta e modelo; não é custo por chamada. O filtro de departamento não se aplica às faturas. Os quadrantes comparam os modelos deste período, não limites de política.</p>
+    </details>
   </div>;
 }
 
