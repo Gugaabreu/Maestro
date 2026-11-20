@@ -159,8 +159,7 @@ export function AdminDashboard() {
 
   return (
     <AppShell user={user}>
-      <AdminHomeOverview />
-      {user.company?.id && <AiUsageProfilePanel key={user.id} mode="company-admin" companyId={user.company.id} />}
+      <AdminHomeOverview companyId={user.company?.id ?? ''} />
     </AppShell>
   );
 }

@@ -20,7 +20,7 @@ public interface ConsultarPerfisIaUseCase {
 
     record Agregado(String departamentoId, List<Grupo> distribuicao, Maioria maioria) { }
 
-    record Maioria(String estado, String profileId, BigDecimal profileShare,
+    record Maioria(String estado, String profileId, BigDecimal profileShare, Long profileCount, Long eligibleCount,
                    String regraId, String acao, String justificativa) { }
 
     record Grupo(String sampleDecision, String profileId, Long eligibleCount,

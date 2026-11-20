@@ -76,9 +76,10 @@ describe('AdminDashboard', () => {
 
     expect(await screen.findByText('75%')).toBeInTheDocument();
     expect(screen.getByText('Adoção de IA')).toBeInTheDocument();
+    expect(screen.getByText(/· empresa inteira/)).toBeInTheDocument();
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
     expect(dashboards.getAdminDashboard).toHaveBeenCalledWith({ period: 'SEMESTERLY', referenceMonth: useAnalysisFilters.getState().referenceMonth }, expect.any(AbortSignal));
-    expect(await screen.findByRole('heading', { name: 'Ranking de colaboradores' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Colaboradores em destaque' })).toBeInTheDocument();
     expect(ranking.getCompanyAdminRanking).not.toHaveBeenCalled();
     useAnalysisFilters.getState().setReferenceMonth('2026-07');
     useAnalysisFilters.getState().setDepartmentId('DEP-1');
@@ -88,5 +89,7 @@ describe('AdminDashboard', () => {
     await waitFor(() => expect(ranking.getCompanyAdminRanking).toHaveBeenCalledWith(
       'SEMESTERLY', 'DEP-1', expect.any(AbortSignal), '2026-07',
     ));
+    expect(await screen.findByText(/· Produto/)).toBeInTheDocument();
+    expect(screen.queryByText(/· empresa inteira/)).not.toBeInTheDocument();
   });
 });
