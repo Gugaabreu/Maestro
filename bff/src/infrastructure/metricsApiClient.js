@@ -38,7 +38,7 @@ function identityClaimFromBearer(authorization, claim) {
   }
 }
 
-function companyIdFromBearer(authorization) {
+export function companyIdFromBearer(authorization) {
   return identityClaimFromBearer(authorization, 'company_id');
 }
 

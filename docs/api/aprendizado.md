@@ -1,0 +1,51 @@
+# API de aprendizado do Maestro
+
+A jornada individual permite ao colaborador consultar lições publicadas, receber ofertas contextuais ou solicitar uma técnica do catálogo. O percurso registra teoria, conceito, prática e desafio. A avaliação do desafio usa os critérios determinísticos da rubrica curada e devolve quais foram atendidos. [OpenAPI](../../backend/src/main/resources/static/openapi/aprendizado-v1.yaml)
+
+## Operações
+
+O prefixo do backend é `/api/v1/empresas/{empresaId}/aprendizado`. O frontend usa `/api/bff/aprendizado` com os mesmos caminhos abaixo. O BFF aceita somente os métodos e caminhos da tabela, resolve a empresa a partir da sessão e encaminha o Bearer JWT. O backend confere o papel `COLLABORATOR`, a empresa e o vínculo ativo da própria pessoa. Respostas de sucesso usam `Cache-Control: no-store`.
+
+| Método e caminho | Entrada | Sucesso |
+| --- | --- | --- |
+| `GET /ofertas` | Parâmetro opcional `tela=PAINEL_COLABORADOR` | `200` com `ofertas` e `catalogo` |
+| `POST /ofertas/contextuais` | `{"tela":"PAINEL_COLABORADOR"}` | `200` com `ofertas` e `catalogo` |
+| `POST /ofertas/pedidos` | `{"codigoTecnica":"ML-P02"}` | `200` com o resumo da oferta para a técnica |
+| `GET /ofertas/{ofertaId}` | UUID retornado na lista ou no pedido | `200` com a lição e o progresso |
+| `POST /ofertas/{ofertaId}/passos/{passo}` | `TEORIA`, `CONCEITO`, `PRATICA` ou `DESAFIO` | `204` |
+| `POST /ofertas/{ofertaId}/dispensa` | Sem corpo | `204` |
+| `POST /ofertas/{ofertaId}/desafio` | Cabeçalho `Idempotency-Key` e corpo `{"texto":"…"}` | `200` com o resultado da avaliação |
+| `POST /ofertas/{ofertaId}/utilidade` | `{"nota":4}`, inteiro de 1 a 5 | `204` |
+
+As consultas são somente leitura. O comando contextual verifica sinais autorizados e as regras de oferta do backend. O pedido explícito escolhe uma técnica publicada para o perfil. Abrir o detalhe permite ler a lição. Registrar o passo `TEORIA` inicia a oferta.
+
+## Respostas e privacidade
+
+O catálogo expõe `codigoTecnica` e `titulo`. O resumo da oferta inclui `ofertaId`, `estado` e `tentativasRestantes`. Os estados são `OFERECIDA`, `INICIADA`, `CONCLUIDA`, `DISPENSADA` e `EXPIRADA`. O detalhe inclui o conteúdo dos quatro passos, `passosVistos`, `duracaoAlvoSegundos`, a origem `CURADA` ou `GERADA` e o trecho de política autorizado quando disponível.
+
+O desafio usa uma chave de idempotência de até 128 caracteres por tentativa, dentro da oferta. Reenvios com a mesma chave devolvem a avaliação já registrada sem gastar outra tentativa. Uma nova tentativa usa outra chave. O texto precisa ter conteúdo e aceita até 50 mil caracteres. No BFF, o corpo JSON completo tem limite de 64 KiB. Use somente dados fictícios nas respostas. O banco guarda um resumo criptográfico da chave de idempotência.
+
+A avaliação devolve `resultado` (`APROVADO` ou `NAO_APROVADO`), `criteriosAtendidos`, `criteriosNaoAtendidos`, `feedback` e `tentativasRestantes`. O backend avalia o texto em memória. A persistência guarda o resultado estruturado, e a API pública mantém a rubrica e a resposta submetida fora dos DTOs. [ADR-007](../architecture/adr/ADR-007-privacidade-dados-ia.md)
+
+## Persistência
+
+O Flyway cria o catálogo e o corpus na V38 e as lições, ofertas, passos, avaliações e notas na V39. Cada publicação aponta para uma versão da técnica e sua rubrica. Ao publicar uma nova versão da técnica, a carga desativa a versão anterior no catálogo e preserva suas lições e ofertas para leitura e avaliação. `CURADA` identifica a lição revisada. `GERADA` requer modelo, identificador de rastreabilidade e instante de geração.
+
+## Erros
+
+| HTTP | Backend |
+| --- | --- |
+| `400` | `APRENDIZADO_INVALIDO` para dados da operação inválidos |
+| `401` | Bearer ausente ou inválido |
+| `403` | Papel ou empresa fora do escopo. A aplicação usa `ACESSO_NEGADO` para a negativa de escopo |
+| `404` | `RECURSO_NAO_ENCONTRADO` para recurso indisponível no escopo autenticado, inclusive oferta de outro colaborador |
+| `409` | `SUBMISSAO_NAO_PERMITIDA` quando a ação é incompatível com o estado da oferta |
+| `500` | `ERRO_INTERNO` para falha de gravação inesperada. A transação preserva a tentativa para reenvio. |
+
+## Homologação da jornada
+
+A [fixture da SUI-392](../../scripts/environment/seed-aprendizado-demo.sql) prepara uma conta, uma lição curada de teste e uma ocorrência sintética. Use um banco temporário `sui392_app` ou `sui392_app_final`, com as migrations aplicadas e a conta exclusiva de bootstrap indicada no script. Essa massa é destinada à homologação.
+
+Com o frontend, o BFF e o backend apontados para esse ambiente, execute `npm run test:e2e -- aprendizado` a partir de `frontend`. Informe `E2E_BASE_URL`, `SUI392_TEST_EMAIL`, `SUI392_TEST_PASSWORD`, `SUI392_TEST_LESSON_TITLE` e `SUI392_TEST_CHALLENGE_EXAMPLE` no ambiente. O cenário percorre a oferta contextual, as quatro etapas, uma reprovação, uma aprovação e a nota de utilidade.
+
+Os erros da aplicação seguem Problem Detail. O BFF devolve `{code, message}` com mensagens próprias e códigos HTTP correspondentes. As respostas de erro seguem o contrato de autenticação e a lista fechada de operações já aplicada pelo BFF.

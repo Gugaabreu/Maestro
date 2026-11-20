@@ -14,6 +14,7 @@ vi.mock('../pages/admin/ImportsPage', () => ({ ImportsPage: () => <h1>Importaç�
 vi.mock('../pages/admin/CompaniesPage', () => ({ CompaniesPage: () => <h1>Empresas da plataforma</h1> }));
 vi.mock('../pages/manager/ManagerDashboard', () => ({ ManagerDashboard: () => <h1>Dashboard do gestor</h1> }));
 vi.mock('../pages/collaborator/CollaboratorDashboard', () => ({ CollaboratorDashboard: () => <h1>Dashboard do colaborador</h1> }));
+vi.mock('../pages/collaborator/CollaboratorLearning', () => ({ CollaboratorLearning: () => <h1>Praticar com o Maestro</h1> }));
 
 function user(role: AuthenticatedUser['role'], accessRole?: AuthenticatedUser['accessRole']): AuthenticatedUser {
   return {
@@ -52,6 +53,19 @@ describe('AppRoutes', () => {
     renderRoutes('/admin/pessoas');
     expect(await screen.findByRole('heading', { name: 'Dashboard do colaborador' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Pessoas e acessos' })).not.toBeInTheDocument();
+  });
+
+  it('permite a jornada de prática ao colaborador autenticado', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('COLLABORATOR') });
+    renderRoutes('/colaborador/aprendizado');
+    expect(await screen.findByRole('heading', { name: 'Praticar com o Maestro' })).toBeInTheDocument();
+  });
+
+  it('redireciona o gestor que abre a rota de prática do colaborador', async () => {
+    useAuthStore.setState({ token: 'token-valido', user: user('MANAGER') });
+    renderRoutes('/colaborador/aprendizado');
+    expect(await screen.findByRole('heading', { name: 'Dashboard do gestor' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Praticar com o Maestro' })).not.toBeInTheDocument();
   });
 
   it('permite a gestão de empresas somente ao administrador global', async () => {

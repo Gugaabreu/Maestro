@@ -88,6 +88,23 @@ public class AlertasFinOpsJdbcService implements AlertasFinOpsUseCase {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean existeBloqueioDeRiscoProprio(
+            String empresaId, String usuarioId, Instant inicioInclusivo, Instant fimExclusivo
+    ) {
+        var parametros = new MapSqlParameterSource()
+                .addValue("empresa", empresaId).addValue("usuario", usuarioId)
+                .addValue("inicio", Timestamp.from(inicioInclusivo)).addValue("fim", Timestamp.from(fimExclusivo));
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM ai_governance_alerts
+                    WHERE company_id = :empresa AND user_id = :usuario AND category = 'RISCO_BLOQUEADO'
+                      AND occurred_at >= :inicio AND occurred_at < :fim
+                )
+                """, parametros, Boolean.class));
+    }
+
+    @Override
     @Transactional
     public Alerta alterarEstado(String empresaId, String departamentoId, UUID alertaId,
                                 String usuarioId, AlteracaoEstado alteracao) {
