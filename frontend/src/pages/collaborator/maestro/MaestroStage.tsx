@@ -2,8 +2,7 @@ import type { ReactNode } from 'react';
 import type { AiUsageInference } from '../../../services/aiProfiles';
 import type { HourlyTokens } from '../../../services/collaboratorHourlyTokens';
 import type { summarizeTools } from '../CollaboratorProfileCharts';
-import { FluteMascot } from './FluteMascot';
-import { InstrumentIllustration } from './InstrumentIllustration';
+import { InstrumentMascot, InstrumentMascotThumb } from './InstrumentMascot';
 import { axisLabels, instrumentOrder, instruments, neighbours, type Instrument } from './instruments';
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
@@ -42,7 +41,7 @@ function Hero({ greeting, title, instrument, children }: {
     </div>
     {instrument && <figure className="maestro-spotlight" aria-hidden="true">
       <div className="maestro-beam" />
-      {instrument.id === 'BL' ? <FluteMascot /> : <InstrumentIllustration id={instrument.id} className="maestro-instrument" />}
+      <InstrumentMascot id={instrument.id} />
       <div className="maestro-floor" />
     </figure>}
   </div>;
@@ -76,13 +75,13 @@ function AxisSlider({ left, right, side, detail, value, boundary, distance }: {
       <span className={side === 'left' ? 'font-semibold' : 'maestro-muted'}>{left}</span>
       <span className={side === 'right' ? 'font-semibold' : 'maestro-muted'}>{right}</span>
     </div>
-    <div className="maestro-track" role="img" aria-label={label}>
+    <div className="maestro-track" role="img" aria-label={label} tabIndex={0} title={detail}>
       {precise && <span className="maestro-boundary" aria-hidden="true" />}
       <span className="maestro-knob" style={{ left: `${position}%` }} />
     </div>
-    {precise && <p className="maestro-boundary-label" aria-hidden="true" />}
-    <p className="maestro-muted mt-1.5 text-xs">{detail}</p>
-    {distance && <p className="mt-0.5 text-xs">{distance}</p>}
+    <div className="maestro-axis-info" aria-live="polite">
+      {distance && <p className="mt-0.5 text-xs">{distance}</p>}
+    </div>
   </div>;
 }
 
@@ -139,7 +138,7 @@ function Orchestra({ tools }: { tools: Tools }) {
 
 function InstrumentCard({ instrument, label }: { instrument: Instrument; label?: string }) {
   return <li className="maestro-mini">
-    <InstrumentIllustration id={instrument.id} className="h-14 w-14" />
+    <InstrumentMascotThumb id={instrument.id} className="h-16 w-16" />
     <span className="text-sm font-semibold">{instrument.name}</span>
     {label && <span className="maestro-muted text-xs">{label}</span>}
   </li>;
@@ -176,6 +175,10 @@ export function ProfileStage({ firstName, profile, instrument, hours, lastDay, t
           distance={daysDistance(activeDays, profile.active_days_3m_boundary)}
           detail={activeDays == null ? 'Dias com uso indisponíveis.'
             : `${number.format(activeDays)} ${activeDays === 1 ? 'dia' : 'dias'} com uso nos três meses da janela`} />
+        <ul className="maestro-axis-legend" aria-label="Significado das letras dos indicadores">
+          <li><strong>(E) Extenso</strong>: pedidos mais longos · <strong>Breve (B)</strong>: pedidos mais curtos.</li>
+          <li><strong>(R) Ritmado</strong>: uso em mais dias · <strong>Livre (L)</strong>: uso em menos dias.</li>
+        </ul>
         <p className="maestro-muted mt-4 text-center text-xs">Nenhum lado é melhor: são só jeitos diferentes de tocar.
           {' '}O lado é definido em relação às pessoas da sua empresa no mesmo período.</p>
       </section>
