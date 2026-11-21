@@ -1,8 +1,8 @@
 # Corpus curado do microlearning — especificação de conteúdo e formato
 
 > **Task:** SUI-390 (Sprint 5)
-> **Versão:** 1.1
-> **Status:** Rascunhos no repositório, aguardando autoria e revisão humanas para publicação
+> **Versão:** 1.2
+> **Status:** Carga parcial preparada com três lições revisadas. Dez lições aguardam revisão.
 > **Data:** 19/11/2026
 > **Autor:** Rodrigo Neiland (Tech Lead) com apoio de IA
 > **Depende de:** [SUI-389](https://icarodias1978-1786100621291.atlassian.net/browse/SUI-389) · **Alimenta:** SUI-391, SUI-392
@@ -185,10 +185,10 @@ A verificação 8 aplica os mesmos padrões do tipo `AUSENCIA_DE_PADRAO` ao cont
 - Saída determinística: mesma entrada produz byte a byte o mesmo SQL, para que o diff do PR mostre só o que mudou de conteúdo.
 - O SQL gerado é **commitado**, não gerado no build. A migration é artefato versionado como qualquer outra.
 - O gerador não inventa nada: campo ausente no YAML é erro, nunca valor padrão silencioso.
-- O plano da SUI-392 reserva a V41 para o seed. Confirme a versão Flyway disponível no momento da publicação. O SQL mantém o histórico, ativa a versão publicada da técnica e cria a variante `CURADA` por perfil elegível.
+- A V41 contém a primeira carga revisada. Use uma nova migration para lotes posteriores após a revisão. O SQL mantém o histórico, ativa a versão publicada da técnica e cria a variante `CURADA` por perfil elegível.
 - A geração registra fonte, revisão, versão autoral e gatilho previsto em `METADADOS_CORPUS`. O antes e depois sintético fica em `MOLDE_PRATICA`. As lições `CURADA` carregam as quatro etapas para cada perfil elegível.
 - Uma lição `PEDIDO` fica sem linha em `learning_trigger_rules`, conforme a V40. O seed só efetiva o gatilho automático da `ML-P01`, que o backend da SUI-392 já entende. Os demais gatilhos ficam no YAML até a integração autorizada em seus próprios cards.
-- Antes de incorporar a V41 à pilha de homologação, alinhe a fixture isolada da SUI-392 ao catálogo publicado. Ela ainda cria sua própria versão ativa de `ML-P01` e a V40 impede duas versões ativas do mesmo código.
+- A fixture isolada da SUI-392 desativa a `ML-P01` ativa dentro do banco descartável antes de inserir sua variante sintética. Isso permite repetir o roteiro com o catálogo publicado já carregado. Para homologar o conteúdo curado, use a variante publicada num cenário próprio.
 
 ### 6.1 Validação e publicação
 
@@ -214,7 +214,25 @@ A versão no exemplo é ilustrativa. Revise o SQL antes de adicionar a migration
 
 Em 21/11/2026, na candidata local sobre `c58d84e9`, os 13 rascunhos passaram pelo validador. A avaliação Java da `ML-I02` aprovou os seis critérios na resposta de referência e reprovou a conclusão sem evidência. A CLI bloqueou a publicação do YAML pendente e deixou o caminho de saída vazio.
 
-Com metadados de revisão fictícios restritos à fixture, o PostgreSQL 16 confirmou 13 técnicas ativas, 21 variantes ativas, uma regra de ocorrência da `ML-P01` e a preservação da primeira versão da `ML-I02` após a publicação da segunda. O SQL também foi exercitado no H2 2.4.240. As revisões reais seguem pendentes por lição.
+Com metadados de revisão fictícios restritos à fixture, o PostgreSQL 16 confirmou 13 técnicas ativas, 21 variantes ativas, uma regra de ocorrência da `ML-P01` e a preservação da primeira versão da `ML-I02` após a publicação da segunda. O SQL também foi exercitado no H2 2.4.240. Essa validação técnica antecedeu o registro das primeiras revisões humanas.
+
+### 6.3 Primeiro lote revisado
+
+A `V41__learning_seed_corpus.sql` usa a versão `2026-11-21.1` com a seleção `ML-I02`, `ML-P01` e `ML-P04`. Os YAMLs registram revisão de Gustavo Abreu em 21/11/2026. A migration cria quatro variantes curadas: a `ML-I02` para admin da empresa, a `ML-P01` para colaborador e gestor, e a `ML-P04` para colaborador.
+
+Para conferir byte a byte a V41, execute na raiz do repositório:
+
+```powershell
+python scripts/aprendizado/gerar_seed_corpus.py --versao-corpus 2026-11-21.1 --licao ML-I02 --licao ML-P01 --licao ML-P04 --saida backend/src/main/resources/db/migration/V41__learning_seed_corpus.sql
+```
+
+Em PostgreSQL descartável com o esquema na V40 e uma variante sintética de `ML-P01` ativa, o SQL desativou a técnica anterior, preservou sua lição e instalou três técnicas ativas e quatro variantes da nova versão.
+
+O lote usa a regra de ocorrência da `ML-P01` suportada pelo backend. A disponibilidade das variantes por perfil nas telas depende dos respectivos fluxos de oferta. Para a `ML-I02`, a integração de alerta e mascote segue na SUI-405 e na SUI-403.
+
+As dez lições restantes continuam em revisão. Entre as priorizadas para 24/11, `ML-P02`, `ML-P03` e `ML-G01` aguardam aprovação. A publicação completa da SUI-390 exige a revisão do restante do corpus.
+
+A validação desta candidata passou com 11 testes do gerador, 1.019 testes regulares e 18 testes de integração em PostgreSQL pelo comando `mvn -Ppostgres-integration -Dit.test=PostgreSqlSchemaIT clean verify`. JaCoCo registrou 93,59% de linhas, 90,77% de branches e complexidade máxima 10.
 
 ## 7. Fontes aceitas
 
@@ -278,3 +296,4 @@ Já aplicadas na versão 1.5 da especificação:
 | --- | --- | --- | --- | --- |
 | 19/11/2026 | 1.0 | Rodrigo Neiland com apoio de IA | Pendente | Especificação proposta |
 | 21/11/2026 | 1.1 | Minutas assistidas por IA | Pendente por lição | Corpus em YAML e instruções de validação e publicação |
+| 21/11/2026 | 1.2 | Equipe Maestro | Gustavo Abreu, nas três lições da V41 | Primeiro lote revisado preparado |

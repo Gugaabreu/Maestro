@@ -19,6 +19,9 @@ class PublicacaoCorpusTests(unittest.TestCase):
         self.addCleanup(temporario.cleanup)
         self.diretorio = Path(temporario.name)
         self.licao = yaml.safe_load((CORPUS / "ML-I02.yaml").read_text(encoding="utf-8"))
+        self.licao["revisao"] = {
+            "autor": None, "revisor": None, "data": None, "aprovada": False,
+        }
 
     def salvar(self, licao, diretorio=None):
         destino = diretorio or self.diretorio
