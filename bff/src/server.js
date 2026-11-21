@@ -22,6 +22,26 @@ import {
   MetricsApiResponseError,
 } from './infrastructure/metricsApiClient.js';
 
+import { createLearningApiClient, learningFailure } from './infrastructure/learningApiClient.js';
+
+const LEARNING_PATH = '/api/bff/aprendizado';
+const OFFER_ID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+const LEARNING_OPERATIONS = [
+  { path: /^\/ofertas$/, method: 'GET', acceptsScreen: true },
+  { path: /^\/ofertas\/contextuais$/, method: 'POST', field: 'tela' },
+  { path: /^\/ofertas\/pedidos$/, method: 'POST', field: 'codigoTecnica' },
+  { path: new RegExp('^/ofertas/' + OFFER_ID + '$'), method: 'GET' },
+  { path: new RegExp('^/ofertas/' + OFFER_ID + '/passos/(TEORIA|CONCEITO|PRATICA|DESAFIO)$'), method: 'POST' },
+  { path: new RegExp('^/ofertas/' + OFFER_ID + '/dispensa$'), method: 'POST' },
+  {
+    path: new RegExp('^/ofertas/' + OFFER_ID + '/desafio$'),
+    method: 'POST',
+    field: 'texto',
+    forwardIdempotencyKey: true,
+  },
+  { path: new RegExp('^/ofertas/' + OFFER_ID + '/utilidade$'), method: 'POST', field: 'nota' },
+];
+
 const DASHBOARD_PATHS = [
   '/api/bff/dashboards/collaborator',
   '/api/bff/dashboards/manager',
@@ -46,7 +66,35 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-export function createRequestHandler({ metricsApi, organizationApi: organizationApiOverride, now } = {}) {
+async function requestLearningOperation(requestLearning, request, requestUrl) {
+  const path = requestUrl.pathname.slice(LEARNING_PATH.length);
+  const operation = LEARNING_OPERATIONS.find((candidate) => candidate.path.test(path));
+  if (!operation) return learningFailure(404);
+  if (request.method !== operation.method) return learningFailure(405);
+
+  const authorization = request.headers.authorization;
+  if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) return learningFailure(401);
+
+  const searchParams = requestUrl.searchParams;
+  const screens = searchParams.getAll('tela');
+  const queryAllowed = operation.acceptsScreen && searchParams.size === screens.length && screens.length <= 1;
+  if (searchParams.size && !queryAllowed) return learningFailure(400, 'Filtro não permitido.');
+
+  const body = operation.field ? await readJsonBody(request) : undefined;
+  if (operation.field && (!body || typeof body !== 'object' || Array.isArray(body)
+    || !Object.hasOwn(body, operation.field) || Object.keys(body).length !== 1)) {
+    return learningFailure(400, 'Envie os dados em formato JSON.');
+  }
+
+  return requestLearning({
+    path, method: operation.method, searchParams, authorization, body,
+    idempotencyKey: operation.forwardIdempotencyKey ? request.headers['idempotency-key'] : undefined,
+  });
+}
+
+export function createRequestHandler({
+  metricsApi, organizationApi: organizationApiOverride, learningApi: learningApiOverride, now,
+} = {}) {
   const dashboardNow = now ?? createDashboardClock(process.env.BFF_DASHBOARD_REFERENCE_DATE);
   const apiClient = metricsApi ?? createMetricsApiClient({
     baseUrl: process.env.METRICS_API_BASE_URL,
@@ -98,12 +146,33 @@ export function createRequestHandler({ metricsApi, organizationApi: organization
   });
   const manageCompanies = createManageCompanies(organizationApi);
   const manageAdminOrganization = createManageAdminOrganization(organizationApi);
+  const learningApi = learningApiOverride ?? createLearningApiClient({
+    baseUrl: process.env.BACKEND_API_BASE_URL ?? 'http://localhost:8080',
+  });
 
   return async (request, response) => {
     const requestUrl = new URL(request.url ?? '/', 'http://bff.local');
 
     if (request.method === 'GET' && requestUrl.pathname === '/health') {
       sendJson(response, 200, { status: 'UP' });
+      return;
+    }
+
+    if (requestUrl.pathname === LEARNING_PATH || requestUrl.pathname.startsWith(LEARNING_PATH + '/')) {
+      let result;
+      try {
+        result = await requestLearningOperation(learningApi, request, requestUrl);
+      } catch (error) {
+        result = error instanceof RequestBodyError
+          ? learningFailure(error.status, error.message)
+          : learningFailure(502);
+      }
+      if (result.status === 204) {
+        response.writeHead(204, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        response.end();
+      } else {
+        sendJson(response, result.status, result.body);
+      }
       return;
     }
 

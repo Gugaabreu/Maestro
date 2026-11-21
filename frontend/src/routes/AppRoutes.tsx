@@ -18,6 +18,7 @@ import { PeopleAccessPage } from '../pages/admin/PeopleAccessPage';
 import { ProcessOpportunitiesPage } from '../pages/admin/ProcessOpportunitiesPage';
 import { CompaniesPage } from '../pages/admin/CompaniesPage';
 import { CollaboratorDashboard } from '../pages/collaborator/CollaboratorDashboard';
+import { CollaboratorLearning } from '../pages/collaborator/CollaboratorLearning';
 import { CollaboratorUsageDetails } from '../pages/collaborator/CollaboratorUsageDetails';
 import { CollaboratorUsageProfile } from '../pages/collaborator/CollaboratorUsageProfile';
 import { ManagerDashboard } from '../pages/manager/ManagerDashboard';
@@ -80,6 +81,10 @@ export function AppRoutes() {
       <Route
         path="/colaborador/dashboard"
         element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorDashboard /></RoleRoute>}
+      />
+      <Route
+        path="/colaborador/aprendizado"
+        element={<RoleRoute allowedRoles={['COLLABORATOR']}><CollaboratorLearning /></RoleRoute>}
       />
       <Route
         path="/colaborador/detalhes-de-uso"

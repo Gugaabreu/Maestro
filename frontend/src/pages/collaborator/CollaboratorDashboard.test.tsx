@@ -33,6 +33,7 @@ describe('CollaboratorDashboard', () => {
   it('monta o perfil somente com MET-01, MET-03 e MET-04 e sem avaliação pessoal', async () => {
     render(<CollaboratorDashboard />);
     expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Praticar com o Maestro' })).toHaveAttribute('href', '/colaborador/aprendizado');
     const painel = await indicadores();
     expect(painel.getByText('Chamadas de IA')).toBeInTheDocument();
     expect(painel.getByText('284')).toBeInTheDocument();
