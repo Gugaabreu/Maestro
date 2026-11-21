@@ -231,25 +231,45 @@ const SUPPRESSED_PROFILE_SAMPLE = 'INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBU
 const PUBLISHED_PROFILE_SAMPLE = 'OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION';
 const PROFILE_GROUP_FIELDS = ['profile_id', 'profile_name', 'eligible_count', 'profile_count', 'profile_share'];
 const PROFILE_FEATURE_FIELDS = ['tokens_per_request_3m', 'distinct_tools_3m', 'success_rate_3m'];
+const AXES_PROFILE_FEATURE_FIELDS = ['tokens_per_request_3m', 'active_days_3m'];
+const ALL_PROFILE_FEATURE_FIELDS = ['tokens_per_request_3m', 'distinct_tools_3m', 'success_rate_3m', 'active_days_3m'];
+const KMEANS_PROFILE_IDS = ['P01', 'P02'];
+const AXES_PROFILE_IDS = ['BL', 'BR', 'EL', 'ER'];
+const PROFILE_IDS = [...KMEANS_PROFILE_IDS, ...AXES_PROFILE_IDS];
+// Os campos da geracao por eixos entram apenas quando o backend os envia, para
+// que uma resposta da geracao anterior continue valida sem alteracao.
+// Fronteiras: cortes da empresa no período, na escala de cada eixo. São números agregados,
+// nunca de outra pessoa, e só existem para quem recebeu um perfil por eixos.
+const PROFILE_BOUNDARY_FIELDS = ['tokens_per_request_3m_boundary', 'active_days_3m_boundary'];
+const OPTIONAL_PROFILE_FIELDS = ['profile_instrument', 'active_days_3m', ...PROFILE_BOUNDARY_FIELDS];
 const SYNTHETIC_PROFILE_SCOPE = 'SYNTHETIC_DEMONSTRATION_ONLY';
 
 function projectProfileInference(inference) {
   if (inference === null) return null;
+  const opcionais = OPTIONAL_PROFILE_FIELDS.filter((field) => field in inference);
   const result = selectProfileFields(inference, [
     'model_version', 'release_scope', 'profile_status', 'usage_evidence_band', 'profile_id', 'profile_name',
-    ...PROFILE_FEATURE_FIELDS,
+    ...PROFILE_FEATURE_FIELDS, ...opcionais,
   ]);
   if (result.release_scope !== SYNTHETIC_PROFILE_SCOPE || typeof result.model_version !== 'string') {
     throw new TypeError('Versão ou escopo de perfil incompatível.');
   }
   if (result.profile_status === 'ELIGIBLE') {
-    if (!['P01', 'P02'].includes(result.profile_id) || typeof result.profile_name !== 'string'
-      || !PROFILE_FEATURE_FIELDS.every((field) => Number.isFinite(result[field]) && result[field] >= 0)
-      || !Number.isSafeInteger(result.distinct_tools_3m) || result.success_rate_3m > 1) {
+    const usadas = AXES_PROFILE_IDS.includes(result.profile_id)
+      ? AXES_PROFILE_FEATURE_FIELDS : PROFILE_FEATURE_FIELDS;
+    const naoUsadas = ALL_PROFILE_FEATURE_FIELDS.filter((field) => !usadas.includes(field));
+    if (!PROFILE_IDS.includes(result.profile_id) || typeof result.profile_name !== 'string'
+      || !usadas.every((field) => Number.isFinite(result[field]) && result[field] >= 0)
+      || !naoUsadas.every((field) => result[field] === null || result[field] === undefined)
+      || (usadas.includes('distinct_tools_3m') && !Number.isSafeInteger(result.distinct_tools_3m))
+      || (usadas.includes('success_rate_3m') && result.success_rate_3m > 1)
+      || !PROFILE_BOUNDARY_FIELDS.every((field) => result[field] === undefined || result[field] === null
+        || (AXES_PROFILE_IDS.includes(result.profile_id) && Number.isFinite(result[field]) && result[field] >= 0))) {
       throw new TypeError('Características do perfil incompatíveis.');
     }
   } else if (!['NO_OBSERVED_USAGE', 'INSUFFICIENT_HISTORY', 'EMPLOYMENT_STATUS_UNDATED'].includes(result.profile_status)
-    || !['profile_id', 'profile_name', ...PROFILE_FEATURE_FIELDS].every((field) => result[field] === null)) {
+    || !['profile_id', 'profile_name', ...PROFILE_FEATURE_FIELDS].every((field) => result[field] === null)
+    || !PROFILE_BOUNDARY_FIELDS.every((field) => result[field] === undefined || result[field] === null)) {
     throw new TypeError('Perfil atribuído sem elegibilidade.');
   }
   return result;
@@ -264,10 +284,13 @@ function projectProfileDistribution(distribution) {
     return groups;
   }
   const total = groups[0]?.eligible_count;
-  if (groups.length !== 2 || !Number.isSafeInteger(total) || total < 30
-    || new Set(groups.map((group) => group.profile_id)).size !== 2
+  const ids = groups.map((group) => group.profile_id);
+  const geracao = ids.length > 0 && ids.every((id) => AXES_PROFILE_IDS.includes(id)) ? AXES_PROFILE_IDS
+    : ids.length > 0 && ids.every((id) => KMEANS_PROFILE_IDS.includes(id)) ? KMEANS_PROFILE_IDS : [];
+  if (groups.length !== geracao.length || !Number.isSafeInteger(total) || total < 30
+    || new Set(ids).size !== geracao.length
     || !groups.every((group) => group.sample_decision === PUBLISHED_PROFILE_SAMPLE
-      && ['P01', 'P02'].includes(group.profile_id) && typeof group.profile_name === 'string'
+      && geracao.includes(group.profile_id) && typeof group.profile_name === 'string'
       && group.eligible_count === total && Number.isSafeInteger(group.profile_count) && group.profile_count >= 0
       && Number.isFinite(group.profile_share) && group.profile_share >= 0 && group.profile_share <= 1)
     || groups.reduce((sum, group) => sum + group.profile_count, 0) !== total) {
@@ -282,8 +305,12 @@ function projectProfileMajority(majority) {
     'status', 'profile_id', 'profile_name', 'profile_share', 'profile_count', 'eligible_count', 'rule_id', 'action', 'rationale',
   ]);
   if (result.status === 'DISPONIVEL') {
-    if (!['P01', 'P02'].includes(result.profile_id) || typeof result.profile_name !== 'string'
-      || !Number.isFinite(result.profile_share) || result.profile_share <= 0.5 || result.profile_share > 1
+    // O perfil predominante entre N perfis precisa passar de 1/N: com dois isso
+    // e mais de metade, com quatro e mais de um quarto. Abaixo disso seria empate.
+    const minimo = 1 / (AXES_PROFILE_IDS.includes(result.profile_id)
+      ? AXES_PROFILE_IDS.length : KMEANS_PROFILE_IDS.length);
+    if (!PROFILE_IDS.includes(result.profile_id) || typeof result.profile_name !== 'string'
+      || !Number.isFinite(result.profile_share) || result.profile_share <= minimo || result.profile_share > 1
       || !Number.isSafeInteger(result.profile_count) || !Number.isSafeInteger(result.eligible_count)
       || result.profile_count < 1 || result.eligible_count < result.profile_count
       || result.rule_id !== 'REVISAR_USO_EQUIPE'

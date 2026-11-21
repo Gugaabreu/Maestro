@@ -1,0 +1,62 @@
+[
+  {
+    "development_size": 127,
+    "instrument": "Flauta",
+    "interpretation": "Descreve como a pessoa usa IA em relação à própria empresa; não mede competência, produtividade nem qualidade.",
+    "name": "pedidos mais curtos; uso concentrado em menos dias",
+    "observed_medians": {
+      "active_days_3m": 21.0,
+      "tokens_per_request_3m": 504.5242047026279
+    },
+    "profile_id": "BL",
+    "reference_medians": {
+      "active_days_3m": 36.0,
+      "tokens_per_request_3m": 1213.6231155778894
+    }
+  },
+  {
+    "development_size": 226,
+    "instrument": "Violino",
+    "interpretation": "Descreve como a pessoa usa IA em relação à própria empresa; não mede competência, produtividade nem qualidade.",
+    "name": "pedidos mais curtos; uso distribuído em mais dias",
+    "observed_medians": {
+      "active_days_3m": 63.0,
+      "tokens_per_request_3m": 470.0803474963117
+    },
+    "profile_id": "BR",
+    "reference_medians": {
+      "active_days_3m": 36.0,
+      "tokens_per_request_3m": 1213.6231155778894
+    }
+  },
+  {
+    "development_size": 148,
+    "instrument": "Harpa",
+    "interpretation": "Descreve como a pessoa usa IA em relação à própria empresa; não mede competência, produtividade nem qualidade.",
+    "name": "pedidos mais longos; uso concentrado em menos dias",
+    "observed_medians": {
+      "active_days_3m": 12.0,
+      "tokens_per_request_3m": 1560.5887640449437
+    },
+    "profile_id": "EL",
+    "reference_medians": {
+      "active_days_3m": 36.0,
+      "tokens_per_request_3m": 1213.6231155778894
+    }
+  },
+  {
+    "development_size": 212,
+    "instrument": "Violoncelo",
+    "interpretation": "Descreve como a pessoa usa IA em relação à própria empresa; não mede competência, produtividade nem qualidade.",
+    "name": "pedidos mais longos; uso distribuído em mais dias",
+    "observed_medians": {
+      "active_days_3m": 52.5,
+      "tokens_per_request_3m": 1382.9290787800255
+    },
+    "profile_id": "ER",
+    "reference_medians": {
+      "active_days_3m": 36.0,
+      "tokens_per_request_3m": 1213.6231155778894
+    }
+  }
+]
