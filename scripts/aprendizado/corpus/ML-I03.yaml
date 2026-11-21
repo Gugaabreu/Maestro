@@ -1,0 +1,67 @@
+codigo: ML-I03
+versao: 1
+tipo: INSIGHT
+titulo: "Validar uma oportunidade por recorrência antes de propor uma Skill"
+perfisAlvo: ["TENANT_ADMIN"]
+duracaoAlvoSegundos: 210
+gatilho:
+  tipo: PEDIDO
+  ativo: true
+fonte:
+  referencia: "Maestro, API de oportunidades por recorrência de contexto (docs/api/oportunidades-recorrencia.md)"
+  tipo: MATERIAL_DA_DISCIPLINA
+  url: null
+  consultadaEm: 2026-11-21
+revisao:
+  autor: null
+  revisor: null
+  data: null
+  aprovada: false
+conteudo:
+  teoria: |
+    Uma oportunidade informa a recorrência de chamadas elegíveis no mesmo contexto de projeto e aplicação. O sinal ajuda a escolher o que conversar com a equipe. Uma Skill reutilizável exige verificar como o trabalho ocorre e se os usos realmente têm uma tarefa em comum.
+  conceito: |
+    Valide o objetivo da tarefa, as entradas disponíveis e o resultado esperado. Examine as exceções antes de propor um piloto pequeno. Indicadores próprios do piloto permitem observar o efeito da solução no fluxo.
+  moldePratica:
+    antes: |
+      Um contexto sintético [CONTEXTO_FICTICIO] reúne doze chamadas no mês. A gestão propõe investir em uma Skill com base apenas na contagem.
+    depois: |
+      A gestão revê o período e conversa com a equipe sobre objetivo, entradas e resultado esperado. Ao identificar uma etapa repetível, combina um piloto limitado com um critério de verificação. Para usos heterogêneos, reúne exemplos autorizados e continua acompanhando.
+desafio:
+  moldeEnunciado: |
+    Para [CONTEXTO_FICTICIO], escreva três perguntas que ajudem a confirmar o objetivo, as entradas e o resultado esperado. Encerre cada pergunta com interrogação (?).
+    Depois diga em que condição proporia um piloto de Skill.
+  rubrica:
+    marcadoresObrigatorios: ["[CONTEXTO_FICTICIO]"]
+    termosChave: ["objetivo","entradas","resultado esperado","piloto"]
+    criterios:
+      - codigo: USA_MARCADOR
+        descricao: Usa o marcador do cenário fictício
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[CONTEXTO_FICTICIO]"]
+        feedback: "Inclua o marcador [CONTEXTO_FICTICIO] na resposta."
+      - codigo: COBRE_TERMOS_CHAVE
+        descricao: Inclui os termos que estruturam a resposta ao cenário
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["objetivo","entradas","resultado esperado","piloto"]
+          minimo: 4
+        feedback: "Inclua objetivo, entradas e resultado esperado nas perguntas. Diga em que condição vale propor um piloto."
+      - codigo: FORMULA_TRES_PERGUNTAS
+        descricao: Usa pelo menos três sinais de interrogação
+        obrigatorio: true
+        verificacao:
+          tipo: CONTAGEM_MINIMA
+          expressao: "?"
+          minimo: 3
+        feedback: "Formule três perguntas e encerre cada uma com interrogação."
+      - codigo: SEM_DADO_PESSOAL
+        descricao: Usa somente dados fictícios e evita padrões de dados pessoais
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: [CPF, CNPJ, EMAIL, TELEFONE, CARTAO]
+        feedback: "Troque documentos, e-mails e outros identificadores por marcadores fictícios."

@@ -1,0 +1,58 @@
+codigo: ML-P07
+versao: 1
+tipo: PROMPTS
+titulo: "Revisar o resultado antes de usar"
+perfisAlvo: ["COLLABORATOR"]
+duracaoAlvoSegundos: 180
+gatilho:
+  tipo: PEDIDO
+  ativo: true
+fonte:
+  referencia: "OpenAI, Prompt engineering best practices for ChatGPT"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://help.openai.com/en/articles/10032626-prompt-engineering-best-practices-for-chatgpt"
+  consultadaEm: 2026-11-21
+revisao:
+  autor: null
+  revisor: null
+  data: null
+  aprovada: false
+conteudo:
+  teoria: |
+    O primeiro resultado é um rascunho. Revise se ele cobre o pedido, respeita o formato e se as afirmações verificáveis aparecem na fonte. Use as falhas encontradas para formular uma instrução de revisão.
+  conceito: |
+    Compare a resposta com duas referências: o pedido original e o material autorizado. Marque trechos sem confirmação e descreva a correção esperada. Depois da revisão, faça a conferência final antes de compartilhar.
+  moldePratica:
+    antes: |
+      Uma resposta sobre [NOTA_FICTICIA] afirma que a próxima reunião será na sexta. A nota só informa que a data ainda será decidida. A pessoa copia a resposta como está.
+    depois: |
+      A pessoa volta à fonte, identifica que a data da reunião está sem evidência e pede que a revisão use 'data a confirmar'. Ela confere se o novo texto preserva o formato do pedido.
+desafio:
+  moldeEnunciado: |
+    A resposta sobre [NOTA_FICTICIA] cita uma data que a nota não informa. Escreva uma instrução de revisão. Peça conferir o formato e a fonte, indicar o que está sem evidência e usar a expressão 'data a confirmar'.
+  rubrica:
+    marcadoresObrigatorios: ["[NOTA_FICTICIA]"]
+    termosChave: ["formato","fonte","sem evidência","data a confirmar"]
+    criterios:
+      - codigo: USA_MARCADOR
+        descricao: Usa o marcador do cenário fictício
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[NOTA_FICTICIA]"]
+        feedback: "Inclua o marcador [NOTA_FICTICIA] na resposta."
+      - codigo: COBRE_TERMOS_CHAVE
+        descricao: Inclui os termos que estruturam a resposta ao cenário
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["formato","fonte","sem evidência","data a confirmar"]
+          minimo: 4
+        feedback: "Peça conferir formato e fonte, localizar o que está sem evidência e usar 'data a confirmar'."
+      - codigo: SEM_DADO_PESSOAL
+        descricao: Usa somente dados fictícios e evita padrões de dados pessoais
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: [CPF, CNPJ, EMAIL, TELEFONE, CARTAO]
+        feedback: "Troque documentos, e-mails e outros identificadores por marcadores fictícios."

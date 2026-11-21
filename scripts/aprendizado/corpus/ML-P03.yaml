@@ -1,0 +1,84 @@
+codigo: ML-P03
+versao: 1
+tipo: PROMPTS
+titulo: "Dividir um problema complexo em etapas"
+perfisAlvo: ["COLLABORATOR","MANAGER"]
+duracaoAlvoSegundos: 210
+
+gatilho:
+  tipo: PEDIDO
+  ativo: true
+
+fonte:
+  referencia: "Google Cloud — Break down complex tasks into simpler prompts"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/prompts/break-down-prompts"
+  consultadaEm: "2026-11-21"
+
+revisao:
+  autor: null
+  revisor: null
+  data: null
+  aprovada: false
+
+conteudo:
+  teoria: |
+    Um pedido com várias decisões dificulta localizar a etapa que originou um erro. Separar as tarefas permite revisar o material intermediário e corrigir as lacunas antes que cheguem ao resultado final.
+  conceito: |
+    Decomponha o trabalho e encadeie os pedidos: use somente a saída revisada de uma etapa como entrada da seguinte. Se faltarem evidências, marque a lacuna antes de continuar.
+  moldePratica:
+    antes: |
+      Analise o [RELATORIO_FICTICIO] completo, encontre problemas e escreva um plano de ação.
+    depois: |
+      Etapa 1: extrair fatos do [RELATORIO_FICTICIO], com referência à seção de origem. Etapa 2: após revisão da lista, classificar os fatos por tema. Etapa 3: usar a classificação revisada para propor uma ação por tema e sinalizar lacunas.
+
+desafio:
+  moldeEnunciado: |
+    Escreva os pedidos para analisar [RELATORIO_FICTICIO]. Use as expressões 'Etapa 1', 'Etapa 2' e 'Etapa 3'. Indique o que vai extrair, classificar e propor. Acrescente um ponto de revisão antes de usar o resultado intermediário.
+  rubrica:
+    marcadoresObrigatorios: ["[RELATORIO_FICTICIO]"]
+    termosChave: ["extrair","classificar","propor","revisão", "Etapa 1", "Etapa 2", "Etapa 3"]
+    criterios:
+      - codigo: SEM_DADO_PESSOAL
+        descricao: "Não contém padrões de documento, e-mail, telefone ou cartão"
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: ["CPF","CNPJ","EMAIL","TELEFONE","CARTAO"]
+        feedback: |
+          Retire os dados do exemplo e use somente os marcadores fictícios.
+      - codigo: MARCADORES
+        descricao: "Inclui o marcador fictício do enunciado"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[RELATORIO_FICTICIO]"]
+        feedback: |
+          Copie [RELATORIO_FICTICIO] para sua resposta.
+      - codigo: ETAPAS
+        descricao: "Inclui os três rótulos de etapa"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["Etapa 1","Etapa 2","Etapa 3"]
+          minimo: 3
+        feedback: |
+          Identifique os três pedidos como Etapa 1, Etapa 2 e Etapa 3.
+      - codigo: OPERACOES
+        descricao: "Indica o que extrair, classificar e propor"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["extrair","classificar","propor"]
+          minimo: 3
+        feedback: |
+          Reserve uma etapa para extrair fatos, uma para classificar e outra para propor ações.
+      - codigo: REVISAO
+        descricao: "Inclui um ponto explícito de revisão"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["revisão"]
+          minimo: 1
+        feedback: |
+          Inclua uma revisão do resultado intermediário antes de seguir.

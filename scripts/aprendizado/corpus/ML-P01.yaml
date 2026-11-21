@@ -1,0 +1,75 @@
+codigo: ML-P01
+versao: 1
+tipo: PROMPTS
+titulo: "Dados fictícios e anonimização em prompts"
+perfisAlvo: ["COLLABORATOR","MANAGER"]
+duracaoAlvoSegundos: 180
+
+gatilho:
+  tipo: OCORRENCIA
+  ativo: true
+
+fonte:
+  referencia: "NIST SP 800-122 — Guide to Protecting the Confidentiality of Personally Identifiable Information (PII)"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://csrc.nist.gov/pubs/sp/800/122/final"
+  consultadaEm: "2026-11-21"
+
+revisao:
+  autor: null
+  revisor: null
+  data: null
+  aprovada: false
+
+conteudo:
+  teoria: |
+    Antes de usar IA, confira a política da empresa e envie apenas a informação necessária a uma tarefa autorizada. Nomes, contatos e números de documentos podem identificar pessoas, inclusive quando combinados com outros detalhes.
+  conceito: |
+    Ao praticar, substitua dados de pessoas por marcadores sintéticos e mantenha só a estrutura do pedido. Trocar o nome é insuficiente se a mensagem, o anexo ou outros detalhes ainda permitirem identificar alguém.
+  moldePratica:
+    antes: |
+      Resuma este atendimento com todos os dados do cadastro anexado.
+    depois: |
+      Resuma a solicitação de [CLIENTE_FICTICIO] a partir de um exemplo sintético. Use duas frases, omita identificadores e indique quando uma informação não estiver disponível.
+
+desafio:
+  moldeEnunciado: |
+    Reescreva o pedido em um prompt curto para resumir uma solicitação de [CLIENTE_FICTICIO]. Use o marcador e inclua as instruções 'somente dados fictícios' e 'duas frases'. Use somente o exemplo sintético e siga a política da empresa.
+  rubrica:
+    marcadoresObrigatorios: ["[CLIENTE_FICTICIO]"]
+    termosChave: ["resumir","solicitação","duas frases","somente dados fictícios"]
+    criterios:
+      - codigo: SEM_DADO_PESSOAL
+        descricao: "Não contém padrões de documento, e-mail, telefone ou cartão"
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: ["CPF","CNPJ","EMAIL","TELEFONE","CARTAO"]
+        feedback: |
+          Retire os dados do exemplo e use somente os marcadores fictícios.
+      - codigo: MARCADORES
+        descricao: "Inclui o marcador fictício do enunciado"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[CLIENTE_FICTICIO]"]
+        feedback: |
+          Copie [CLIENTE_FICTICIO] para sua resposta.
+      - codigo: TAREFA
+        descricao: "Identifica o pedido e o objeto do resumo"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["resumir","solicitação"]
+          minimo: 2
+        feedback: |
+          Peça explicitamente para resumir a solicitação.
+      - codigo: LIMITES
+        descricao: "Inclui a regra de dados fictícios e o tamanho da resposta"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["somente dados fictícios","duas frases"]
+          minimo: 2
+        feedback: |
+          Inclua as instruções somente dados fictícios e duas frases.

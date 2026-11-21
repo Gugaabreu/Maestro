@@ -1,0 +1,58 @@
+codigo: ML-G03
+versao: 1
+tipo: GRAFICOS
+titulo: "Por que este gráfico está vazio: supressão de grupos pequenos"
+perfisAlvo: ["MANAGER","TENANT_ADMIN"]
+duracaoAlvoSegundos: 150
+gatilho:
+  tipo: TELA
+  ativo: true
+fonte:
+  referencia: "Maestro, especificação de microlearning, seção 10.1 Supressão de grupos pequenos (docs/product/microlearning-maestro.md)"
+  tipo: MATERIAL_DA_DISCIPLINA
+  url: null
+  consultadaEm: 2026-11-21
+revisao:
+  autor: null
+  revisor: null
+  data: null
+  aprovada: false
+conteudo:
+  teoria: |
+    A supressão protege informações quando um grupo é muito pequeno. A publicação depende do denominador de cada estatística. Por exemplo, a média de utilidade de uma lição exige pelo menos cinco respondentes. A interface deve sinalizar a supressão separadamente de um valor zero.
+  conceito: |
+    Reconheça o indicador de supressão e confira a regra de publicação da estatística. Preserve o recorte autorizado. Quando fizer sentido, aguarde novas respostas ou consulte um período autorizado com cobertura suficiente.
+  moldePratica:
+    antes: |
+      A média de utilidade de [LICAO_FICTICIA] aparece suprimida. Uma leitura apressada leva o gestor a registrar nota zero.
+    depois: |
+      O gestor reconhece a supressão, consulta a regra dos cinco respondentes e aguarda cobertura suficiente para publicar a média. Mantém o dado como suprimido no relato.
+desafio:
+  moldeEnunciado: |
+    A média de utilidade de [LICAO_FICTICIA] está suprimida. Escreva uma resposta curta explicando a supressão, o requisito de cinco respondentes e a proteção da privacidade. Use aguardar ao descrever seu próximo passo.
+  rubrica:
+    marcadoresObrigatorios: ["[LICAO_FICTICIA]"]
+    termosChave: ["supressão","cinco respondentes","privacidade","aguardar"]
+    criterios:
+      - codigo: USA_MARCADOR
+        descricao: Usa o marcador do cenário fictício
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[LICAO_FICTICIA]"]
+        feedback: "Inclua o marcador [LICAO_FICTICIA] na resposta."
+      - codigo: COBRE_TERMOS_CHAVE
+        descricao: Inclui os termos que estruturam a resposta ao cenário
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["supressão","cinco respondentes","privacidade","aguardar"]
+          minimo: 4
+        feedback: "Explique a supressão com o requisito de cinco respondentes, mencione privacidade e diga o que aguardar."
+      - codigo: SEM_DADO_PESSOAL
+        descricao: Usa somente dados fictícios e evita padrões de dados pessoais
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: [CPF, CNPJ, EMAIL, TELEFONE, CARTAO]
+        feedback: "Troque documentos, e-mails e outros identificadores por marcadores fictícios."
