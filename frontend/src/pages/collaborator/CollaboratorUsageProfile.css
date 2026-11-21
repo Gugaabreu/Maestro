@@ -36,10 +36,10 @@
 .maestro-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
 .maestro-greeting { font-size: 18px; color: var(--m-muted); }
 .maestro-hero > div:first-child { container-type: inline-size; }
-/* O tamanho segue a largura da coluna, para o nome do instrumento nunca quebrar no meio. */
+/* O tamanho acompanha a largura da coluna sem quebrar a combinação dos eixos. */
 .maestro-title {
   margin-top: 4px;
-  font: 700 clamp(34px, 14.5cqi, 76px) / 1.02 Poppins, sans-serif;
+  font: 700 clamp(32px, 12.5cqi, 68px) / 1.02 Poppins, sans-serif;
   letter-spacing: -0.03em;
   white-space: nowrap;
 }
