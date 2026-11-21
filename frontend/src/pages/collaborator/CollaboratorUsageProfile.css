@@ -61,12 +61,10 @@
   background: linear-gradient(to bottom, color-mix(in oklch, var(--m-teal-light) 70%, transparent), color-mix(in oklch, var(--m-teal-light) 20%, transparent));
   opacity: 0.55;
 }
-.maestro-instrument { width: min(100%, 240px); height: auto; animation: maestro-float 6s ease-in-out infinite; }
 .maestro-floor {
   width: 70%; height: 22px; margin-top: 6px; border-radius: 50%;
   background: color-mix(in oklch, var(--m-teal-light) 45%, transparent);
 }
-@keyframes maestro-float { 50% { transform: translateY(-6px) rotate(-1deg); } }
 
 .maestro-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; }
 .maestro-panel {
@@ -77,12 +75,14 @@
 }
 .maestro-panel-title { font: 600 16px / 1.3 Poppins, sans-serif; }
 .maestro-axis { margin-top: 18px; }
+.maestro-axis-info { min-height: 1.25rem; margin-top: 4px; font-size: 12px; }
+.maestro-axis-legend { display: grid; gap: 3px; margin-top: 16px; font-size: 12px; color: var(--m-muted); }
+.maestro-axis-legend strong { color: var(--m-on-dark); }
 .maestro-track { position: relative; height: 6px; margin-top: 10px; border-radius: 999px; background: var(--m-line); }
 .maestro-boundary {
   position: absolute; left: 50%; top: 50%; width: 2px; height: 22px;
   background: var(--m-on-dark); opacity: 0.8; transform: translate(-50%, -50%); border-radius: 2px;
 }
-.maestro-boundary-label { margin-top: 8px; text-align: center; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--m-muted); }
 .maestro-knob {
   position: absolute; top: 50%; width: 20px; height: 20px; border-radius: 50%;
   background: var(--m-flame); transform: translate(-50%, -50%);
@@ -118,57 +118,59 @@
 @media (max-width: 767px) {
   .maestro-hero, .maestro-grid, .maestro-timbre { grid-template-columns: minmax(0, 1fr); }
   .maestro-spotlight { min-height: 220px; }
-  .maestro-instrument { width: min(70%, 190px); }
+  .stage-mascot { width: min(78%, 240px); }
   .maestro-bars { gap: 2px; }
 }
 /*
- * Mascote da Flauta. O balanço contínuo fica num invólucro e a reação ao hover
+ * Mascotes dos instrumentos. O balanço contínuo fica num invólucro e a reação ao hover
  * em outro, para as duas animações não brigarem pelo mesmo transform.
  * Só transform e opacity: a animação roda no compositor, sem recalcular layout.
  */
-.flute-mascot {
+.stage-mascot {
   position: relative;
   width: min(100%, 300px);
-  aspect-ratio: 560 / 473;
+  /* A proporção vem de cada mascote (estilo inline), para reservar o espaço antes de carregar. */
   cursor: default;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.flute-mascot-idle,
-.flute-mascot-react { position: absolute; inset: 0; transform-origin: 50% 92%; }
-.flute-mascot-idle { animation: flute-sway 3.8s ease-in-out infinite; }
-.flute-mascot-frame {
+.stage-mascot-idle,
+.stage-mascot-react { position: absolute; inset: 0; transform-origin: 50% 92%; }
+.stage-mascot-idle { animation: mascot-sway var(--mascot-tempo, 3.8s) ease-in-out infinite; }
+/* Ritmados (uso em mais dias) balançam num compasso mais marcado; livres, mais devagar. */
+.stage-mascot[data-instrument='BR'], .stage-mascot[data-instrument='ER'] { --mascot-tempo: 3.2s; }
+.stage-mascot[data-instrument='BL'], .stage-mascot[data-instrument='EL'] { --mascot-tempo: 4.2s; }
+.stage-mascot-frame {
   position: absolute; inset: 0; width: 100%; height: 100%;
   user-select: none; pointer-events: none;
 }
 /* Crossfade em duas etapas: o quadro que chega aparece por cima, e o que sai
    some logo depois. Assim nunca há um instante com os dois meio transparentes. */
-.flute-mascot-frame.is-open { opacity: 0; transition: opacity 160ms ease-in 120ms; }
-.flute-mascot-frame.is-closed { opacity: 1; transition: opacity 0ms linear 0ms; }
-.flute-mascot[data-awake='true'] .flute-mascot-frame.is-open { opacity: 1; transition: opacity 140ms ease-out 0ms; }
-.flute-mascot[data-awake='true'] .flute-mascot-frame.is-closed { opacity: 0; transition: opacity 120ms ease-out 110ms; }
+.stage-mascot-frame.is-open { opacity: 0; transition: opacity 160ms ease-in 120ms; }
+.stage-mascot-frame.is-closed { opacity: 1; transition: opacity 0ms linear 0ms; }
+.stage-mascot[data-awake='true'] .stage-mascot-frame.is-open { opacity: 1; transition: opacity 140ms ease-out 0ms; }
+.stage-mascot[data-awake='true'] .stage-mascot-frame.is-closed { opacity: 0; transition: opacity 120ms ease-out 110ms; }
 /* "Susto" ao acordar e acomodação ao voltar a tocar, ancorados nos pés. */
-.flute-mascot[data-awake='true'] .flute-mascot-react { animation: flute-perk 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-.flute-mascot[data-awake='false'] .flute-mascot-react { animation: flute-settle 520ms cubic-bezier(0.22, 1, 0.36, 1); }
+.stage-mascot[data-awake='true'] .stage-mascot-react { animation: mascot-perk 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.stage-mascot[data-awake='false'] .stage-mascot-react { animation: mascot-settle 520ms cubic-bezier(0.22, 1, 0.36, 1); }
 
-@keyframes flute-sway {
+@keyframes mascot-sway {
   0%, 100% { transform: translateY(0) rotate(-1.2deg) scale(1, 1); }
   50% { transform: translateY(-5px) rotate(1.2deg) scale(1.008, 0.992); }
 }
-@keyframes flute-perk {
+@keyframes mascot-perk {
   0% { transform: scale(1, 1); }
   30% { transform: scale(1.04, 0.95); }
   65% { transform: scale(0.98, 1.045) translateY(-4px); }
   100% { transform: scale(1, 1); }
 }
-@keyframes flute-settle {
+@keyframes mascot-settle {
   0% { transform: scale(1, 1); }
   45% { transform: scale(1.02, 0.975); }
   100% { transform: scale(1, 1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .maestro-instrument,
-  .flute-mascot-idle,
-  .flute-mascot[data-awake] .flute-mascot-react { animation: none; }
+  .stage-mascot-idle,
+  .stage-mascot[data-awake] .stage-mascot-react { animation: none; }
 }
