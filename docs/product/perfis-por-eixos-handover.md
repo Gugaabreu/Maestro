@@ -63,7 +63,7 @@ Modo novo, aditivo. O k-means continua intacto e publicável.
 - Artefatos em `SUI-376/output/`: `model_axes.joblib`, `axes_cuts.csv`,
   `axes_assignments.csv` e os três JSON.
 
-### Banco — `backend/src/main/resources/db/migration/V40__permitir_perfis_por_eixos.sql`
+### Banco — `backend/src/main/resources/db/migration/V41__permitir_perfis_por_eixos.sql`
 
 Recria `ai_usage_profile_snapshots` com `active_days_3m` e as 4 siglas novas.
 Recriar foi necessário porque a V34 criou as três CHECK **sem nome**, e apagar
