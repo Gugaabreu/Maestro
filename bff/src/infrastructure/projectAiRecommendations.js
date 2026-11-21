@@ -1,5 +1,21 @@
-const ML_EVIDENCE = new Set(['usage_evidence_band', 'tokens_per_request_3m', 'distinct_tools_3m', 'success_rate_3m']);
-const AGGREGATE_EVIDENCE = new Set(['eligible_count', 'profile_share_P01', 'profile_share_P02']);
+const KMEANS_PROFILE_IDS = ['P01', 'P02'];
+const AXES_PROFILE_IDS = ['BL', 'BR', 'EL', 'ER'];
+// Cada geração do modelo só pode citar as próprias features e os próprios perfis.
+const ML_EVIDENCE = {
+  kmeans: new Set(['usage_evidence_band', 'tokens_per_request_3m', 'distinct_tools_3m', 'success_rate_3m']),
+  eixos: new Set(['usage_evidence_band', 'tokens_per_request_3m', 'active_days_3m']),
+};
+const AGGREGATE_EVIDENCE = {
+  kmeans: new Set(['eligible_count', ...KMEANS_PROFILE_IDS.map((id) => `profile_share_${id}`)]),
+  eixos: new Set(['eligible_count', ...AXES_PROFILE_IDS.map((id) => `profile_share_${id}`)]),
+};
+
+function generationOf(profileId, evidences) {
+  if (AXES_PROFILE_IDS.includes(profileId)) return 'eixos';
+  if (KMEANS_PROFILE_IDS.includes(profileId)) return 'kmeans';
+  const keys = evidences.map((evidence) => evidence?.chave);
+  return keys.some((key) => AXES_PROFILE_IDS.some((id) => key === `profile_share_${id}`)) ? 'eixos' : 'kmeans';
+}
 const ML_STATES = ['DISPONIVEL', 'SEM_ACAO_ELEGIVEL', 'INDISPONIVEL'];
 
 function requireValid(ok) {
@@ -14,11 +30,11 @@ function projectCoverage(coverage) {
   return { total, comDadosObrigatorios, percentual, completa, observacao };
 }
 
-function projectEvidence(evidence, ml, personal) {
+function projectEvidence(evidence, ml, personal, generation) {
   const { chave, fonte, valor, unidade, versao, cobertura } = evidence;
   requireValid(typeof versao === 'string' && (typeof unidade === 'string' || unidade === null));
   if (ml) {
-    requireValid(fonte === 'SUI-377' && (personal ? ML_EVIDENCE : AGGREGATE_EVIDENCE).has(chave)
+    requireValid(fonte === 'SUI-377' && (personal ? ML_EVIDENCE : AGGREGATE_EVIDENCE)[generation].has(chave)
       && (chave === 'usage_evidence_band' ? valor === 'FIVE_OR_MORE_REQUESTS' : Number.isFinite(valor))
       && cobertura === null);
     if (chave === 'eligible_count') {
@@ -38,12 +54,13 @@ function projectAction(item, personal, manager, ordem) {
   const ml = origem === 'ML';
   if (ml) {
     requireValid(typeof model_version === 'string'
-      && (personal ? ['P01', 'P02'].includes(profile_id) : profile_id === null));
+      && (personal ? [...KMEANS_PROFILE_IDS, ...AXES_PROFILE_IDS].includes(profile_id) : profile_id === null));
   } else {
     requireValid(origem === 'DETERMINISTICA' && !personal && !manager && profile_id === null && model_version === null);
   }
+  const generation = generationOf(profile_id, item.evidencias);
   return { origem, regra_id, regra_versao, prioridade, profile_id, model_version, acao, justificativa,
-    evidencias: item.evidencias.map((evidence) => projectEvidence(evidence, ml, personal)), limitacao };
+    evidencias: item.evidencias.map((evidence) => projectEvidence(evidence, ml, personal, generation)), limitacao };
 }
 
 export function projectAiRecommendations(body, { companyId, period, employeeId, manager }) {

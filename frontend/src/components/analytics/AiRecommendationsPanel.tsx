@@ -8,9 +8,14 @@ const labels: Record<string, string> = {
   tokens_per_request_3m: 'Tokens por chamada',
   distinct_tools_3m: 'Ferramentas distintas',
   success_rate_3m: 'Sucesso técnico',
+  active_days_3m: 'Dias com uso de IA',
   eligible_count: 'Colaboradores elegíveis na amostra',
   profile_share_P01: 'Participação do perfil P01',
   profile_share_P02: 'Participação do perfil P02',
+  profile_share_ER: 'Participação do perfil Violoncelo',
+  profile_share_EL: 'Participação do perfil Harpa',
+  profile_share_BR: 'Participação do perfil Violino',
+  profile_share_BL: 'Participação do perfil Flauta',
   'MET-08': 'Faturamento sem modelo identificado',
 };
 
@@ -67,5 +72,6 @@ function formatEvidence(evidence: AiRecommendation['evidencias'][number]) {
   }
   if (evidence.unidade === 'PROPORCAO') return `${numbers.format(evidence.valor * 100)}%`;
   if (evidence.chave === 'MET-08') return `${numbers.format(evidence.valor)}%`;
+  if (evidence.unidade === 'DIAS') return `${numbers.format(evidence.valor)} ${evidence.valor === 1 ? 'dia' : 'dias'}`;
   return numbers.format(evidence.valor);
 }

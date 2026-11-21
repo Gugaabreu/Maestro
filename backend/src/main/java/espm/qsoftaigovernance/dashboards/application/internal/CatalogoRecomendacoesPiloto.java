@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.dashboards.application.internal;
 
+import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase;
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Grupo;
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Inferencia;
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Maioria;
@@ -44,7 +45,8 @@ final class CatalogoRecomendacoesPiloto {
     }
 
     static Snapshot agregado(String departamento, List<Grupo> grupos, boolean catalogoAprovado, ResultadoMetricasMvp custo) {
-        var publicavel = grupos != null && grupos.size() == 2;
+        var esperados = ConsultarPerfisIaUseCase.perfisPublicados(MODEL_VERSION).size();
+        var publicavel = grupos != null && grupos.size() == esperados;
         var acoes = new ArrayList<Acao>();
         var referencia = new ArrayList<String>();
         var estado = publicavel ? EstadoMl.SEM_ACAO_ELEGIVEL : EstadoMl.INDISPONIVEL;
@@ -85,9 +87,14 @@ final class CatalogoRecomendacoesPiloto {
     }
 
     static Maioria orientacaoMaioria(String perfil, BigDecimal participacao, long quantidade, long elegiveis) {
-        var motivo = "P01".equals(perfil)
-                ? "O perfil mais frequente concentra o uso em menos ferramentas e usa mais tokens por chamada. Converse com a equipe sobre quais práticas atendem às tarefas antes de propor mudanças."
-                : "O perfil mais frequente usa mais ferramentas e menos tokens por chamada. Converse com a equipe sobre quando cada ferramenta ajuda e quais práticas vale manter.";
+        var motivo = switch (perfil) {
+            case "P01" -> "O perfil mais frequente concentra o uso em menos ferramentas e usa mais tokens por chamada. Converse com a equipe sobre quais práticas atendem às tarefas antes de propor mudanças.";
+            case "ER" -> "O perfil mais frequente escreve pedidos mais longos e usa IA em mais dias do período. Converse com a equipe sobre quais práticas atendem às tarefas antes de propor mudanças.";
+            case "EL" -> "O perfil mais frequente escreve pedidos mais longos e concentra o uso em menos dias. Converse com a equipe sobre quando cada prática ajuda e o que vale manter.";
+            case "BR" -> "O perfil mais frequente escreve pedidos mais curtos e usa IA em mais dias do período. Converse com a equipe sobre quais práticas atendem às tarefas antes de propor mudanças.";
+            case "BL" -> "O perfil mais frequente escreve pedidos mais curtos e concentra o uso em menos dias. Converse com a equipe sobre quando cada prática ajuda e o que vale manter.";
+            default -> "O perfil mais frequente usa mais ferramentas e menos tokens por chamada. Converse com a equipe sobre quando cada ferramenta ajuda e quais práticas vale manter.";
+        };
         return new Maioria("DISPONIVEL", perfil, participacao, quantidade, elegiveis, "REVISAR_USO_EQUIPE",
                 "Revisar os hábitos de uso de IA com a equipe", motivo);
     }
@@ -97,11 +104,19 @@ final class CatalogoRecomendacoesPiloto {
     }
 
     private static List<Evidencia> evidenciasPessoais(Inferencia perfil) {
-        return List.of(
-                mlEvidencia("usage_evidence_band", perfil.usageEvidenceBand(), null),
-                mlEvidencia("tokens_per_request_3m", perfil.tokensPerRequest(), "TOKENS_POR_CHAMADA"),
-                mlEvidencia("distinct_tools_3m", perfil.distinctTools(), "FERRAMENTAS"),
-                mlEvidencia("success_rate_3m", perfil.successRate(), "PROPORCAO"));
+        var evidencias = new ArrayList<Evidencia>();
+        evidencias.add(mlEvidencia("usage_evidence_band", perfil.usageEvidenceBand(), null));
+        evidencias.add(mlEvidencia("tokens_per_request_3m", perfil.tokensPerRequest(), "TOKENS_POR_CHAMADA"));
+        if (perfil.distinctTools() != null) {
+            evidencias.add(mlEvidencia("distinct_tools_3m", perfil.distinctTools(), "FERRAMENTAS"));
+        }
+        if (perfil.successRate() != null) {
+            evidencias.add(mlEvidencia("success_rate_3m", perfil.successRate(), "PROPORCAO"));
+        }
+        if (perfil.activeDays() != null) {
+            evidencias.add(mlEvidencia("active_days_3m", perfil.activeDays(), "DIAS"));
+        }
+        return List.copyOf(evidencias);
     }
 
     private static List<Evidencia> evidenciasAgregadas(List<Grupo> grupos) {

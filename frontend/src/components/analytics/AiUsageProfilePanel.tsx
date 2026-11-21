@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AiRecommendationsPanel } from './AiRecommendationsPanel';
-import { getAiUsageProfile, type AiUsageInference, type AiUsageProfileSnapshot, type MajorityProfile, type ProfileDashboard } from '../../services/aiProfiles';
+import {
+  getAiUsageProfile, isAxesProfile, profileTitle, type AiUsageInference, type AiUsageProfileSnapshot, type MajorityProfile,
+  type ProfileDashboard,
+} from '../../services/aiProfiles';
 import { getAdminDashboard, getPlatformAdminDashboard, type DashboardData } from '../../services/dashboards';
 import { useAnalysisFilters } from '../../store/analysisFilters';
 import { useManagerFilters } from '../../store/managerFilters';
@@ -12,10 +15,6 @@ const unavailableByStatus: Partial<Record<AiUsageInference['profile_status'], st
   INSUFFICIENT_HISTORY: 'Ainda não há três meses completos de histórico para esta janela.',
   NO_OBSERVED_USAGE: 'Não houve uso observado nesta janela.',
   EMPLOYMENT_STATUS_UNDATED: 'O histórico do vínculo não permite atribuir um perfil para esta janela.',
-};
-const profileTitles: Record<string, string> = {
-  P01: 'Uso intensivo e focado',
-  P02: 'Uso diversificado, com menos tokens por chamada',
 };
 
 export function AiUsageProfilePanel({ mode, companyId, darkCard = false }: { mode: ProfileDashboard; companyId: string; darkCard?: boolean }) {
@@ -77,10 +76,14 @@ function SnapshotContent({ snapshot, mode, dark }: { snapshot: AiUsageProfileSna
     }
     return <div className={`mt-3 text-sm ${mode === 'manager' ? 'text-[#d3e8e5]' : 'text-slate-700'}`}>
       <p className={`mb-1 text-xs ${mode === 'manager' ? 'text-[#b1cbc8]' : 'text-slate-500'}`}>Demonstração com dados sintéticos.</p>
-      <p className={`font-semibold ${mode === 'manager' ? 'text-white' : 'text-maestro-navy'}`}>{result.profile_name}</p>
+      <p className={`font-semibold ${mode === 'manager' ? 'text-white' : 'text-maestro-navy'}`}>
+        {isAxesProfile(result.profile_id) ? `${profileTitle(result.profile_id)} · ${result.profile_name}` : result.profile_name}
+      </p>
       <ProfileModelNote version={result.model_version} dark={mode === 'manager'} />
-      <p className="mt-1">Na sua janela: {format(result.tokens_per_request_3m)} tokens por chamada,
-        {' '}{format(result.distinct_tools_3m)} ferramentas e {formatRatio(result.success_rate_3m)} de sucesso técnico.</p>
+      <p className="mt-1">{isAxesProfile(result.profile_id)
+        ? <>Na sua janela: {format(result.tokens_per_request_3m)} tokens por chamada e {format(result.active_days_3m ?? null)} dias com uso de IA.</>
+        : <>Na sua janela: {format(result.tokens_per_request_3m)} tokens por chamada,
+          {' '}{format(result.distinct_tools_3m)} ferramentas e {formatRatio(result.success_rate_3m)} de sucesso técnico.</>}</p>
     </div>;
   }
   if (mode === 'manager') return <MajorityContent majority={snapshot.majority ?? null} />;
@@ -97,14 +100,15 @@ function MajorityContent({ majority }: { majority: MajorityProfile | null }) {
     return <p className="mt-4 text-sm text-[#b1cbc8]">Ainda não há pessoas com perfil calculado nesta janela.</p>;
   }
   if (majority.status === 'EMPATE') {
-    return <p className="mt-4 text-sm text-[#b1cbc8]">Os perfis têm a mesma participação nesta janela; não há um predominante.</p>;
+    return <p className="mt-4 text-sm text-[#b1cbc8]">Dois ou mais perfis empatam na maior participação nesta janela; não há um predominante.</p>;
   }
   if (!majority.profile_id || majority.profile_share === null) {
     return <p className="mt-4 text-sm text-[#b1cbc8]">Perfil predominante indisponível nesta janela.</p>;
   }
   return <><div className="mt-5 min-w-0 rounded-xl border border-white/10 bg-[#164545] p-4 sm:p-5">
     <span className="inline-block rounded bg-[#a9eadb] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#003c35]">Perfil predominante · {majority.profile_id}</span>
-    <h3 className="mt-3 font-poppins text-lg font-semibold text-white">{profileTitles[majority.profile_id] ?? majority.profile_name}</h3>
+    <h3 className="mt-3 font-poppins text-lg font-semibold text-white">{profileTitle(majority.profile_id, majority.profile_name)}</h3>
+    {isAxesProfile(majority.profile_id) && majority.profile_name && <p className="mt-1 text-sm text-[#d3e8e5]">{majority.profile_name}</p>}
     <p className="mt-3 font-poppins text-3xl font-semibold tabular-nums text-white">{formatRatio(majority.profile_share)}</p>
     <p className="text-xs text-[#b1cbc8]">{majority.profile_count !== null && majority.eligible_count !== null
       ? `${format(majority.profile_count)} de ${format(majority.eligible_count)} pessoas com perfil calculado neste departamento`
@@ -132,13 +136,13 @@ function Distribution({ groups, version, dark = false }: { groups: DistributionS
   return <>
     <p className={`mt-3 text-xs ${dark ? 'text-[#b1cbc8]' : 'text-slate-500'}`}>Demonstração com dados sintéticos.</p>
     {!dark && <ProfileModelNote version={version} />}
-    <ul className={`mt-3 grid gap-2 ${dark ? '' : 'text-sm text-slate-700'}`}>
+    <ul className={`mt-3 grid gap-2 ${dark ? (groups.length > 2 ? 'sm:grid-cols-2' : '') : 'text-sm text-slate-700'}`}>
       {groups.map(group => dark ? <li key={group.profile_id} className="min-w-0 rounded-xl border border-white/10 bg-[#164545] p-4">
-        <span className="inline-block rounded bg-[#a9eadb] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#003c35]">Perfil {group.profile_id ?? 'não identificado'}</span>
+        <span className="inline-block rounded bg-[#a9eadb] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#003c35]">Perfil {(isAxesProfile(group.profile_id) ? profileTitle(group.profile_id) : group.profile_id) ?? 'não identificado'}</span>
         <p className="mt-2 text-sm font-semibold text-white">{group.profile_name ?? 'Perfil sem identificação'}</p>
         <p className="mt-2 font-poppins text-2xl font-semibold tabular-nums text-white">{formatRatio(group.profile_share)} <span className="font-inter text-xs font-normal text-[#b1cbc8]">· {format(group.profile_count)} pessoas</span></p>
       </li> : <li key={group.profile_id}>
-        <strong>{formatRatio(group.profile_share)}</strong> · {group.profile_name} ({format(group.profile_count)} colaboradores)
+        <strong>{formatRatio(group.profile_share)}</strong> · {isAxesProfile(group.profile_id) ? `${profileTitle(group.profile_id)}: ` : ''}{group.profile_name} ({format(group.profile_count)} colaboradores)
       </li>)}
     </ul>
     {dark && <p className="mt-3 text-xs text-[#b1cbc8]">{version && `Modelo ${version}. `}Participação entre pessoas elegíveis na janela.</p>}

@@ -1,0 +1,38 @@
+{
+  "axis_spearman_development": -0.23771440572989172,
+  "conclusion": "Demonstração sintética descritiva. O corte é relativo à própria empresa, portanto o perfil pode mudar quando a composição da empresa muda.",
+  "development_group_sizes": {
+    "BL": 127,
+    "BR": 226,
+    "EL": 148,
+    "ER": 212
+  },
+  "features": [
+    "tokens_per_request_3m",
+    "active_days_3m"
+  ],
+  "method": "natural_break_per_company_period",
+  "min_cohort_for_own_cut": 30,
+  "real_tenant_validation": "INCONCLUSIVE",
+  "reference_cuts": {
+    "active_days_3m": 3.1644502095839444,
+    "tokens_per_request_3m": 6.645866527525072
+  },
+  "release_scope": "SYNTHETIC_DEMONSTRATION_ONLY",
+  "scaler_stability_agreement": {
+    "robust_scaler": 1.0,
+    "sem_escalar": 1.0,
+    "standard_scaler": 1.0
+  },
+  "seed_stability_agreement": {
+    "43": 1.0,
+    "44": 1.0,
+    "45": 0.9901823281907434
+  },
+  "smallest_development_group": 127,
+  "subsample_stability_agreement": {
+    "43": 0.9803646563814866,
+    "44": 0.9873772791023843,
+    "45": 1.0
+  }
+}

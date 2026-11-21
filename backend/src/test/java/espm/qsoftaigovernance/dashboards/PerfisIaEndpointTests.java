@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.dashboards;
 
+import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase;
 import espm.qsoftaigovernance.dashboards.application.internal.ConsultarPerfisIaService;
 import espm.qsoftaigovernance.dashboards.application.internal.ConsultarRecomendacoesIaService;
 import espm.qsoftaigovernance.dashboards.application.internal.PublicarRecomendacoesIaLote;
@@ -79,17 +80,24 @@ class PerfisIaEndpointTests {
         jdbc.update("INSERT INTO demo_tenants VALUES ('C01', CURRENT_TIMESTAMP)");
 
         snapshot("C01-COL", "C01-DEP", "2025-03-01", null);
-        snapshot("C01-COL", "C01-DEP", "2025-04-01", "P01");
+        snapshot("C01-COL", "C01-DEP", "2025-04-01", "BL");
         for (int n = 1; n < 30; n++) {
             var pessoa = "PESSOA-" + n;
             criarPessoa("C01", "C01-DEP", pessoa, null);
-            snapshot(pessoa, "C01-DEP", "2025-04-01", "P01");
+            snapshot(pessoa, "C01-DEP", "2025-04-01", "BL");
         }
         criarPessoa("C01", "C01-OUT", "COLEGA", PapelAcesso.COLLABORATOR);
-        snapshot("COLEGA", "C01-OUT", "2025-04-01", "P02");
-        snapshot("COLEGA", "C01-OUT", "2025-02-01", "P02");
+        snapshot("COLEGA", "C01-OUT", "2025-04-01", "ER");
+        snapshot("COLEGA", "C01-OUT", "2025-02-01", "ER");
         criarPessoa("C01", "C01-OUT", "TRANSFERIDO", null);
-        snapshot("TRANSFERIDO", "C01-DEP", "2025-04-01", "P02");
+        snapshot("TRANSFERIDO", "C01-DEP", "2025-04-01", "ER");
+        // Fronteiras de abril: 100 tokens e 10 dias ficam do lado breve e livre (Flauta).
+        jdbc.update("""
+                INSERT INTO ai_usage_profile_axis_cuts
+                    (company_id, period, model_version, feature, boundary, cut_source, eligible_count)
+                VALUES ('C01', DATE '2025-04-01', ?, 'tokens_per_request_3m', 250, 'COHORT_NATURAL_BREAK', 32),
+                       ('C01', DATE '2025-04-01', ?, 'active_days_3m', 12.5, 'COHORT_NATURAL_BREAK', 32)
+                """, ConsultarPerfisIaUseCase.AXES_MODEL_VERSION, ConsultarPerfisIaUseCase.AXES_MODEL_VERSION);
         jdbc.update("INSERT INTO ai_tools VALUES ('SUI315', 'Ferramenta piloto', 'Provedor', 'Teste', 'Plano')");
         jdbc.update("""
                 INSERT INTO approved_ai_tools (company_id, ai_tool_id, approval_status, approval_date)
@@ -116,13 +124,18 @@ class PerfisIaEndpointTests {
         var periodo = LocalDate.parse("2025-04-01");
         recomendacoes.publicar(periodo);
         assertThat(recomendacoes.publicar(periodo)).isZero();
-        var p01 = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token("C01-COL", "C01", PapelAcesso.COLLABORATOR)).body());
-        var p02 = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token("COLEGA", "C01", PapelAcesso.COLLABORATOR)).body());
-        assertThat(p01.at("/acoes/0/regra_id").asString()).isEqualTo("EXPLORAR_CATALOGO_APROVADO");
-        assertThat(p01.at("/acoes/0/profile_id").asString()).isEqualTo("P01");
-        assertThat(p01.at("/acoes/0/justificativa").asString()).contains("menor diversidade de ferramentas");
-        assertThat(p02.at("/acoes/0/regra_id").asString()).isEqualTo("REVISAR_USO_PROPRIO");
-        assertThat(p02.at("/acoes/0/profile_id").asString()).isEqualTo("P02");
+        var flauta = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token("C01-COL", "C01", PapelAcesso.COLLABORATOR)).body());
+        var violoncelo = json.readTree(getRecomendacoes("C01", "me" + ABRIL, token("COLEGA", "C01", PapelAcesso.COLLABORATOR)).body());
+        // Os eixos não medem ferramentas: nenhum perfil recebe o catálogo como primeira ação.
+        assertThat(flauta.at("/acoes/0/regra_id").asString()).isEqualTo("REVISAR_USO_PROPRIO");
+        assertThat(flauta.at("/acoes/0/profile_id").asString()).isEqualTo("BL");
+        assertThat(flauta.at("/acoes/0/model_version").asString()).isEqualTo(ConsultarPerfisIaUseCase.AXES_MODEL_VERSION);
+        assertThat(flauta.at("/acoes/1/regra_id").asString()).isEqualTo("EXPLORAR_CATALOGO_APROVADO");
+        assertThat(flauta.at("/acoes/1/justificativa").asString()).contains("Há ferramentas aprovadas para sua área");
+        assertThat(flauta.at("/acoes/0/evidencias").toString()).contains("active_days_3m")
+                .doesNotContain("distinct_tools_3m", "success_rate_3m");
+        assertThat(violoncelo.at("/acoes/0/regra_id").asString()).isEqualTo("REVISAR_USO_PROPRIO");
+        assertThat(violoncelo.at("/acoes/0/profile_id").asString()).isEqualTo("ER");
         var persistido = jdbc.queryForObject("""
                 SELECT s.payload FROM ai_recommendation_snapshots s
                 JOIN ai_recommendation_batches b ON b.publication_id = s.publication_id
@@ -130,7 +143,7 @@ class PerfisIaEndpointTests {
                 ORDER BY s.publication_id DESC LIMIT 1
                 """, String.class);
         assertThat(json.readTree(persistido).at("/referenciaSemMl/0").asString()).isEqualTo("REVISAR_USO_PROPRIO");
-        assertThat(p01.has("referenciaSemMl")).isFalse();
+        assertThat(flauta.has("referenciaSemMl")).isFalse();
     }
 
     @Test
@@ -157,7 +170,7 @@ class PerfisIaEndpointTests {
         assertThat(aposReaprovacao.path("acoes").size()).isOne();
         assertThat(recomendacoes.publicar(periodo)).isPositive();
         assertThat(json.readTree(getRecomendacoes("C01", "me" + ABRIL, token).body())
-                .at("/acoes/0/regra_id").asString()).isEqualTo("EXPLORAR_CATALOGO_APROVADO");
+                .at("/acoes/1/regra_id").asString()).isEqualTo("EXPLORAR_CATALOGO_APROVADO");
     }
 
     @Test
@@ -184,17 +197,21 @@ class PerfisIaEndpointTests {
     void perfilInferidoComBaixoVolumeNaoGeraRecomendacao() throws Exception {
         var periodo = LocalDate.parse("2025-05-01");
         jdbc.update("""
-                INSERT INTO ai_usage_profile_snapshots VALUES
-                ('C01', 'C01-COL', 'C01-DEP', ?, 'sui376-kmeans-1.0.0', 'ELIGIBLE',
-                 'LOW_VOLUME_2_TO_4_REQUESTS', 'P01', 100, 2, 1)
-                """, periodo);
+                INSERT INTO ai_usage_profile_snapshots (
+                    company_id, employee_id, department_id, period, model_version,
+                    profile_status, usage_evidence_band, profile_id,
+                    tokens_per_request_3m, active_days_3m
+                ) VALUES
+                ('C01', 'C01-COL', 'C01-DEP', ?, ?, 'ELIGIBLE',
+                 'LOW_VOLUME_2_TO_4_REQUESTS', 'BL', 100, 2)
+                """, periodo, ConsultarPerfisIaUseCase.AXES_MODEL_VERSION);
         recomendacoes.publicar(periodo);
         var jwt = token("C01-COL", "C01", PapelAcesso.COLLABORATOR);
         var resposta = json.readTree(getRecomendacoes("C01", "me?period=2025-05-01", jwt).body());
         assertThat(resposta.path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
         assertThat(resposta.path("acoes").size()).isZero();
         assertThat(json.readTree(get("C01", "me?period=2025-05-01", jwt).body())
-                .at("/resultado/profile_id").asString()).isEqualTo("P01");
+                .at("/resultado/profile_id").asString()).isEqualTo("BL");
     }
 
     @Test
@@ -255,7 +272,7 @@ class PerfisIaEndpointTests {
                 UPDATE ai_recommendation_snapshots SET payload = REPLACE(payload, ?, ?)
                 WHERE publication_id = ?
                 """;
-        jdbc.update(alterarVersao, "sui376-kmeans-1.0.0", "sui376-kmeans-0.9.0", lote);
+        jdbc.update(alterarVersao, ConsultarPerfisIaUseCase.AXES_MODEL_VERSION, ConsultarPerfisIaUseCase.KMEANS_MODEL_VERSION, lote);
         try {
             var pessoal = json.readTree(getRecomendacoes("C01", "me" + ABRIL,
                     token("C01-COL", "C01", PapelAcesso.COLLABORATOR)).body());
@@ -267,7 +284,7 @@ class PerfisIaEndpointTests {
             assertThat(empresa.path("acoes").size()).isOne();
             assertThat(empresa.at("/acoes/0/origem").asString()).isEqualTo("DETERMINISTICA");
         } finally {
-            jdbc.update(alterarVersao, "sui376-kmeans-0.9.0", "sui376-kmeans-1.0.0", lote);
+            jdbc.update(alterarVersao, ConsultarPerfisIaUseCase.KMEANS_MODEL_VERSION, ConsultarPerfisIaUseCase.AXES_MODEL_VERSION, lote);
         }
     }
 
@@ -285,6 +302,86 @@ class PerfisIaEndpointTests {
                 .path("estado_ml").asString()).isEqualTo("INDISPONIVEL");
     }
 
+    @Test
+    void migrationAceitaGeracaoPorEixosEBarraMisturaDeFeatures() {
+        var junho = "2025-06-01";
+        try {
+            snapshotEixos("C01-COL", junho, "ER", 900, 20, null, null);
+            snapshotEixos("COLEGA", junho, "BL", 120, 3, null, null);
+            snapshotKmeans("C01-COL", "C01-DEP", junho, "P01");
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM ai_usage_profile_snapshots
+                    WHERE employee_id = 'C01-COL' AND period = DATE '2025-06-01'
+                    """, Integer.class)).isEqualTo(2);
+
+            assertThatThrownBy(() -> snapshotEixos("PESSOA-1", junho, "EL", 900, 20, 2, null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> snapshotEixos("PESSOA-2", junho, "EL", 900, 20, null, 0.9))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> snapshotEixos("PESSOA-3", junho, "BR", 900, null, null, null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> snapshotEixos("PESSOA-4", junho, "BR", 900, -1, null, null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> snapshotEixos("PESSOA-5", junho, "XX", 900, 20, null, null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO ai_usage_profile_snapshots (
+                        company_id, employee_id, department_id, period, model_version, profile_status,
+                        usage_evidence_band, profile_id, tokens_per_request_3m, distinct_tools_3m,
+                        success_rate_3m, active_days_3m
+                    ) VALUES ('C01', 'PESSOA-6', 'C01-DEP', DATE '2025-06-01', 'sui376-kmeans-1.0.0',
+                              'ELIGIBLE', 'FIVE_OR_MORE_REQUESTS', 'P01', 100, 2, 0.5, 10)
+                    """)).isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO ai_usage_profile_snapshots (
+                        company_id, employee_id, department_id, period, model_version, profile_status,
+                        usage_evidence_band, profile_id, active_days_3m
+                    ) VALUES ('C01', 'PESSOA-7', 'C01-DEP', DATE '2025-06-01', ?,
+                              'INSUFFICIENT_HISTORY', 'ONE_REQUEST', NULL, 4)
+                    """, ConsultarPerfisIaUseCase.AXES_MODEL_VERSION)).isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            jdbc.update("DELETE FROM ai_usage_profile_snapshots WHERE period = DATE '2025-06-01'");
+        }
+    }
+
+    @Test
+    void geracaoKmeansAnteriorContinuaNoBancoMasNaoEhMaisServida() throws Exception {
+        var pessoal = token("C01-COL", "C01", PapelAcesso.COLLABORATOR);
+        var gestor = token("GESTOR", "C01", PapelAcesso.MANAGER);
+        snapshotKmeans("C01-COL", "C01-DEP", "2025-04-01", "P02");
+        for (int n = 1; n < 30; n++) snapshotKmeans("PESSOA-" + n, "C01-DEP", "2025-04-01", "P02");
+        try {
+            var proprio = json.readTree(get("C01", "me" + ABRIL, pessoal).body()).path("resultado");
+            assertThat(proprio.path("model_version").asString()).isEqualTo(ConsultarPerfisIaUseCase.AXES_MODEL_VERSION);
+            assertThat(proprio.path("profile_id").asString()).isEqualTo("BL");
+            assertThat(proprio.path("distinct_tools_3m").isNull()).isTrue();
+
+            var agregado = json.readTree(get("C01", AGREGADO + ABRIL, gestor).body());
+            assertThat(agregado.path("model_version").asString()).isEqualTo(ConsultarPerfisIaUseCase.AXES_MODEL_VERSION);
+            assertThat(agregado.path("distribution").size()).isEqualTo(4);
+            assertThat(agregado.at("/distribution/0/eligible_count").asInt()).isEqualTo(30);
+            assertThat(agregado.at("/majority/profile_id").asString()).isEqualTo("BL");
+            assertThat(agregado.toString()).doesNotContain("\"P01\"", "\"P02\"");
+        } finally {
+            jdbc.update("DELETE FROM ai_usage_profile_snapshots WHERE model_version = ?",
+                    ConsultarPerfisIaUseCase.KMEANS_MODEL_VERSION);
+        }
+    }
+
+    private void snapshotEixos(String pessoa, String periodo, String perfil, Integer tokens, Integer dias,
+                               Integer ferramentas, Double sucesso) {
+        var departamento = jdbc.queryForObject(
+                "SELECT department_id FROM employees WHERE company_id = 'C01' AND employee_id = ?", String.class, pessoa);
+        jdbc.update("""
+                INSERT INTO ai_usage_profile_snapshots (
+                    company_id, employee_id, department_id, period, model_version, profile_status,
+                    usage_evidence_band, profile_id, tokens_per_request_3m, distinct_tools_3m,
+                    success_rate_3m, active_days_3m
+                ) VALUES ('C01', ?, ?, ?, ?, 'ELIGIBLE', 'FIVE_OR_MORE_REQUESTS', ?, ?, ?, ?, ?)
+                """, pessoa, departamento, LocalDate.parse(periodo), ConsultarPerfisIaUseCase.AXES_MODEL_VERSION,
+                perfil, tokens, ferramentas, sucesso, dias);
+    }
+
     private void faturamento(String id, String mes, String modelo, String moeda) {
         jdbc.update("""
                 INSERT INTO ai_billing (billing_id, company_id, billing_month, provider, ai_tool_id, model_id,
@@ -300,13 +397,20 @@ class PerfisIaEndpointTests {
         assertThat(antes.path("employee_id").asString()).isEqualTo("C01-COL");
         assertThat(antes.at("/resultado/profile_status").asString()).isEqualTo("INSUFFICIENT_HISTORY");
         assertThat(antes.at("/resultado/tokens_per_request_3m").isNull()).isTrue();
+        assertThat(antes.at("/resultado/tokens_per_request_3m_boundary").isNull()).isTrue();
         var resposta = get("C01", "me" + ABRIL, jwt);
         assertThat(resposta.statusCode()).isEqualTo(200);
         assertThat(resposta.headers().firstValue("Cache-Control")).contains("no-store");
         var depois = json.readTree(resposta.body());
-        assertThat(depois.at("/resultado/profile_id").asString()).isEqualTo("P01");
-        assertThat(depois.at("/resultado/distinct_tools_3m").asInt()).isEqualTo(2);
-        assertThat(depois.at("/resultado/success_rate_3m").asDouble()).isZero();
+        assertThat(depois.at("/resultado/model_version").asString()).isEqualTo(ConsultarPerfisIaUseCase.AXES_MODEL_VERSION);
+        assertThat(depois.at("/resultado/profile_id").asString()).isEqualTo("BL");
+        assertThat(depois.at("/resultado/profile_instrument").asString()).isEqualTo("Flauta");
+        assertThat(depois.at("/resultado/profile_name").asString()).isEqualTo("pedidos mais curtos; uso concentrado em menos dias");
+        assertThat(depois.at("/resultado/active_days_3m").asInt()).isEqualTo(10);
+        assertThat(depois.at("/resultado/tokens_per_request_3m_boundary").asDouble()).isEqualTo(250.0);
+        assertThat(depois.at("/resultado/active_days_3m_boundary").asDouble()).isEqualTo(12.5);
+        assertThat(depois.at("/resultado/distinct_tools_3m").isNull()).isTrue();
+        assertThat(depois.at("/resultado/success_rate_3m").isNull()).isTrue();
         assertThat(json.readTree(get("C01", "me", jwt).body()).path("resultado").isNull()).isTrue();
     }
 
@@ -318,8 +422,9 @@ class PerfisIaEndpointTests {
         assertThat(resposta.at("/distribution/0/eligible_count").asInt()).isEqualTo(30);
         assertThat(resposta.at("/distribution/1/profile_count").asInt()).isZero();
         assertThat(resposta.at("/majority/status").asString()).isEqualTo("DISPONIVEL");
-        assertThat(resposta.at("/majority/profile_id").asString()).isEqualTo("P01");
+        assertThat(resposta.at("/majority/profile_id").asString()).isEqualTo("BL");
         assertThat(resposta.at("/majority/profile_share").asDouble()).isEqualTo(1.0);
+        assertThat(resposta.path("distribution").size()).isEqualTo(4);
         assertThat(resposta.at("/majority/rule_id").asString()).isEqualTo("REVISAR_USO_EQUIPE");
         assertThat(resposta.toString()).doesNotContain("employee_id", "TRANSFERIDO", "COLEGA");
         var respostaSuprimida = json.readTree(get("C01", AGREGADO + MARCO, jwt).body());
@@ -350,7 +455,9 @@ class PerfisIaEndpointTests {
         var resposta = json.readTree(get("C01", AGREGADO + ABRIL, admin).body());
         assertThat(resposta.has("department_id")).isFalse();
         assertThat(resposta.has("majority")).isFalse();
-        assertThat(resposta.at("/distribution/1/profile_count").asInt()).isEqualTo(2);
+        assertThat(resposta.path("distribution").size()).isEqualTo(4);
+        assertThat(resposta.at("/distribution/3/profile_id").asString()).isEqualTo("ER");
+        assertThat(resposta.at("/distribution/3/profile_count").asInt()).isEqualTo(2);
         var global = token("PLATFORM-SUI377", null, PapelAcesso.PLATFORM_ADMIN);
         assertThat(get("C01", AGREGADO + ABRIL, global).statusCode()).isEqualTo(200);
         assertThat(get("OUTRA", AGREGADO + ABRIL, global).body()).contains("\"distribution\":null");
@@ -378,7 +485,7 @@ class PerfisIaEndpointTests {
         assertThat(get("C".repeat(65), "me" + ABRIL, colaborador).statusCode()).isEqualTo(400);
         assertThat(get("C01", "me?employeeId=COLEGA", colaborador).statusCode()).isEqualTo(400);
         assertThat(get("C01", "me" + ABRIL + "&period=2025-03-01", colaborador).statusCode()).isEqualTo(400);
-        assertThatThrownBy(() -> snapshot("OUTRA-COL", "C01-DEP", "2025-04-01", "P02"))
+        assertThatThrownBy(() -> snapshot("OUTRA-COL", "C01-DEP", "2025-04-01", "ER"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -459,12 +566,30 @@ class PerfisIaEndpointTests {
         }
     }
 
+    /** Fixture principal: geração por eixos, a versão servida pela API. */
     private void snapshot(String pessoa, String departamento, String periodo, String perfil) {
         jdbc.update("""
-                INSERT INTO ai_usage_profile_snapshots VALUES
-                ('C01', ?, ?, ?, 'sui376-kmeans-1.0.0', ?, 'FIVE_OR_MORE_REQUESTS', ?, ?, ?, ?)
-                """, pessoa, departamento, LocalDate.parse(periodo), perfil == null ? "INSUFFICIENT_HISTORY" : "ELIGIBLE",
-                perfil, perfil == null ? null : 100, perfil == null ? null : 2, perfil == null ? null : 0);
+                INSERT INTO ai_usage_profile_snapshots (
+                    company_id, employee_id, department_id, period, model_version,
+                    profile_status, usage_evidence_band, profile_id,
+                    tokens_per_request_3m, active_days_3m
+                ) VALUES
+                ('C01', ?, ?, ?, ?, ?, 'FIVE_OR_MORE_REQUESTS', ?, ?, ?)
+                """, pessoa, departamento, LocalDate.parse(periodo), ConsultarPerfisIaUseCase.AXES_MODEL_VERSION,
+                perfil == null ? "INSUFFICIENT_HISTORY" : "ELIGIBLE",
+                perfil, perfil == null ? null : 100, perfil == null ? null : 10);
+    }
+
+    /** Geração k-means anterior: continua no banco, mas não é mais servida. */
+    private void snapshotKmeans(String pessoa, String departamento, String periodo, String perfil) {
+        jdbc.update("""
+                INSERT INTO ai_usage_profile_snapshots (
+                    company_id, employee_id, department_id, period, model_version,
+                    profile_status, usage_evidence_band, profile_id,
+                    tokens_per_request_3m, distinct_tools_3m, success_rate_3m
+                ) VALUES
+                ('C01', ?, ?, ?, ?, 'ELIGIBLE', 'FIVE_OR_MORE_REQUESTS', ?, 100, 2, 0)
+                """, pessoa, departamento, LocalDate.parse(periodo), ConsultarPerfisIaUseCase.KMEANS_MODEL_VERSION, perfil);
     }
 
     private String token(String id, String empresa, PapelAcesso papel) {
