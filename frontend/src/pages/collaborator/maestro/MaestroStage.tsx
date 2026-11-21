@@ -80,6 +80,7 @@ function AxisSlider({ left, right, side, detail, value, boundary, distance }: {
       <span className="maestro-knob" style={{ left: `${position}%` }} />
     </div>
     <div className="maestro-axis-info" aria-live="polite">
+      <p className="maestro-muted mt-1 text-xs">{detail}</p>
       {distance && <p className="mt-0.5 text-xs">{distance}</p>}
     </div>
   </div>;
@@ -149,13 +150,15 @@ export function ProfileStage({ firstName, profile, instrument, hours, lastDay, t
   hours: HourlyTokens[] | null; lastDay: string; tools: Tools | null;
 }) {
   const days = lastThirtyDays(hours, lastDay);
-  const title = instrument?.name ?? profile.profile_name ?? 'Seu perfil';
+  const title = instrument
+    ? `${axisLabels.length[instrument.length]} e ${axisLabels.rhythm[instrument.rhythm]}`
+    : profile.profile_name ?? 'Seu perfil';
   const tokens = profile.tokens_per_request_3m;
   const activeDays = profile.active_days_3m ?? null;
   const related = instrument ? neighbours(instrument) : null;
 
   return <article className="maestro-stage" aria-labelledby="profile-summary-heading">
-    <Hero greeting={`Oi, ${firstName}! Você é…`} title={title} instrument={instrument}>
+    <Hero greeting={`Oi, ${firstName}! Seu perfil de uso é…`} title={title} instrument={instrument}>
       {instrument
         ? <ul className="maestro-tags">{instrument.tags.map((tag) => <li key={tag}>{tag}</li>)}</ul>
         : <p className="maestro-muted mt-4">{profile.profile_name}</p>}
@@ -223,7 +226,7 @@ export function ProfileStage({ firstName, profile, instrument, hours, lastDay, t
 
 export function TuningStage({ firstName, reason }: { firstName: string; reason: string }) {
   return <article className="maestro-stage text-center" aria-labelledby="profile-summary-heading">
-    <p className="maestro-greeting">Oi, {firstName}! Você é…</p>
+    <p className="maestro-greeting">Oi, {firstName}! Seu perfil de uso está…</p>
     <h2 id="profile-summary-heading" className="maestro-title">quase lá no palco</h2>
     <p className="maestro-muted mx-auto mt-3 max-w-xl">A orquestra está afinando. Cada músico encontra sua nota antes do concerto: ainda estamos ouvindo como você usa IA.</p>
     <p className="mx-auto mt-3 max-w-xl text-sm">{reason}</p>

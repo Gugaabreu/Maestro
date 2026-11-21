@@ -64,8 +64,8 @@ it('alinha os dados ao mês publicado e mostra o palco de afinação quando falt
   });
 
   render_();
-  expect(await screen.findByRole('heading', { name: 'Flauta' })).toBeInTheDocument();
-  expect(screen.getByText('Oi, Colaborador! Você é…')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Breve e Livre' })).toBeInTheDocument();
+  expect(screen.getByText('Oi, Colaborador! Seu perfil de uso é…')).toBeInTheDocument();
   expect(screen.getByText(/Mês final: 2026-07/)).toBeInTheDocument();
   expect(request).toHaveBeenCalledWith(
     '/api/v1/empresas/C01/metricas/meu-uso?inicio=2026-05-01T00%3A00%3A00&fim=2026-08-01T00%3A00%3A00',
@@ -121,7 +121,10 @@ it('apresenta o instrumento, os dois eixos, o ritmo, a orquestra e os vizinhos d
   });
 
   const { container } = render_();
-  expect(await screen.findByRole('heading', { name: 'Violino' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Breve e Ritmado' })).toBeInTheDocument();
+  const profileCard = container.querySelector<HTMLElement>('.maestro-flame-card')!;
+  expect(within(profileCard).getByText('Violino')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Violino' })).not.toBeInTheDocument();
   expect(container.querySelector('.usage-dossier')).toHaveAttribute('data-profile', 'BR');
   expect(screen.getByText('#DiretoAoPonto')).toBeInTheDocument();
   expect(screen.getByText('B-R')).toBeInTheDocument();
