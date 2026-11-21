@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:aprendizado": "playwright test aprendizado.spec.ts",
     "test:e2e:list": "playwright test --list",
     "preview": "vite preview"
   },

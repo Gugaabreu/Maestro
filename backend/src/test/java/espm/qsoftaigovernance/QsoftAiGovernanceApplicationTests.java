@@ -38,7 +38,8 @@ class QsoftAiGovernanceApplicationTests {
                         "Governança e FinOps",
                         "Métricas e Maturidade",
                         "AI Credits",
-                        "Dashboards e Relatórios"
+                        "Dashboards e Relatórios",
+                        "Aprendizado e Microlearning"
                 );
     }
 
@@ -52,7 +53,8 @@ class QsoftAiGovernanceApplicationTests {
                 "governanca", Set.of("identidade::api"),
                 "metricas", Set.of("organizacao::api", "identidade::api"),
                 "creditos", Set.of("metricas::api"),
-                "dashboards", Set.of("metricas::api", "governanca::api", "creditos::api", "identidade::api")
+                "dashboards", Set.of("metricas::api", "governanca::api", "creditos::api", "identidade::api"),
+                "aprendizado", Set.of("metricas::api", "governanca::api", "gatewayia::api", "organizacao::api", "identidade::api")
         );
 
         expectedDependencies.forEach((moduleName, dependencies) ->

@@ -1,7 +1,7 @@
 # Microlearning do Maestro — especificação funcional e técnica
 
 > **Task:** SUI-389 (Sprint 5)
-> **Versão:** 1.5
+> **Versão:** 1.6
 > **Status:** Escopo confirmado por Rodrigo em 19/11/2026. Revisão da equipe pendente.
 > **Data:** 18/11/2026
 > **Autor:** Rodrigo Neiland (Tech Lead) com apoio de IA
@@ -264,12 +264,14 @@ As regras por indicador abaixo ficam como **hipóteses inativas** até a valida�
 
 | Lição | Limiar proposto | Condição para ativar |
 | --- | --- | --- |
-| `ML-P02` | MET-04 abaixo de 85 % **e** 10 chamadas no mesmo contexto | Calibração do limiar **e** consulta de recorrência por colaborador no `metricas` |
+| `ML-P02` | MET-04 abaixo de 85 % | Calibração do limiar |
 | `ML-P03` | MET-03 acima de 1 200 tokens por chamada **e** MET-04 abaixo do limiar | Calibração do limiar |
 
 **Os valores 85 % e 1 200 são propostas não calibradas.** Não derivam da base, de literatura nem de medição; são chutes informados do autor. Nenhum deles entra em vigor enquanto a regra estiver inativa, e é por isso que podem constar do documento sem contaminar a demonstração.
 
-**A recorrência por colaborador não existe.** A regra `recorrencia-contexto-v1` lê `ai_usage_logs` da empresa autenticada e agrega por contexto da empresa inteira, exposta apenas ao `TENANT_ADMIN`. Um recorte por pessoa é consulta nova no módulo `metricas` e está fora da fase 1.
+**A recorrência por colaborador não existe, e por isso saiu da regra.** A versão anterior exigia, para `ML-P02`, MET-04 baixa **e** 10 chamadas no mesmo contexto. A regra `recorrencia-contexto-v1` lê `ai_usage_logs` da empresa autenticada e agrega por contexto da empresa inteira, exposta apenas ao `TENANT_ADMIN`; não há recorte por pessoa. Uma regra especificada e impossível de implementar é pior que uma regra simples e inativa, então a condição foi removida. O recorte por colaborador fica como evolução.
+
+**O mecanismo do gatilho por indicador é implementado na fase 1**, mesmo com as duas regras inativas. A SUI-392 exige oferecer lições de prompt quando os indicadores sugerirem; o avaliador lê MET-03 e MET-04, compara com o limiar da regra e honra o campo `ativo`. A capacidade existe e é demonstrável; só a ativação espera a calibração.
 
 **Calibração, quando acontecer,** é trabalho offline em Python ou R, em `scripts/`: levantar a distribuição de MET-03 e MET-04 por colaborador na base e extrair o percentil. O limiar configurado continua absoluto, compatível com o que a API expõe, mas passa a ser derivado da distribuição observada, com o script como evidência. Fora do caminho crítico de 24/11.
 
@@ -574,3 +576,4 @@ A revisão da equipe em PR deve confirmar a matriz de lições e perfis, a orige
 | 19/11/2026 | 1.3 | Rodrigo Neiland | Equipe | Correções após revisão do contrato do gateway e do motor de FinOps: tenant de plataforma `MAESTRO` para a geração; `ML-P02` e `ML-P03` por pedido na fase 1, com regras automáticas inativas; limiares de 85 % e 1 200 marcados como propostas não calibradas; limiar inventado de 80 % substituído pelas severidades reais de 70 % e 90 %; `ML-I02` passa a ler o alerta de `ORCAMENTO` persistido e fica restrito a `TENANT_ADMIN`; recorte da demonstração ampliado para cinco lições cobrindo os três tipos e os três perfis; afirmação errada sobre ausência de agendador corrigida; total de lições de 18 para 17 |
 | 19/11/2026 | 1.4 | Rodrigo Neiland com apoio de IA | Pendente | Confirmações registradas para a demo, supressão, geração prévia e contingência. Fronteiras, avaliação por técnica e rastreabilidade alinhadas. |
 | 19/11/2026 | 1.5 | Rodrigo Neiland com apoio de IA | Pendente | Trilha de engenharia de prompt da SUI-390 incorporada ao catálogo: `ML-P04` a `ML-P07` cobrindo objetivo e contexto, formato de saída, restrições e revisão do resultado, só para colaborador na fase 1, oferecidas por pedido. Total de técnicas de 9 para 13 e de combinações de 17 para 21. |
+| 19/11/2026 | 1.6 | Rodrigo Neiland com apoio de IA | Pendente | Regra do `ML-P02` simplificada para MET-04 apenas, por não existir recorrência por colaborador no `metricas`. Mecanismo do gatilho por indicador passa a ser implementado na fase 1, com as regras de `ML-P02` e `ML-P03` carregadas inativas, atendendo o critério da SUI-392 sem colocar limiar não calibrado em vigor. |
