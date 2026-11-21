@@ -1,0 +1,75 @@
+codigo: ML-P02
+versao: 1
+tipo: PROMPTS
+titulo: "Saída padronizada com few-shot prompting"
+perfisAlvo: ["COLLABORATOR","MANAGER"]
+duracaoAlvoSegundos: 210
+
+gatilho:
+  tipo: PEDIDO
+  ativo: true
+
+fonte:
+  referencia: "Google for Developers — LLMs: Fine-tuning, distillation, and prompt engineering"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://developers.google.com/machine-learning/crash-course/llm/tuning"
+  consultadaEm: "2026-11-21"
+
+revisao:
+  autor: null
+  revisor: null
+  data: null
+  aprovada: false
+
+conteudo:
+  teoria: |
+    Quando o pedido traz somente instruções, a ferramenta precisa inferir como aplicá-las. Exemplos curtos de entrada e saída demonstram a regra e o formato, o que facilita colocar as respostas lado a lado.
+  conceito: |
+    Zero-shot é um pedido sem exemplos. Few-shot acrescenta exemplos variados de como aplicar a mesma regra em situações diferentes. Revise a saída final, inclusive para um caso que não apareceu nos exemplos.
+  moldePratica:
+    antes: |
+      Classifique as solicitações de [ATENDIMENTO_FICTICIO].
+    depois: |
+      Classifique a nova solicitação de [ATENDIMENTO_FICTICIO] com o formato categoria e ação. Exemplo 1, dúvida sobre uso → categoria: orientação, ação: enviar guia. Exemplo 2, falha em função → categoria: suporte, ação: abrir chamado.
+
+desafio:
+  moldeEnunciado: |
+    Escreva um prompt para classificar atendimentos de [ATENDIMENTO_FICTICIO]. Peça uma saída com categoria e ação. Mostre dois pares fictícios de entrada e saída, iniciando um com 'Exemplo 1' e outro com 'Exemplo 2'. Depois peça a classificação de um atendimento novo.
+  rubrica:
+    marcadoresObrigatorios: ["[ATENDIMENTO_FICTICIO]"]
+    termosChave: ["classificar","categoria","ação","Exemplo 1","Exemplo 2"]
+    criterios:
+      - codigo: SEM_DADO_PESSOAL
+        descricao: "Não contém padrões de documento, e-mail, telefone ou cartão"
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: ["CPF","CNPJ","EMAIL","TELEFONE","CARTAO"]
+        feedback: |
+          Retire os dados do exemplo e use somente os marcadores fictícios.
+      - codigo: MARCADORES
+        descricao: "Inclui o marcador fictício do enunciado"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[ATENDIMENTO_FICTICIO]"]
+        feedback: |
+          Copie [ATENDIMENTO_FICTICIO] para sua resposta.
+      - codigo: FORMATO
+        descricao: "Inclui a tarefa e os dois campos da resposta"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["classificar","categoria","ação"]
+          minimo: 3
+        feedback: |
+          Peça para classificar o atendimento e retornar categoria e ação.
+      - codigo: EXEMPLOS
+        descricao: "Inclui os dois rótulos de exemplo"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["Exemplo 1","Exemplo 2"]
+          minimo: 2
+        feedback: |
+          Acrescente um caso iniciado por Exemplo 1 e outro por Exemplo 2.

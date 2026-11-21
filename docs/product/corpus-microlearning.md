@@ -1,8 +1,8 @@
 # Corpus curado do microlearning — especificação de conteúdo e formato
 
 > **Task:** SUI-390 (Sprint 5)
-> **Versão:** 1.0
-> **Status:** Proposto — aguardando revisão da equipe
+> **Versão:** 1.1
+> **Status:** Rascunhos no repositório, aguardando autoria e revisão humanas para publicação
 > **Data:** 19/11/2026
 > **Autor:** Rodrigo Neiland (Tech Lead) com apoio de IA
 > **Depende de:** [SUI-389](https://icarodias1978-1786100621291.atlassian.net/browse/SUI-389) · **Alimenta:** SUI-391, SUI-392
@@ -171,7 +171,7 @@ O `test_gerar_seed_corpus.py` roda na suíte e **falha o build** quando qualquer
 | 4 | Ao menos um critério obrigatório | Rubrica que aprova tudo não avalia nada |
 | 5 | Ao menos um marcador obrigatório | O avaliador determinístico depende dele |
 | 6 | Todo critério usa um dos seis tipos de verificação | Critério subjetivo não é implementável |
-| 7 | `moldeEnunciado` contém todos os marcadores obrigatórios | Senão o desafio reprova ou aprova todo mundo |
+| 7 | `moldeEnunciado` contém todos os marcadores obrigatórios e termos-chave | O enunciado precisa declarar aquilo que o avaliador verifica |
 | 8 | Nenhum exemplo contém padrão de dado pessoal | Critério de aceite: apenas exemplos sintéticos |
 | 9 | `codigo` único e presente no catálogo da SUI-389 | Evita lição órfã ou duplicada |
 | 10 | `versao` inteira e maior que a anterior, quando houver | Rastreabilidade do conteúdo |
@@ -185,7 +185,36 @@ A verificação 8 aplica os mesmos padrões do tipo `AUSENCIA_DE_PADRAO` ao cont
 - Saída determinística: mesma entrada produz byte a byte o mesmo SQL, para que o diff do PR mostre só o que mudou de conteúdo.
 - O SQL gerado é **commitado**, não gerado no build. A migration é artefato versionado como qualquer outra.
 - O gerador não inventa nada: campo ausente no YAML é erro, nunca valor padrão silencioso.
-- O arquivo de saída e o número da migration são definidos pela SUI-392, que cria as tabelas. Até lá o gerador emite para um caminho temporário e só o YAML é fonte.
+- O plano da SUI-392 reserva a V41 para o seed. Confirme a versão Flyway disponível no momento da publicação. O SQL mantém o histórico, ativa a versão publicada da técnica e cria a variante `CURADA` por perfil elegível.
+- A geração registra fonte, revisão, versão autoral e gatilho previsto em `METADADOS_CORPUS`. O antes e depois sintético fica em `MOLDE_PRATICA`. As lições `CURADA` carregam as quatro etapas para cada perfil elegível.
+- Uma lição `PEDIDO` fica sem linha em `learning_trigger_rules`, conforme a V40. O seed só efetiva o gatilho automático da `ML-P01`, que o backend da SUI-392 já entende. Os demais gatilhos ficam no YAML até a integração autorizada em seus próprios cards.
+- Antes de incorporar a V41 à pilha de homologação, alinhe a fixture isolada da SUI-392 ao catálogo publicado. Ela ainda cria sua própria versão ativa de `ML-P01` e a V40 impede duas versões ativas do mesmo código.
+
+### 6.1 Validação e publicação
+
+Na raiz do repositório:
+
+```powershell
+python -m pip install -r scripts/aprendizado/requirements.txt
+python -B -m unittest discover -s scripts/aprendizado
+python scripts/aprendizado/gerar_seed_corpus.py --validar-rascunhos
+```
+
+O último comando valida fonte, catálogo, conteúdo, enunciado e rubrica. O CI compara a versão da lição com a do commit anterior quando há corpus na base. Durante a curadoria, o YAML mantém `aprovada: false`. Registre a autoria e o parecer de outra pessoa, com data, após a revisão humana de cada lição.
+
+Depois da revisão, o gerador roda o portão de publicação e exige uma versão explícita do corpus. Sem `--licao`, ele verifica todas as lições. Para preparar somente a `ML-I02` revisada, use a seleção explícita e escolha a versão aprovada para o release:
+
+```powershell
+python scripts/aprendizado/gerar_seed_corpus.py --licao ML-I02 --versao-corpus 2026-11-21.1 --saida "$env:TEMP/learning_seed_corpus.sql"
+```
+
+A versão no exemplo é ilustrativa. Revise o SQL antes de adicionar a migration ao PR. Uma lição com revisão pendente bloqueia a emissão, inclusive numa publicação selecionada. A ativação no painel do admin depende da autorização de ofertas para esse perfil e da integração com o mascote.
+
+### 6.2 Evidência da validação técnica
+
+Em 21/11/2026, na candidata local sobre `c58d84e9`, os 13 rascunhos passaram pelo validador. A avaliação Java da `ML-I02` aprovou os seis critérios na resposta de referência e reprovou a conclusão sem evidência. A CLI bloqueou a publicação do YAML pendente e deixou o caminho de saída vazio.
+
+Com metadados de revisão fictícios restritos à fixture, o PostgreSQL 16 confirmou 13 técnicas ativas, 21 variantes ativas, uma regra de ocorrência da `ML-P01` e a preservação da primeira versão da `ML-I02` após a publicação da segunda. O SQL também foi exercitado no H2 2.4.240. As revisões reais seguem pendentes por lição.
 
 ## 7. Fontes aceitas
 
@@ -248,3 +277,4 @@ Já aplicadas na versão 1.5 da especificação:
 | Data | Versão | Autor | Revisor | Resultado |
 | --- | --- | --- | --- | --- |
 | 19/11/2026 | 1.0 | Rodrigo Neiland com apoio de IA | Pendente | Especificação proposta |
+| 21/11/2026 | 1.1 | Minutas assistidas por IA | Pendente por lição | Corpus em YAML e instruções de validação e publicação |

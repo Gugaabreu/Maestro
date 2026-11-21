@@ -1,0 +1,58 @@
+codigo: ML-I01
+versao: 1
+tipo: INSIGHT
+titulo: "Ler o ranking do departamento sem avaliar pessoas"
+perfisAlvo: ["MANAGER","TENANT_ADMIN"]
+duracaoAlvoSegundos: 210
+gatilho:
+  tipo: TELA
+  ativo: true
+fonte:
+  referencia: "Maestro, contrato OpenAPI de ranking ponderado por departamento (backend/src/main/resources/static/openapi/ranking-v1.yaml)"
+  tipo: MATERIAL_DA_DISCIPLINA
+  url: null
+  consultadaEm: 2026-11-21
+revisao:
+  autor: null
+  revisor: null
+  data: null
+  aprovada: false
+conteudo:
+  teoria: |
+    A posição resume indicadores de uso de IA no departamento e no período autorizados. Cada indicador é padronizado em relação ao grupo com um z-score e entra no resultado com o peso Likert configurado. A posição pode mudar junto com a distribuição do grupo ou a configuração dos pesos.
+  conceito: |
+    Trate o ranking como ponto de partida para examinar o processo da equipe. Confira período, elegibilidade e pesos antes de comparar. Use os indicadores de origem para levantar uma pergunta de trabalho, como quais tarefas ou ferramentas exigem mais tokens.
+  moldePratica:
+    antes: |
+      A posição de [EQUIPE_FICTICIA] mudou de um mês para outro. A primeira leitura atribui a mudança ao desempenho de uma pessoa.
+    depois: |
+      A gestão verifica período, composição do departamento e pesos. Observa que o grupo elegível mudou e investiga com a equipe quais fluxos podem explicar a nova distribuição dos indicadores de uso.
+desafio:
+  moldeEnunciado: |
+    Em [EQUIPE_FICTICIA], a posição de um registro anônimo mudou. Escreva uma resposta para a equipe. Declare o que conferir no departamento, no período e nos pesos. Proponha uma ação para entender o processo.
+  rubrica:
+    marcadoresObrigatorios: ["[EQUIPE_FICTICIA]"]
+    termosChave: ["departamento","período","pesos","processo"]
+    criterios:
+      - codigo: USA_MARCADOR
+        descricao: Usa o marcador do cenário fictício
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[EQUIPE_FICTICIA]"]
+        feedback: "Inclua o marcador [EQUIPE_FICTICIA] na resposta."
+      - codigo: COBRE_TERMOS_CHAVE
+        descricao: Inclui os termos que estruturam a resposta ao cenário
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["departamento","período","pesos","processo"]
+          minimo: 4
+        feedback: "Mencione departamento, período e pesos. Explique uma ação para investigar o processo da equipe."
+      - codigo: SEM_DADO_PESSOAL
+        descricao: Usa somente dados fictícios e evita padrões de dados pessoais
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: [CPF, CNPJ, EMAIL, TELEFONE, CARTAO]
+        feedback: "Troque documentos, e-mails e outros identificadores por marcadores fictícios."

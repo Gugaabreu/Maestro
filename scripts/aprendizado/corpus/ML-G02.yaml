@@ -1,0 +1,58 @@
+codigo: ML-G02
+versao: 1
+tipo: GRAFICOS
+titulo: "Comparação entre períodos: maior não significa melhor"
+perfisAlvo: ["COLLABORATOR","MANAGER"]
+duracaoAlvoSegundos: 150
+gatilho:
+  tipo: TELA
+  ativo: true
+fonte:
+  referencia: "Maestro, Perfil contínuo de uso de IA do colaborador (docs/product/perfil-continuo-uso-ia.md)"
+  tipo: MATERIAL_DA_DISCIPLINA
+  url: null
+  consultadaEm: 2026-11-21
+revisao:
+  autor: null
+  revisor: null
+  data: null
+  aprovada: false
+conteudo:
+  teoria: |
+    Um gráfico entre períodos mostra a direção de uma variação observada. Antes de interpretar o movimento, confira se as janelas têm a mesma duração, se o escopo é o mesmo e se ambos os resultados são conclusivos.
+  conceito: |
+    Leia o indicador e a unidade antes de comparar os valores. Uma alta de chamadas descreve volume. Contexto de trabalho, tipo de tarefa e cobertura dos dados ajudam a formular perguntas sobre o motivo.
+  moldePratica:
+    antes: |
+      O gráfico [GRAFICO_FICTICIO] mostra vinte chamadas no bimestre anterior e trinta no atual. A leitura inicial atribui a mudança a um ganho de produtividade.
+    depois: |
+      A leitura registra aumento no volume de chamadas. Confere duas janelas de mesma duração, o mesmo escopo e dados conclusivos antes de buscar contexto sobre a mudança.
+desafio:
+  moldeEnunciado: |
+    Em [GRAFICO_FICTICIO], o volume foi de vinte para trinta chamadas. Escreva uma leitura usando aumento e identifique três checagens com as expressões mesma duração, escopo e conclusivos.
+  rubrica:
+    marcadoresObrigatorios: ["[GRAFICO_FICTICIO]"]
+    termosChave: ["aumento","mesma duração","escopo","conclusivos"]
+    criterios:
+      - codigo: USA_MARCADOR
+        descricao: Usa o marcador do cenário fictício
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[GRAFICO_FICTICIO]"]
+        feedback: "Inclua o marcador [GRAFICO_FICTICIO] na resposta."
+      - codigo: COBRE_TERMOS_CHAVE
+        descricao: Inclui os termos que estruturam a resposta ao cenário
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["aumento","mesma duração","escopo","conclusivos"]
+          minimo: 4
+        feedback: "Registre o aumento e confira mesma duração, escopo e resultados conclusivos."
+      - codigo: SEM_DADO_PESSOAL
+        descricao: Usa somente dados fictícios e evita padrões de dados pessoais
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: [CPF, CNPJ, EMAIL, TELEFONE, CARTAO]
+        feedback: "Troque documentos, e-mails e outros identificadores por marcadores fictícios."
