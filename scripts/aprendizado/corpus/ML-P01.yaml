@@ -16,10 +16,10 @@ fonte:
   consultadaEm: "2026-11-21"
 
 revisao:
-  autor: null
-  revisor: null
-  data: null
-  aprovada: false
+  autor: Rodrigo Neiland com auxílio de IA - vulgo ChatGPT
+  revisor: Gustavo Abreu
+  data: 2026-11-21
+  aprovada: true
 
 conteudo:
   teoria: |
