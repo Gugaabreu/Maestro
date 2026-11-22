@@ -7,7 +7,7 @@ DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM demo_tenants WHERE company_id = 'C01')
        OR NOT EXISTS (SELECT 1 FROM employees WHERE company_id = 'C01'
-                      AND employee_id = 'C01-E0007' AND department_id = 'C01-D05') THEN
+                      AND employee_id = 'C01-E0007' AND active) THEN
         RAISE EXCEPTION 'Perfil de demonstração do Gerente 007 indisponível.';
     END IF;
     IF EXISTS (SELECT 1 FROM work_task_outcomes
