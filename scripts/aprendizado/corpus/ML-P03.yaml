@@ -16,10 +16,10 @@ fonte:
   consultadaEm: "2026-11-21"
 
 revisao:
-  autor: null
-  revisor: null
-  data: null
-  aprovada: false
+  autor: Ícaro Dias Marculino
+  revisor: Betina Volpi Nazário
+  data: 2026-11-21
+  aprovada: true
 
 conteudo:
   teoria: |

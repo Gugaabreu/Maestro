@@ -5,7 +5,10 @@ import { getAdminDashboard } from '../../services/dashboards';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { AiUsageProfilePanel } from './AiUsageProfilePanel';
 
-vi.mock('../../services/aiProfiles', () => ({ getAiUsageProfile: vi.fn() }));
+vi.mock('../../services/aiProfiles', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../services/aiProfiles')>(),
+  getAiUsageProfile: vi.fn(),
+}));
 vi.mock('../../services/dashboards', () => ({ getAdminDashboard: vi.fn(), getPlatformAdminDashboard: vi.fn() }));
 
 beforeEach(() => { vi.mocked(getAiUsageProfile).mockReset(); });
@@ -88,4 +91,72 @@ it.each([{ distribution: null }, { distribution: [{
   expect(await screen.findByText('75%')).toBeInTheDocument();
   expect(screen.getByText('Chamadas fora das regras de uso')).toBeInTheDocument();
   expect(getAdminDashboard).toHaveBeenCalledWith({ period: 'QUARTERLY', referenceMonth: '2026-07' }, expect.any(AbortSignal));
+});
+
+const eixos = 'sui376-eixos-2.0.0';
+
+it('apresenta o perfil pessoal por eixos com instrumento e dias de uso, sem citar ferramentas', async () => {
+  vi.mocked(getAiUsageProfile).mockResolvedValue({
+    company_id: 'C01', employee_id: 'E1', period: '2026-07-01',
+    resultado: {
+      model_version: eixos, profile_status: 'ELIGIBLE', usage_evidence_band: 'FIVE_OR_MORE_REQUESTS',
+      profile_id: 'EL', profile_name: 'pedidos mais longos; uso concentrado em menos dias', profile_instrument: 'Harpa',
+      tokens_per_request_3m: 1560, distinct_tools_3m: null, success_rate_3m: null, active_days_3m: 12,
+    },
+  });
+  render(<AiUsageProfilePanel mode="collaborator" companyId="C01" />);
+  expect(await screen.findByText('Harpa · pedidos mais longos; uso concentrado em menos dias')).toBeInTheDocument();
+  expect(screen.getByText(/1\.560 tokens por chamada e 12 dias com uso de IA/)).toBeInTheDocument();
+  expect(screen.queryByText(/ferramentas/)).not.toBeInTheDocument();
+});
+
+it('mostra o predominante entre quatro perfis mesmo abaixo de metade', async () => {
+  vi.mocked(getAiUsageProfile).mockResolvedValue({
+    company_id: 'C01', department_id: 'D1', period: '2026-07-01', model_version: eixos, distribution: null,
+    majority: {
+      status: 'DISPONIVEL', profile_id: 'ER', profile_name: 'pedidos mais longos; uso distribuído em mais dias',
+      profile_share: 0.35, profile_count: 14, eligible_count: 40, rule_id: 'REVISAR_USO_EQUIPE',
+      action: 'Revisar os hábitos de uso de IA com a equipe', rationale: 'Converse com a equipe.',
+    },
+  });
+  render(<AiUsageProfilePanel mode="manager" companyId="C01" />);
+  const panel = screen.getByRole('region', { name: 'Perfis de uso de IA' });
+  expect(await screen.findByRole('heading', { name: 'Violoncelo' })).toBeInTheDocument();
+  expect(panel).toHaveTextContent('pedidos mais longos; uso distribuído em mais dias');
+  expect(panel).toHaveTextContent('35%');
+  expect(panel).toHaveTextContent('14 de 40 pessoas');
+});
+
+it('explica o empate sem supor que só existem dois perfis', async () => {
+  vi.mocked(getAiUsageProfile).mockResolvedValue({
+    company_id: 'C01', department_id: 'D1', period: '2026-07-01', model_version: eixos, distribution: null,
+    majority: {
+      status: 'EMPATE', profile_id: null, profile_name: null, profile_share: null, profile_count: null,
+      eligible_count: null, rule_id: null, action: null, rationale: null,
+    },
+  });
+  render(<AiUsageProfilePanel mode="manager" companyId="C01" />);
+  expect(await screen.findByText(/Dois ou mais perfis empatam na maior participação/)).toBeInTheDocument();
+});
+
+it('lista os quatro grupos da distribuição por eixos com o instrumento de cada um', async () => {
+  const grupo = (profile_id: string, profile_name: string, profile_count: number) => ({
+    sample_decision: 'OK_FOR_DESCRIPTIVE_COMPANY_DISTRIBUTION' as const, profile_id, profile_name,
+    eligible_count: 40, profile_count, profile_share: profile_count / 40,
+  });
+  vi.mocked(getAiUsageProfile).mockResolvedValue({
+    company_id: 'C01', period: '2026-07-01', model_version: eixos, distribution: [
+      grupo('BL', 'pedidos mais curtos; uso concentrado em menos dias', 10),
+      grupo('BR', 'pedidos mais curtos; uso distribuído em mais dias', 8),
+      grupo('EL', 'pedidos mais longos; uso concentrado em menos dias', 8),
+      grupo('ER', 'pedidos mais longos; uso distribuído em mais dias', 14),
+    ],
+  });
+  vi.mocked(getAdminDashboard).mockResolvedValueOnce(dashboardFixture());
+  render(<AiUsageProfilePanel mode="company-admin" companyId="C01" />);
+  expect(await screen.findByText(/Flauta: pedidos mais curtos; uso concentrado em menos dias \(10 colaboradores\)/)).toBeInTheDocument();
+  for (const instrumento of ['Violino', 'Harpa', 'Violoncelo']) {
+    expect(screen.getByText(new RegExp(`${instrumento}:`))).toBeInTheDocument();
+  }
+  expect(screen.getByText('35%')).toBeInTheDocument();
 });

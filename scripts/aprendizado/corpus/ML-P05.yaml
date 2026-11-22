@@ -13,10 +13,10 @@ fonte:
   url: "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/prompts/prompt-design-strategies"
   consultadaEm: 2026-11-21
 revisao:
-  autor: null
-  revisor: null
-  data: null
-  aprovada: false
+  autor: Ícaro Dias Marculino
+  revisor: Betina Volpi Nazário
+  data: 2026-11-21
+  aprovada: true
 conteudo:
   teoria: |
     Detalhar a saída esperada deixa a resposta mais fácil de aproveitar. Quando o resultado vai para outro documento, especifique a estrutura e os campos de que você precisa. Peça um tratamento explícito para dados ausentes.
