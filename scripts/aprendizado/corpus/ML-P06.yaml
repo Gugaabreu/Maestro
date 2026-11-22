@@ -1,0 +1,58 @@
+codigo: ML-P06
+versao: 1
+tipo: PROMPTS
+titulo: "Definir restrições e limites do pedido"
+perfisAlvo: ["COLLABORATOR"]
+duracaoAlvoSegundos: 180
+gatilho:
+  tipo: PEDIDO
+  ativo: true
+fonte:
+  referencia: "Google Cloud, Overview of prompting strategies"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/prompts/prompt-design-strategies"
+  consultadaEm: 2026-11-21
+revisao:
+  autor: Betina Volpi Nazário
+  revisor: Gustavo Abreu
+  data: 2026-11-21
+  aprovada: true
+conteudo:
+  teoria: |
+    Restrições deixam explícito o que pode entrar na resposta e como ela será usada. Delimitar a fonte ajuda a identificar quando faltam informações. Um limite de extensão e uma orientação de tom facilitam a leitura pelo público da tarefa.
+  conceito: |
+    Uma restrição observável especifica o escopo, as fontes permitidas, o tom ou a extensão. Declare o que fazer quando a fonte não sustenta uma afirmação. Mantenha restrições compatíveis com o objetivo.
+  moldePratica:
+    antes: |
+      Escreva um comunicado sobre [AVISO_FICTICIO].
+    depois: |
+      Escreva um comunicado sobre [AVISO_FICTICIO] em tom neutro e com até quatro frases. Use apenas a fonte fornecida. Quando faltar informação, sinalize a lacuna.
+desafio:
+  moldeEnunciado: |
+    Escreva um prompt para um comunicado sobre [AVISO_FICTICIO]. Declare tom neutro, limite de quatro frases e que a fonte fornecida é a única permitida. Instrua a IA a indicar cada lacuna de informação.
+  rubrica:
+    marcadoresObrigatorios: ["[AVISO_FICTICIO]"]
+    termosChave: ["tom neutro","quatro frases","fonte fornecida","lacuna"]
+    criterios:
+      - codigo: USA_MARCADOR
+        descricao: Usa o marcador do cenário fictício
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[AVISO_FICTICIO]"]
+        feedback: "Inclua o marcador [AVISO_FICTICIO] na resposta."
+      - codigo: COBRE_TERMOS_CHAVE
+        descricao: Inclui os termos que estruturam a resposta ao cenário
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["tom neutro","quatro frases","fonte fornecida","lacuna"]
+          minimo: 4
+        feedback: "Especifique tom neutro, quatro frases, fonte fornecida e como indicar uma lacuna."
+      - codigo: SEM_DADO_PESSOAL
+        descricao: Usa somente dados fictícios e evita padrões de dados pessoais
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: [CPF, CNPJ, EMAIL, TELEFONE, CARTAO]
+        feedback: "Troque documentos, e-mails e outros identificadores por marcadores fictícios."

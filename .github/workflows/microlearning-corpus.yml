@@ -1,0 +1,39 @@
+name: Microlearning corpus
+
+on:
+  push:
+    paths:
+      - "scripts/aprendizado/**"
+      - ".github/workflows/microlearning-corpus.yml"
+  pull_request:
+    paths:
+      - "scripts/aprendizado/**"
+      - ".github/workflows/microlearning-corpus.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-corpus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r scripts/aprendizado/requirements.txt
+      - name: Test publication gate
+        run: python -B -m unittest discover -s scripts/aprendizado
+      - name: Validate content and lesson versions
+        env:
+          COMMIT_ANTERIOR: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          corpus_arguments=(--validar-rascunhos)
+          if [[ -n "$COMMIT_ANTERIOR" ]] && git cat-file -e "$COMMIT_ANTERIOR:scripts/aprendizado/corpus" 2>/dev/null; then
+            anterior=$(mktemp -d)
+            git archive "$COMMIT_ANTERIOR" scripts/aprendizado/corpus | tar -x -C "$anterior"
+            corpus_arguments+=(--corpus-anterior "$anterior/scripts/aprendizado/corpus")
+          fi
+          python scripts/aprendizado/gerar_seed_corpus.py "${corpus_arguments[@]}"

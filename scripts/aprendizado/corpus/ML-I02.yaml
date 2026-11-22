@@ -1,0 +1,93 @@
+codigo: ML-I02
+versao: 1
+tipo: INSIGHT
+titulo: "O que fazer diante de um alerta de orçamento"
+perfisAlvo: ["TENANT_ADMIN"]
+duracaoAlvoSegundos: 210
+
+gatilho:
+  tipo: OCORRENCIA
+  ativo: true
+
+fonte:
+  referencia: "FinOps Foundation — FinOps Framework: Budgeting"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://www.finops.org/framework/capabilities/budgeting/"
+  consultadaEm: "2026-11-21"
+
+revisao:
+  autor: Rodrigo Neiland com auxílio de IA - vulgo ChatGPT
+  revisor: Gustavo Abreu
+  data: 2026-11-21
+  aprovada: true
+
+conteudo:
+  teoria: |
+    Um alerta de orçamento mostra quanto do limite da competência já foi consumido. No Maestro, o aviso começa em 70% e o nível crítico em 90%. Confira o percentual, a competência e quantos dias faltam para avaliar a urgência.
+  conceito: |
+    Separe evidência, hipótese e verificação. Volume maior de chamadas, maior participação de modelos caros e tentativas repetidas com custo registrado são hipóteses diferentes. Compare métricas de períodos equivalentes e confira a cobertura antes de atribuir uma causa.
+  moldePratica:
+    antes: |
+      O alerta de [ORCAMENTO_FICTICIO] mostra 92% no dia 10. Cortar todos os acessos hoje.
+    depois: |
+      Na tela de Alertas, confirme a competência e a evidência de 92%. Em Métricas, compare volume, participação de modelos mais caros e tentativas repetidas com custo registrado. Manter o plano e acompanhar preserva o trabalho, com o risco de superar o limite. Testar um ajuste pontual pode reduzir a pressão, com o risco de afetar tarefas legítimas. A decisão continua com a equipe.
+
+desafio:
+  moldeEnunciado: |
+    O alerta de [ORCAMENTO_FICTICIO] mostra 92% consumido no dia 10. Escreva três linhas identificadas por evidência, hipótese e verificação. Na evidência, indique 92% e crítico. Na hipótese, escolha volume, modelo ou tentativas. Na verificação, diga o que compararia em Métricas ou Alertas. Use somente o cenário fictício.
+  rubrica:
+    marcadoresObrigatorios: ["[ORCAMENTO_FICTICIO]"]
+    termosChave: ["evidência", "hipótese", "verificação", "92%", "crítico", "volume", "modelo", "tentativas", "métricas", "alertas"]
+    criterios:
+      - codigo: SEM_DADO_PESSOAL
+        descricao: "Não contém padrões de documento, e-mail, telefone ou cartão"
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: ["CPF","CNPJ","EMAIL","TELEFONE","CARTAO"]
+        feedback: |
+          Retire os dados do exemplo e use somente os marcadores fictícios.
+      - codigo: MARCADORES
+        descricao: "Inclui o marcador fictício do enunciado"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[ORCAMENTO_FICTICIO]"]
+        feedback: |
+          Copie [ORCAMENTO_FICTICIO] para sua resposta.
+      - codigo: ESTRUTURA
+        descricao: "Inclui os três rótulos pedidos"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["evidência","hipótese","verificação"]
+          minimo: 3
+        feedback: |
+          Identifique as três linhas com evidência, hipótese e verificação.
+      - codigo: LEITURA_ALERTA
+        descricao: "Inclui o percentual e o nível do alerta"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["92%","crítico"]
+          minimo: 2
+        feedback: |
+          Registre 92% e a classificação crítico na evidência.
+      - codigo: HIPOTESE
+        descricao: "Menciona ao menos uma dimensão para investigar"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["volume","modelo","tentativas"]
+          minimo: 1
+        feedback: |
+          Escolha uma hipótese ligada a volume, modelo ou tentativas.
+      - codigo: FONTE_INTERNA
+        descricao: "Menciona uma tela para conferir os dados"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["métricas","alertas"]
+          minimo: 1
+        feedback: |
+          Indique o que conferiria na tela de Métricas ou de Alertas.

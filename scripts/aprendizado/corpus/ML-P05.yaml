@@ -1,0 +1,58 @@
+codigo: ML-P05
+versao: 1
+tipo: PROMPTS
+titulo: "Pedir o formato de saída que você vai usar"
+perfisAlvo: ["COLLABORATOR"]
+duracaoAlvoSegundos: 180
+gatilho:
+  tipo: PEDIDO
+  ativo: true
+fonte:
+  referencia: "Google Cloud, Overview of prompting strategies"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/prompts/prompt-design-strategies"
+  consultadaEm: 2026-11-21
+revisao:
+  autor: Ícaro Dias Marculino
+  revisor: Betina Volpi Nazário
+  data: 2026-11-21
+  aprovada: true
+conteudo:
+  teoria: |
+    Detalhar a saída esperada deixa a resposta mais fácil de aproveitar. Quando o resultado vai para outro documento, especifique a estrutura e os campos de que você precisa. Peça um tratamento explícito para dados ausentes.
+  conceito: |
+    Formato é a estrutura da resposta. Campos descrevem o conteúdo de cada coluna ou item. Extensão limita a quantidade de conteúdo para caber no fluxo de trabalho.
+  moldePratica:
+    antes: |
+      Organize [SOLICITACAO_FICTICIA] de um jeito fácil.
+    depois: |
+      Represente [SOLICITACAO_FICTICIA] em uma tabela com as colunas categoria e ação, em até três linhas. Quando faltar informação para uma coluna, escreva 'não informado' na célula.
+desafio:
+  moldeEnunciado: |
+    Escreva um prompt que transforme [SOLICITACAO_FICTICIA] em uma tabela. Peça as colunas categoria e ação, limite a saída a três linhas e use a expressão 'não informado' para dados ausentes.
+  rubrica:
+    marcadoresObrigatorios: ["[SOLICITACAO_FICTICIA]"]
+    termosChave: ["tabela","categoria","ação","três linhas","não informado"]
+    criterios:
+      - codigo: USA_MARCADOR
+        descricao: Usa o marcador do cenário fictício
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[SOLICITACAO_FICTICIA]"]
+        feedback: "Inclua o marcador [SOLICITACAO_FICTICIA] na resposta."
+      - codigo: COBRE_TERMOS_CHAVE
+        descricao: Inclui os termos que estruturam a resposta ao cenário
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["tabela","categoria","ação","três linhas","não informado"]
+          minimo: 5
+        feedback: "Peça uma tabela com categoria e ação, limite de três linhas e a regra 'não informado'."
+      - codigo: SEM_DADO_PESSOAL
+        descricao: Usa somente dados fictícios e evita padrões de dados pessoais
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: [CPF, CNPJ, EMAIL, TELEFONE, CARTAO]
+        feedback: "Troque documentos, e-mails e outros identificadores por marcadores fictícios."

@@ -1,6 +1,6 @@
 # SUI-392 — Homologação da jornada de microlearning
 
-A homologação usa frontend, BFF, backend e PostgreSQL reais. A fixture cria uma lição automática e uma conta de colaborador sintética. O cenário compara a conclusão no navegador com o que foi gravado no banco.
+A homologação usa frontend, BFF, backend e PostgreSQL reais. A fixture cria uma lição automática e uma conta de colaborador sintética. O cenário compara a conclusão no navegador com o que foi gravado no banco. Quando o catálogo publicado já tem uma `ML-P01` ativa, a fixture a desativa nesse banco descartável para carregar a própria lição, com o identificador e a rubrica esperados pelo teste. O cenário de publicação do conteúdo curado é validado separadamente.
 
 ## Ambiente isolado
 
