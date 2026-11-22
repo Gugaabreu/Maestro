@@ -195,6 +195,50 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/aprendizado/geracao:
+    post:
+      operationId: gerarVariantesDoPiloto
+      summary: Gera e publica variantes prévias do piloto
+      description: >-
+        Somente PLATFORM_ADMIN. Cada par usa uma lição curada da versão ativa. Um par já publicado
+        é reutilizado. A resposta classifica cada par sem expor o texto enviado ao provedor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [pares]
+              properties:
+                pares:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  uniqueItems: true
+                  items: { $ref: '#/components/schemas/ParGeracao' }
+      responses:
+        '200':
+          description: Resultado por par solicitado.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [publicadas, reprovadas]
+                properties:
+                  publicadas:
+                    type: array
+                    items: { $ref: '#/components/schemas/ItemGeracao' }
+                  reprovadas:
+                    type: array
+                    items: { $ref: '#/components/schemas/ItemGeracao' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500':
+          description: Falha inesperada. O comando pode ser repetido para os pares pendentes.
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -249,6 +293,37 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    ParGeracao:
+      type: object
+      additionalProperties: false
+      required: [codigoTecnica, perfil]
+      properties:
+        codigoTecnica: { type: string }
+        perfil: { type: string }
+      oneOf:
+        - properties:
+            codigoTecnica: { const: ML-P01 }
+            perfil: { const: COLLABORATOR }
+        - properties:
+            codigoTecnica: { const: ML-G01 }
+            perfil: { const: MANAGER }
+        - properties:
+            codigoTecnica: { const: ML-I02 }
+            perfil: { const: TENANT_ADMIN }
+    ItemGeracao:
+      type: object
+      required: [par, situacao]
+      properties:
+        par: { $ref: '#/components/schemas/ParGeracao' }
+        situacao:
+          type: string
+          enum:
+            - PUBLICADA
+            - JA_PUBLICADA
+            - FONTE_INDISPONIVEL
+            - GERACAO_INDISPONIVEL
+            - RESPOSTA_INVALIDA
+            - FORA_DA_CURADORIA
     Tela:
       type: string
       enum: [PAINEL_COLABORADOR]
