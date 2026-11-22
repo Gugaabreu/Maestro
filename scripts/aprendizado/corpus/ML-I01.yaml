@@ -13,10 +13,10 @@ fonte:
   url: null
   consultadaEm: 2026-11-21
 revisao:
-  autor: null
-  revisor: null
-  data: null
-  aprovada: false
+  autor: Gustavo Abreu
+  revisor: Rodrigo Neiland
+  data: 2026-11-21
+  aprovada: true
 conteudo:
   teoria: |
     A posição resume indicadores de uso de IA no departamento e no período autorizados. Cada indicador é padronizado em relação ao grupo com um z-score e entra no resultado com o peso Likert configurado. A posição pode mudar junto com a distribuição do grupo ou a configuração dos pesos.

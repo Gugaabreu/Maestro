@@ -13,10 +13,10 @@ fonte:
   url: "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/prompts/prompt-design-strategies"
   consultadaEm: 2026-11-21
 revisao:
-  autor: null
-  revisor: null
-  data: null
-  aprovada: false
+  autor: Betina Volpi Nazário
+  revisor: Gustavo Abreu
+  data: 2026-11-21
+  aprovada: true
 conteudo:
   teoria: |
     Restrições deixam explícito o que pode entrar na resposta e como ela será usada. Delimitar a fonte ajuda a identificar quando faltam informações. Um limite de extensão e uma orientação de tom facilitam a leitura pelo público da tarefa.
