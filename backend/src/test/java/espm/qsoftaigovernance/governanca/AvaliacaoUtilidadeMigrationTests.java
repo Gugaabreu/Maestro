@@ -3,19 +3,21 @@ package espm.qsoftaigovernance.governanca;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+import java.nio.file.Path;
 import java.util.Map;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class AvaliacaoUtilidadeMigrationTests {
     @Test
-    void migraBancoExistenteDaV31SemCriarAvaliacoesArtificiais() {
-        var url = "jdbc:h2:mem:met11_" + UUID.randomUUID().toString().replace("-", "")
-                + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE";
+    void migraBancoExistenteDaV31SemCriarAvaliacoesArtificiais(@TempDir Path diretorio) {
+        // Reabrir a base entre etapas também reconstrói as constraints na sessão da nova migração.
+        var url = "jdbc:h2:file:" + diretorio.resolve("met11").toAbsolutePath()
+                + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE";
         var configuracao = Flyway.configure().dataSource(url, "sa", "")
                 .locations("classpath:db/migration")
                 .placeholders(Map.of("name_casefold_collation", ""));

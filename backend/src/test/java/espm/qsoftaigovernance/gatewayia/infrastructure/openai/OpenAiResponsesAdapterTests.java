@@ -233,6 +233,21 @@ class OpenAiResponsesAdapterTests {
         assertThat(requisicao.path("input").asString()).isEqualTo("Resuma o relatório");
         assertThat(requisicao.path("max_output_tokens").asInt()).isEqualTo(120);
         assertThat(requisicao.path("store").asBoolean()).isFalse();
+        assertThat(requisicao.has("text")).isFalse();
+    }
+
+    @Test
+    void deveSolicitarObjetoJsonQuandoOFormatoFoiPedido() {
+        servidor.createContext("/v1/responses",
+                exchange -> responder(exchange, 200, respostaConcluida("resp-json")));
+
+        gerar(new SolicitacaoIa("T13", "M20", "gpt-4o-mini", "Retorne um objeto JSON", 120, true));
+
+        var requisicao = jsonMapper.readTree(corpoRecebido.get());
+        assertThat(requisicao.path("text")).isEqualTo(jsonMapper.readTree("""
+                {"format":{"type":"json_object"}}
+                """));
+        assertThat(requisicao.path("store").asBoolean()).isFalse();
     }
 
     @Test

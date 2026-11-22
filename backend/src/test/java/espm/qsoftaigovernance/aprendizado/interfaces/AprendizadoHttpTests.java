@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.aprendizado.interfaces;
 
+import espm.qsoftaigovernance.aprendizado.application.spi.GeradorLicao;
 import espm.qsoftaigovernance.governanca.application.TraceContext;
 import espm.qsoftaigovernance.governanca.infrastructure.TraceIdFilter;
 import jakarta.servlet.Filter;
@@ -19,6 +20,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.transaction.AfterTransaction;
 import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.test.context.transaction.TestTransaction;
@@ -40,6 +42,12 @@ import java.util.UUID;
 
 import static espm.qsoftaigovernance.testsupport.CargoFixture.paraEmpresa;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -75,6 +83,8 @@ class AprendizadoHttpTests {
     @Autowired WebApplicationContext contexto;
     @Autowired @Qualifier("springSecurityFilterChain") Filter seguranca;
     @Autowired TraceIdFilter rastreamento;
+
+    @MockitoBean GeradorLicao gerador;
 
     private MockMvc http;
     private String autorizacao;
@@ -381,6 +391,163 @@ class AprendizadoHttpTests {
         }
     }
 
+
+    @Test
+    void publicaVarianteDaVersaoVigenteEPreservaOfertaCuradaJaIniciada() throws Exception {
+        var tecnica = cadastrarLicao("ML-P01");
+        var antiga = pedirP01(autorizacao);
+        http.perform(post(antiga + "/passos/TEORIA").header("Authorization", autorizacao))
+                .andExpect(status().isNoContent());
+        when(gerador.gerar(eq("ML-P01"), eq("COLLABORATOR"), any())).thenAnswer(invocacao -> {
+            GeradorLicao.LicaoMestra fonte = invocacao.getArgument(2);
+            return new GeradorLicao.Resultado(fonte.teoria(), fonte.conceito(), "Prática adaptada",
+                    fonte.desafio(), "gpt-4o-mini", "trace-sintetico");
+        });
+
+        http.perform(comandoGeracao().header("Authorization", bearerGlobal()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.publicadas[0].situacao").value("PUBLICADA"))
+                .andExpect(jsonPath("$.reprovadas").isEmpty());
+        var salva = jdbc.queryForMap("""
+                SELECT technique_id, corpus_version, model, trace_id, generated_at
+                FROM learning_lessons WHERE origin = 'GERADA'
+                """);
+        assertThat(salva).containsEntry("technique_id", tecnica).containsEntry("corpus_version", "teste-1")
+                .containsEntry("model", "gpt-4o-mini").containsEntry("trace_id", "trace-sintetico");
+        assertThat(salva.get("generated_at")).isEqualTo(AGORA.atOffset(ZoneOffset.UTC));
+
+        http.perform(get(antiga).header("Authorization", autorizacao))
+                .andExpect(jsonPath("$.origem").value("CURADA"))
+                .andExpect(jsonPath("$.pratica").value("Prática de teste"));
+        var outraAutorizacao = bearer(EMPRESA, COLEGA);
+        http.perform(get(pedirP01(outraAutorizacao)).header("Authorization", outraAutorizacao))
+                .andExpect(jsonPath("$.origem").value("GERADA"))
+                .andExpect(jsonPath("$.pratica").value("Prática adaptada"));
+        http.perform(comandoGeracao().header("Authorization", bearerGlobal()))
+                .andExpect(jsonPath("$.publicadas[0].situacao").value("JA_PUBLICADA"));
+        verify(gerador, times(1)).gerar(eq("ML-P01"), eq("COLLABORATOR"), any());
+    }
+
+    @Test
+    void indisponibilidadeEVarianteInvalidaMantemConteudoCurado() throws Exception {
+        cadastrarLicao("ML-P01");
+        when(gerador.gerar(eq("ML-P01"), eq("COLLABORATOR"), any()))
+                .thenThrow(new GeradorLicao.Falha(GeradorLicao.Motivo.INDISPONIVEL))
+                .thenThrow(new GeradorLicao.Falha(GeradorLicao.Motivo.RESPOSTA_INVALIDA))
+                .thenReturn(new GeradorLicao.Resultado("Teoria de teste", "Conceito de teste", "Prazo: 72 dias",
+                        "Peça para classificar [EXEMPLO_FICTICIO].", "gpt-4o-mini", "trace-sintetico"));
+        for (var estado : List.of("GERACAO_INDISPONIVEL", "RESPOSTA_INVALIDA", "FORA_DA_CURADORIA")) {
+            http.perform(comandoGeracao().header("Authorization", bearerGlobal()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.publicadas").isEmpty())
+                    .andExpect(jsonPath("$.reprovadas[0].situacao").value(estado));
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM learning_lessons WHERE origin = 'GERADA'", Integer.class))
+                .isZero();
+        http.perform(get(pedirP01(autorizacao)).header("Authorization", autorizacao))
+                .andExpect(jsonPath("$.origem").value("CURADA"));
+    }
+
+    @Test
+    void somenteAdminDaPlataformaPodeSolicitarParesDoPiloto() throws Exception {
+        http.perform(comandoGeracao()).andExpect(status().isUnauthorized());
+        for (var papel : List.of("COLLABORATOR", "MANAGER", "TENANT_ADMIN")) {
+            http.perform(comandoGeracao().header("Authorization", bearer(EMPRESA, COLABORADOR, papel)))
+                    .andExpect(status().isForbidden());
+        }
+        var foraDoRecorte = """
+                {"pares":[{"codigoTecnica":"ML-P02","perfil":"COLLABORATOR"}]}
+                """;
+        http.perform(comandoGeracao().content(foraDoRecorte).header("Authorization", bearerGlobal()))
+                .andExpect(problemaComTrace(400, "APRENDIZADO_INVALIDO"));
+        var comCampoExtra = """
+                {"pares":[{"codigoTecnica":"ML-P01","perfil":"COLLABORATOR","texto":"não aceito"}]}
+                """;
+        http.perform(comandoGeracao().content(comCampoExtra).header("Authorization", bearerGlobal()))
+                .andExpect(problemaComTrace(400, "APRENDIZADO_INVALIDO"));
+        http.perform(comandoGeracao().header("Authorization", bearerGlobal()))
+                .andExpect(jsonPath("$.reprovadas[0].situacao").value("FONTE_INDISPONIVEL"));
+        verifyNoInteractions(gerador);
+    }
+
+
+    @Test
+    void loteInvalidoNaoTentaGerarNenhumaLicao() throws Exception {
+        var corposInvalidos = List.of("[]", "{}", "{\"pares\":true}", "{\"pares\":[]}",
+                "{\"pares\":[1,2,3,4]}", "{\"pares\":[true]}",
+                "{\"pares\":[{\"codigoTecnica\":1,\"perfil\":\"COLLABORATOR\"}]}",
+                "{\"pares\":[{\"codigoTecnica\":\"ML-P01\",\"perfil\":1}]}",
+                """
+                {"pares":[{"codigoTecnica":"ML-P01","perfil":"COLLABORATOR"},
+                          {"codigoTecnica":"ML-P01","perfil":"COLLABORATOR"}]}
+                """);
+        var admin = bearerGlobal();
+        for (var corpo : corposInvalidos) {
+            http.perform(comandoGeracao().header("Authorization", admin).content(corpo))
+                    .andExpect(problemaComTrace(400, "APRENDIZADO_INVALIDO"));
+        }
+        verifyNoInteractions(gerador);
+    }
+
+    @Test
+    void trocaDaVersaoDuranteGeracaoImpedePublicacaoSobreAFonteAnterior() throws Exception {
+        var tecnica = cadastrarLicao("ML-P01");
+        var antiga = pedirP01(autorizacao);
+        when(gerador.gerar(eq("ML-P01"), eq("COLLABORATOR"), any())).thenAnswer(invocacao -> {
+            GeradorLicao.LicaoMestra fonte = invocacao.getArgument(2);
+            jdbc.update("UPDATE learning_techniques SET active = FALSE WHERE technique_id = ?", tecnica);
+            return new GeradorLicao.Resultado(fonte.teoria(), fonte.conceito(), "Prática adaptada",
+                    fonte.desafio(), "gpt-4o-mini", "trace-da-versao-anterior");
+        });
+
+        http.perform(comandoGeracao().header("Authorization", bearerGlobal()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.publicadas").isEmpty())
+                .andExpect(jsonPath("$.reprovadas[0].situacao").value("FONTE_INDISPONIVEL"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM learning_lessons WHERE origin = 'GERADA'", Integer.class))
+                .isZero();
+        http.perform(get(antiga).header("Authorization", autorizacao))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.origem").value("CURADA"));
+    }
+
+    @Test
+    void publicacaoConcluidaDuranteAChamadaAoProvedorPreservaAOrigemQueChegouPrimeiro() throws Exception {
+        var tecnica = cadastrarLicao("ML-P01");
+        when(gerador.gerar(eq("ML-P01"), eq("COLLABORATOR"), any())).thenAnswer(invocacao -> {
+            GeradorLicao.LicaoMestra fonte = invocacao.getArgument(2);
+            jdbc.update("""
+                    INSERT INTO learning_lessons (lesson_id, technique_id, role, theory, concept, practice,
+                        challenge_statement, corpus_version, origin, model, trace_id, generated_at)
+                    SELECT ?, technique_id, role, theory, concept, 'Prática da primeira publicação',
+                        challenge_statement, corpus_version, 'GERADA', 'gpt-4o-mini', 'trace-primeiro', ?
+                    FROM learning_lessons WHERE technique_id = ? AND origin = 'CURADA'
+                    """, UUID.randomUUID(), AGORA.atOffset(ZoneOffset.UTC), tecnica);
+            return new GeradorLicao.Resultado(fonte.teoria(), fonte.conceito(), "Outra prática",
+                    fonte.desafio(), "gpt-4o-mini", "trace-segundo");
+        });
+
+        http.perform(comandoGeracao().header("Authorization", bearerGlobal()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.publicadas[0].situacao").value("JA_PUBLICADA"));
+        assertThat(jdbc.queryForList("SELECT trace_id FROM learning_lessons WHERE origin = 'GERADA'", String.class))
+                .containsExactly("trace-primeiro");
+        http.perform(get(pedirP01(autorizacao)).header("Authorization", autorizacao))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pratica").value("Prática da primeira publicação"));
+    }
+
+    private static MockHttpServletRequestBuilder comandoGeracao() {
+        return post("/api/v1/admin/aprendizado/geracao").contentType(APPLICATION_JSON)
+                .content("""
+                        {"pares":[{"codigoTecnica":"ML-P01","perfil":"COLLABORATOR"}]}
+                        """);
+    }
+
+    private String pedirP01(String bearer) throws Exception {
+        var resposta = http.perform(post(base(EMPRESA) + "/pedidos").header("Authorization", bearer)
+                        .contentType(APPLICATION_JSON).content("""
+                                {"codigoTecnica":"ML-P01"}
+                                """))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return base(EMPRESA) + "/" + json.readTree(resposta).path("ofertaId").asString();
+    }
+
     private static ResultMatcher problemaComTrace(int statusEsperado, String codigo) {
         return resultado -> {
             status().is(statusEsperado).match(resultado);
@@ -509,12 +676,22 @@ class AprendizadoHttpTests {
     }
 
     private String bearer(String empresa, String pessoa) {
+        return bearer(empresa, pessoa, "COLLABORATOR");
+    }
+
+    private String bearerGlobal() {
+        return bearer(null, "ADMIN-PLATAFORMA-TESTE", "PLATFORM_ADMIN");
+    }
+
+    private String bearer(String empresa, String pessoa, String papel) {
         var agora = Instant.now();
         var claims = JwtClaimsSet.builder().issuer("https://qsoft.local").subject(pessoa)
                 .issuedAt(agora).expiresAt(agora.plusSeconds(300))
-                .claim("company_id", empresa).claim("token_use", "access")
-                .claim("roles", List.of("COLLABORATOR")).build();
+                .claim("token_use", "access").claim("roles", List.of(papel));
+        if (empresa != null) {
+            claims.claim("company_id", empresa);
+        }
         return "Bearer " + jwtEncoder.encode(JwtEncoderParameters.from(
-                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(), claims)).getTokenValue();
+                JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(), claims.build())).getTokenValue();
     }
 }
