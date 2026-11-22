@@ -123,6 +123,9 @@ public class OpenAiResponsesAdapter implements ProvedorIa {
             corpo.put("input", solicitacao.entrada());
             corpo.put("max_output_tokens", solicitacao.maximoTokensSaida());
             corpo.put("store", false);
+            if (solicitacao.respostaComoObjetoJson()) {
+                corpo.putObject("text").putObject("format").put("type", "json_object");
+            }
 
             var builder = HttpRequest.newBuilder(properties.responsesEndpoint())
                     .timeout(properties.timeout())

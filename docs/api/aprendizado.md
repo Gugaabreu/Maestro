@@ -51,3 +51,28 @@ A [fixture da SUI-392](../../scripts/environment/seed-aprendizado-demo.sql) prep
 O roteiro configura os dados e as variáveis do teste de navegador. O cenário percorre a oferta contextual, as quatro etapas, uma reprovação, uma aprovação e a nota de utilidade. [Homologação da SUI-392](../operations/sui-392-homologacao-microlearning.md)
 
 Os erros da aplicação seguem Problem Detail com `codigo` e `traceId`. O BFF devolve `{code, message, traceId?}` com mensagens próprias e códigos HTTP correspondentes. As respostas de erro seguem o contrato de autenticação e a lista fechada de operações já aplicada pelo BFF.
+
+## Geração prévia do piloto
+
+`POST /api/v1/admin/aprendizado/geracao` usa o Bearer JWT do **administrador da plataforma** (`PLATFORM_ADMIN`). O comando roda diretamente no backend. O BFF mantém sua lista fechada de operações de colaborador.
+
+```json
+{"pares":[{"codigoTecnica":"ML-P01","perfil":"COLLABORATOR"}]}
+```
+
+Informe de um a três pares distintos. O piloto admite `ML-P01/COLLABORATOR`, `ML-G01/MANAGER` e `ML-I02/TENANT_ADMIN`. A resposta `200` tem `publicadas` e `reprovadas`. Cada item contém o `par` solicitado e a `situacao`.
+
+| Situação | Significado |
+| --- | --- |
+| `PUBLICADA` | A variante foi gerada, passou nas verificações automáticas e foi persistida. |
+| `JA_PUBLICADA` | A variante da versão ativa já estava publicada. Um novo envio reutiliza o conteúdo e evita nova chamada para esse par. |
+| `FONTE_INDISPONIVEL` | O par ficou sem uma lição curada na versão ativa ou a fonte mudou durante a operação. |
+| `GERACAO_INDISPONIVEL` | A operação foi interrompida no gateway ou o provedor recusou ou devolveu resultado incompleto. |
+| `RESPOSTA_INVALIDA` | O provedor devolveu um resultado fora da estrutura esperada. |
+| `FORA_DA_CURADORIA` | A variante falhou em pelo menos uma verificação determinística. |
+
+Uma reprovação preserva a lição curada. Uma falha inesperada pode devolver `500`. Cada publicação é transacional por par e as variantes já publicadas ficam disponíveis para evitar nova geração. Ofertas anteriores preservam a lição original. A resposta administrativa expõe somente os pares e o estado.
+
+A geração consome apenas material curado global e o papel genérico. Usa o gateway no tenant técnico `MAESTRO`, que concentra os metadados de consumo. A rubrica mantém a avaliação do desafio em memória. As variantes de gestor e administrador ficam disponíveis no catálogo persistido para as jornadas dos respectivos cards.
+
+[Procedimento de homologação e estimativa](../operations/sui-391-piloto-geracao-licoes.md)
