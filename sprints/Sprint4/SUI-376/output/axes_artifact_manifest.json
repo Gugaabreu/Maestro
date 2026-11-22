@@ -1,0 +1,33 @@
+{
+  "algorithm": "NaturalBreakPerCompanyPeriod",
+  "dependencies": {
+    "joblib": "1.6.0",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scikit-learn": "1.9.1"
+  },
+  "development_period": "2026-03-01",
+  "distance_is_probability": false,
+  "features": [
+    "tokens_per_request_3m",
+    "active_days_3m"
+  ],
+  "min_cohort_for_own_cut": 30,
+  "model_sha256": "bce646419b64c267d3b58d1d472cb1ce8bcb8269b1777d7cc8ab52ae731596e2",
+  "model_version": "sui376-eixos-2.0.0",
+  "production_real_tenant_authorization": false,
+  "profiles": {
+    "BL": "Flauta",
+    "BR": "Violino",
+    "EL": "Harpa",
+    "ER": "Violoncelo"
+  },
+  "python": "3.13.18",
+  "real_tenant_validation": "INCONCLUSIVE",
+  "release_scope": "SYNTHETIC_DEMONSTRATION_ONLY",
+  "seed": 42,
+  "source_bundle_sha256": "404267d05b13c9dd1f2d317e9e545cf10b9a6bba18f9a2661ec84165f3079c20",
+  "source_dataset_version": "1.5.0",
+  "source_type": "SYNTHETIC",
+  "transform": "log1p nas duas features; corte por quebra natural em cada eixo"
+}

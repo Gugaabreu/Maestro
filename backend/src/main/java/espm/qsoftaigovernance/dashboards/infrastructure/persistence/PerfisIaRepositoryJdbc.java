@@ -1,6 +1,7 @@
 package espm.qsoftaigovernance.dashboards.infrastructure.persistence;
 
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase;
+import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Fronteiras;
 import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.Inferencia;
 import espm.qsoftaigovernance.dashboards.application.spi.PerfisIaRepository;
 import java.time.LocalDate;
@@ -24,13 +25,26 @@ public class PerfisIaRepositoryJdbc implements PerfisIaRepository {
     public Optional<Inferencia> consultar(String empresa, String colaborador, LocalDate periodo) {
         return consulta("""
                 SELECT s.profile_status, s.usage_evidence_band, s.profile_id, s.tokens_per_request_3m,
-                       s.distinct_tools_3m, s.success_rate_3m
+                       s.distinct_tools_3m, s.success_rate_3m, s.active_days_3m,
+                       tokens.boundary, dias.boundary
                 FROM ai_usage_profile_snapshots s
+                LEFT JOIN ai_usage_profile_axis_cuts tokens ON tokens.company_id = s.company_id
+                    AND tokens.period = s.period AND tokens.model_version = s.model_version
+                    AND tokens.feature = 'tokens_per_request_3m'
+                LEFT JOIN ai_usage_profile_axis_cuts dias ON dias.company_id = s.company_id
+                    AND dias.period = s.period AND dias.model_version = s.model_version
+                    AND dias.feature = 'active_days_3m'
                 """ + ESCOPO + " AND s.employee_id = :colaborador", empresa, periodo)
                 .param("colaborador", colaborador)
                 .query((row, i) -> new Inferencia(row.getString(1), row.getString(2), row.getString(3),
-                        row.getBigDecimal(4), row.getObject(5, Integer.class), row.getBigDecimal(6)))
+                        row.getBigDecimal(4), row.getObject(5, Integer.class), row.getBigDecimal(6),
+                        row.getBigDecimal(7), fronteiras(row.getString(3), row.getBigDecimal(8), row.getBigDecimal(9))))
                 .optional();
+    }
+
+    /** A fronteira só tem sentido para quem recebeu perfil; sem os dois cortes, não há fronteira. */
+    private static Fronteiras fronteiras(String perfil, java.math.BigDecimal tokens, java.math.BigDecimal dias) {
+        return perfil == null || tokens == null || dias == null ? null : new Fronteiras(tokens, dias);
     }
 
     @Override
