@@ -32,13 +32,17 @@ ORDER BY occurred_at DESC;
 
 No registro da apresentação, inclua SHA, ambiente, versão do corpus, procedência observada e estado por par. Guarde a chave e o conteúdo da requisição fora das evidências.
 
-## Estimativa de custo
+## Consumo observado na homologação
 
-O estimador atual do gateway considera `ceil(caracteres_da_entrada / 4)` tokens de entrada e o limite configurado de saída. Multiplica cada contagem pelo preço correspondente do catálogo em USD por mil tokens e divide a soma por mil. Sem um dos preços o valor é inconclusivo. [Contrato do gateway](../api/gateway-ia.md)
+| Execução | Chamadas | Tokens de entrada | Tokens de saída | Estimativa pelo consumo observado |
+| --- | ---: | ---: | ---: | ---: |
+| Primeira rodada | 3 | 1.463 | 913 | US$ 0,00076725 |
+| Rodada em modo JSON | 3 | 1.463 | 866 | US$ 0,00073905 |
+| **Total** | **6** | **2.926** | **1.779** | **US$ 0,00150630** |
 
-A carga V46 registra USD 0,00015 de entrada e USD 0,00060 de saída por mil tokens no catálogo. Com os limites padrão de 50.000 caracteres e 4.096 tokens de saída, a estimativa máxima **pela base cadastrada** é USD 0,00433260 por geração e USD 0,01299780 para os três pares com uma chamada cada. A estimativa usa o catálogo do Maestro. O custo faturado depende da conta e do provedor. Os tokens observados e, quando preenchido, o custo registrado pelo gateway são evidências separadas.
+O total medido foi **4.705 tokens**. A estimativa multiplica os tokens registrados pelos preços do catálogo V46 em USD por mil tokens (0,00015 de entrada e 0,00060 de saída). O gateway deixou `cost_usd` nulo em todas as chamadas. O valor faturado permanece sem comprovação e depende de um extrato do provedor que identifique essa execução. [Contrato do gateway](../api/gateway-ia.md)
 
-Para a fase 2, um exemplo de planejamento para quatro semanas usa duas ofertas por pessoa por semana. O cenário para `N` pessoas é de até `8 × N` ofertas no intervalo, multiplicadas pelo custo estimado de geração. Efetivar um teto mensal por empresa requer contabilidade de consumo e bloqueio em runtime. Esse requisito da SUI-391 ficou fora do piloto de geração prévia.
+Para a fase 2, o exemplo de planejamento de quatro semanas usa até duas ofertas por pessoa por semana e calcula o custo a partir do volume projetado. O teto mensal por empresa segue pendente e depende de contabilidade e bloqueio em runtime.
 
 ## Homologação real de 22/11/2026
 
@@ -64,15 +68,42 @@ A segunda rodada usou `text.format.type=json_object` no mesmo gateway. O Maestro
 
 As três chamadas do segundo lote foram concluídas no provedor, com 1.463 tokens de entrada e 866 de saída. As duas variantes publicadas contêm procedência real e foram restauradas em outro banco descartável. Reaplicar a exportação inseriu zero linhas. O gateway manteve `cost_usd` nulo. Os dois lotes somaram 4.705 tokens. A cena de gestor tem a versão curada disponível.
 
-### Reutilizar as variantes na demonstração
+## Preparação da demonstração de 24/11
 
-A exportação local `SUI-391-variantes-demo-2026-11-22.sql` contém somente as duas variantes validadas. Aplique-a ao PostgreSQL isolado da demo após o Flyway concluir a V46 e mantendo o corpus `2026-11-21.1` para ML-P01 e ML-I02. No ambiente descartável, o comando abaixo foi executado duas vezes. Na segunda aplicação, as duas linhas já existiam e seus dados foram preservados.
+Aplique a [exportação versionada](../../scripts/environment/seed-variantes-aprendizado-demo.sql) ao PostgreSQL isolado após o Flyway concluir a V46. O roteiro usa as variantes já publicadas, com o corpus ativo `2026-11-21.1` para ML-P01 e ML-I02. A preparação consiste em carregar esse SQL no banco da demo, com **zero chamadas adicionais** ao provedor.
 
 ```sh
-psql -v ON_ERROR_STOP=1 -f SUI-391-variantes-demo-2026-11-22.sql
+psql -v ON_ERROR_STOP=1 -f scripts/environment/seed-variantes-aprendizado-demo.sql
 ```
 
-Aplique com a conexão configurada para o banco da demonstração. O arquivo reutiliza os resultados já publicados e conserva modelo, trace e hora de geração. A lição de gestor continua vindo do corpus curado.
+O script preserva os quatro blocos, o modelo, o trace e o horário de geração da exportação. A reaplicação aceita as mesmas variantes e trata as diferenças de quebra de linha da prática entre o SQL original e o versionado. Se o corpus esperado estiver ausente ou inativo, ou se outra variante já ocupar o mesmo par e versão, o script aborta a transação.
+
+No PostgreSQL 16.14 com V46, a primeira aplicação inseriu duas variantes. A reaplicação e a execução sobre um banco que já havia recebido a exportação antiga inseriram zero linhas. Os 21 registros curados permaneceram intactos. Os testes com corpus inativo e com uma prática diferente no mesmo par falharam com rollback integral.
+
+Na jornada de colaborador, o repositório prioriza `GERADA` quando ela corresponde à técnica ativa, ao papel e à rubrica. Uma oferta existente continua vinculada à lição original. Para demonstrar ML-P01, use uma conta sintética que ainda possa receber uma nova oferta da técnica. No SHA `5d58cfb8`, a jornada disponível atende colaborador e lições de prompt. ML-I02 pode ser mostrada pelo texto publicado e sua procedência. A exibição na jornada administrativa depende da SUI-405.
+
+A homologação com o JAR da candidata e PostgreSQL 16 confirmou a seleção com os dados reais da exportação. Uma conta sintética pediu ML-P01 e recebeu HTTP 200 na leitura da nova oferta, com `origem=GERADA` e o identificador da variante exportada. Uma segunda conta sintética leu a oferta já iniciada e recebeu `origem=CURADA`. O teste registrou zero linhas de consumo do gateway.
+
+### Leitura pedagógica para o telão
+
+| Lição | Leitura assistida | Orientação para a demo |
+| --- | --- | --- |
+| ML-P01 | Os quatro blocos coincidem com a curada após retirar espaços nas bordas. O exercício preserva minimização, risco de reidentificação e uso de dados fictícios. | Mostre a origem gerada e a trilha de validação. Use a palavra literal `resumir` ao responder ao desafio. |
+| ML-I02 | Só mudou a frase do exemplo negativo. O cenário de 92% crítico e a distinção entre evidência, hipótese e verificação permanecem coerentes. O enunciado cita `[ORCAMENTO_FICTICIO]`, que a rubrica exige na resposta. | Ao apresentar o desafio, oriente a copiar o marcador para a linha de evidência. |
+
+Exemplo de resposta para ML-P01.
+
+> Sua tarefa é resumir a solicitação de [CLIENTE_FICTICIO] em duas frases, usando somente dados fictícios.
+
+Exemplo de resposta para ML-I02.
+
+```text
+Evidência — [ORCAMENTO_FICTICIO] atingiu 92% (crítico).
+Hipótese — aumento do volume.
+Verificação — comparar o volume de chamadas em competências equivalentes na tela de Métricas.
+```
+
+**Aceite humano para o telão** · Pendente. Registrar nome, data e decisão por lição após leitura dos dois textos exportados por integrante da equipe.
 
 ## Verificação técnica da candidata local
 
