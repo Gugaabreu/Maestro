@@ -8,6 +8,7 @@ import espm.qsoftaigovernance.identidade.application.UsuarioNaoEncontradoExcepti
 import espm.qsoftaigovernance.identidade.application.spi.UsuarioAdministracaoRepository;
 import espm.qsoftaigovernance.organizacao.application.ConflitoOrganizacionalException;
 import espm.qsoftaigovernance.organizacao.application.GerenciaOrganizacionalUseCase;
+import espm.qsoftaigovernance.organizacao.application.RecursoOrganizacionalNaoEncontradoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,7 +86,11 @@ public class GerenciarGerenteService implements GerenciarGerenteUseCase {
         if (usuario.perfil() != PapelAcesso.MANAGER) {
             throw new GerenteConflitoException("Somente MANAGER pode ser despromovido para COLLABORATOR");
         }
-        organizacao.despromover(empresaId, gerenteId);
+        try {
+            organizacao.despromover(empresaId, gerenteId);
+        } catch (RecursoOrganizacionalNaoEncontradoException ignored) {
+            // Repara cadastros legados cujo papel MANAGER foi gravado sem o vínculo organizacional.
+        }
         usuarios.alterarPerfil(empresaId, gerenteId, PapelAcesso.COLLABORATOR);
         usuarios.revogarRefreshTokens(gerenteId, clock.instant());
     }
