@@ -13,6 +13,7 @@ import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUse
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Departamento;
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase.Empresa;
 import espm.qsoftaigovernance.organizacao.application.GerenciaOrganizacionalUseCase;
+import espm.qsoftaigovernance.organizacao.application.RecursoOrganizacionalNaoEncontradoException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -169,6 +171,19 @@ class GerenciarGerenteServiceBranchTests {
         service.despromover(EMPRESA, USUARIO);
 
         verify(organizacao).despromover(EMPRESA, USUARIO);
+        verify(usuarios).alterarPerfil(EMPRESA, USUARIO, PapelAcesso.COLLABORATOR);
+        verify(usuarios).revogarRefreshTokens(USUARIO, AGORA);
+    }
+
+    @Test
+    void despromoverReparaGerenteLegadoSemVinculoOrganizacional() {
+        when(usuarios.consultar(EMPRESA, USUARIO))
+                .thenReturn(Optional.of(usuario(true, PapelAcesso.MANAGER)));
+        doThrow(new RecursoOrganizacionalNaoEncontradoException("Gerente"))
+                .when(organizacao).despromover(EMPRESA, USUARIO);
+
+        service.despromover(EMPRESA, USUARIO);
+
         verify(usuarios).alterarPerfil(EMPRESA, USUARIO, PapelAcesso.COLLABORATOR);
         verify(usuarios).revogarRefreshTokens(USUARIO, AGORA);
     }

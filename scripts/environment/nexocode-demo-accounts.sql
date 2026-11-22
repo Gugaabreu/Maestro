@@ -41,4 +41,21 @@ CROSS JOIN (SELECT password_hash FROM auth_users
             WHERE user_id = 'PLATFORM-BOOTSTRAP') bootstrap
 WHERE u.company_id = 'C01' AND u.user_id = v.user_id;
 
+-- O papel de gestor e o seu escopo organizacional formam uma única identidade.
+-- Mantém a conta demonstrativa coerente mesmo ao reaplicar o script.
+INSERT INTO department_managers (manager_id, company_id, department_id)
+SELECT u.user_id, u.company_id, e.department_id
+FROM auth_users u
+JOIN employees e
+  ON e.company_id = u.company_id
+ AND e.employee_id = u.user_id
+WHERE u.company_id = 'C01'
+  AND u.user_id = 'C01-E0007'
+  AND u.access_role = 'MANAGER'
+  AND u.active
+  AND e.active
+ON CONFLICT (manager_id) DO UPDATE
+SET company_id = EXCLUDED.company_id,
+    department_id = EXCLUDED.department_id;
+
 COMMIT;

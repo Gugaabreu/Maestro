@@ -59,6 +59,18 @@ describe('Jornada de prática do colaborador', () => {
     }
   }
 
+  it('mantém todas as ações dos cartões abaixo do conteúdo', async () => {
+    render(<MemoryRouter><CollaboratorLearning /></MemoryRouter>);
+
+    const abrir = await screen.findByRole('button', { name: /Abrir lição: Pratique com dados fictícios/ });
+    const pedir = screen.getByRole('button', { name: /Pedir lição: Pratique com dados fictícios/ });
+
+    for (const botao of [abrir, pedir]) {
+      expect(botao.closest('li')).toHaveClass('flex-col', 'items-start');
+      expect(botao.closest('li')).not.toHaveClass('justify-between');
+    }
+  });
+
   it('registra as quatro etapas, exibe a correção por critério e salva a utilidade', async () => {
     vi.mocked(aprendizado.submeterDesafio).mockResolvedValue({
       resultado: 'APROVADO', criteriosAtendidos: ['SEM_DADO_PESSOAL'],
