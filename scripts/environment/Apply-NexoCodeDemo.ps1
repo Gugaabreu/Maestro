@@ -20,12 +20,13 @@ function Apply-Sql([string]$File) {
     Assert-Exit "Aplicacao de $File"
 }
 
-docker compose --env-file backend/.env up -d postgres backend
+docker compose --env-file backend/.env up -d --build postgres backend bff
 Assert-Exit 'Inicializacao dos servicos'
 
 Apply-Sql 'scripts/environment/nexocode-data-analytics-tasks-demo.sql'
 Apply-Sql 'scripts/environment/manager-personal-tasks-demo.sql'
 Apply-Sql 'scripts/environment/nexocode-demo-accounts.sql'
+Apply-Sql 'scripts/environment/manager-utility-demo.sql'
 
 $output = Join-Path $env:TEMP ('maestro-perfis-' + [guid]::NewGuid().ToString('N') + '.sql')
 try {
@@ -48,13 +49,13 @@ Assert-Exit 'Inicio da publicacao das recomendacoes'
 if (-not $containerId) { throw 'O container de publicacao nao retornou identificador.' }
 try {
     $published = $false
-    for ($attempt = 0; $attempt -lt 24; $attempt++) {
+    for ($attempt = 0; $attempt -lt 120; $attempt++) {
         Start-Sleep -Seconds 3
         $logs = docker logs $containerId 2>&1 | Out-String
-        if ($logs.Contains('Publicação SUI-315 concluída')) { $published = $true; break }
+        if ($logs.Contains('Snapshots inseridos:')) { $published = $true; break }
         if ($logs.Contains('Application run failed') -or $logs.Contains('ERROR')) { throw "Publicacao falhou. Confira: docker logs $containerId" }
     }
-    if (-not $published) { throw "Publicacao nao confirmou conclusao. Confira: docker logs $containerId" }
+    if (-not $published) { throw "Publicacao nao confirmou conclusao em 6 minutos. Ultimos logs:`n$(docker logs --tail 80 $containerId 2>&1 | Out-String)" }
 } finally {
     docker stop $containerId | Out-Null
 }
