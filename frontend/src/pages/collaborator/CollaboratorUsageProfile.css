@@ -1,0 +1,176 @@
+/*
+ * Página "Meu perfil de uso de IA", no visual da referência Maestro (Lovable):
+ * a página inteira é o palco azul-petróleo, sem moldura clara, com um único destaque laranja.
+ * Uma paleta só para todos os perfis: a cor não sugere hierarquia entre eles.
+ */
+.usage-dossier {
+  --m-navy: oklch(0.27 0.045 192);
+  --m-navy-deep: oklch(0.2 0.04 192);
+  --m-paper: oklch(0.975 0.008 180);
+  --m-on-dark: oklch(0.99 0.003 180);
+  --m-flame: oklch(0.65 0.24 35);
+  --m-sun: oklch(0.84 0.17 80);
+  --m-teal: oklch(0.46 0.08 190);
+  --m-teal-light: oklch(0.55 0.1 190);
+  --m-line: color-mix(in oklch, var(--m-on-dark) 22%, transparent);
+  --m-panel: color-mix(in oklch, var(--m-on-dark) 7%, transparent);
+  --m-muted: color-mix(in oklch, var(--m-on-dark) 72%, transparent);
+  /* Compatibilidade com os painéis que já usam as variáveis anteriores. */
+  --profile-panel: var(--m-navy-deep);
+  --profile-accent: var(--m-sun);
+  --profile-muted: var(--m-muted);
+  --profile-foreground: var(--m-on-dark);
+  background: var(--m-navy);
+  color: var(--m-on-dark);
+}
+
+.usage-dossier :focus-visible { outline: 3px solid var(--m-flame); outline-offset: 3px; }
+.usage-dossier .dossier-muted { color: var(--m-muted); }
+
+.maestro-stage {
+  display: grid;
+  gap: 16px;
+}
+.maestro-muted { color: var(--m-muted); }
+
+.maestro-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+.maestro-greeting { font-size: 18px; color: var(--m-muted); }
+.maestro-hero > div:first-child { container-type: inline-size; }
+/* O tamanho acompanha a largura da coluna sem quebrar a combinação dos eixos. */
+.maestro-title {
+  margin-top: 4px;
+  font: 700 clamp(32px, 12.5cqi, 68px) / 1.02 Poppins, sans-serif;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.maestro-stage.text-center .maestro-title { white-space: normal; font-size: clamp(36px, 7vw, 72px); }
+.maestro-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; max-width: 22rem; }
+.maestro-tags li {
+  border: 1px solid var(--m-line);
+  background: color-mix(in oklch, var(--m-on-dark) 10%, transparent);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.maestro-spotlight { position: relative; isolation: isolate; display: grid; place-items: center; min-height: 280px; }
+.maestro-beam {
+  position: absolute; inset: 0 8% 12%; z-index: -1;
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--m-teal-light) 70%, transparent), color-mix(in oklch, var(--m-teal-light) 20%, transparent));
+  opacity: 0.55;
+}
+.maestro-floor {
+  width: 70%; height: 22px; margin-top: 6px; border-radius: 50%;
+  background: color-mix(in oklch, var(--m-teal-light) 45%, transparent);
+}
+
+.maestro-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; }
+.maestro-panel {
+  border: 1px solid var(--m-line);
+  background: var(--m-panel);
+  border-radius: 18px;
+  padding: 18px 22px;
+}
+.maestro-panel-title { font: 600 16px / 1.3 Poppins, sans-serif; }
+.maestro-axis { margin-top: 18px; }
+.maestro-axis-info { min-height: 1.25rem; margin-top: 4px; font-size: 12px; }
+.maestro-axis-legend { display: grid; gap: 3px; margin-top: 16px; font-size: 12px; color: var(--m-muted); }
+.maestro-axis-legend strong { color: var(--m-on-dark); }
+.maestro-track { position: relative; height: 6px; margin-top: 10px; border-radius: 999px; background: var(--m-line); }
+.maestro-boundary {
+  position: absolute; left: 50%; top: 50%; width: 2px; height: 22px;
+  background: var(--m-on-dark); opacity: 0.8; transform: translate(-50%, -50%); border-radius: 2px;
+}
+.maestro-knob {
+  position: absolute; top: 50%; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--m-flame); transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--m-flame) 25%, transparent);
+}
+
+.maestro-flame-card { border-radius: 18px; background: var(--m-teal); padding: 18px 22px; text-align: center; }
+
+.maestro-bars { display: flex; align-items: flex-end; gap: 4px; height: 96px; margin-top: 16px; }
+.maestro-bars span { flex: 1 1 0; min-width: 2px; height: 6px; border-radius: 4px; background: var(--m-line); }
+.maestro-bars span.is-used { background: var(--m-on-dark); border-radius: 999px; }
+
+.maestro-chip { border: 1px solid var(--m-line); border-radius: 999px; padding: 6px 14px; font-weight: 500; }
+.maestro-chip.is-lead { border-color: var(--m-flame); background: var(--m-flame); }
+.maestro-stack { display: flex; height: 8px; margin-top: 16px; overflow: hidden; border-radius: 999px; background: var(--m-navy-deep); }
+
+.maestro-timbre { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; }
+.maestro-mini { display: grid; justify-items: center; gap: 4px; max-width: 7.5rem; }
+.maestro-step { font: 700 28px / 1 Poppins, sans-serif; color: var(--m-sun); margin-bottom: 6px; }
+
+/* O painel de recomendações escuro herda a cor do texto: aqui ele fica sobre o palco. */
+.maestro-recommendations { color: var(--m-on-dark); }
+.maestro-recommendations > section { background: var(--m-panel); border-color: var(--m-line); border-radius: 18px; }
+
+.dossier-disclosure {
+  border: 1px solid var(--m-line);
+  border-radius: 18px;
+  background: var(--m-panel);
+  padding: 14px 18px;
+}
+.dossier-disclosure summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+
+@media (max-width: 767px) {
+  .maestro-hero, .maestro-grid, .maestro-timbre { grid-template-columns: minmax(0, 1fr); }
+  .maestro-spotlight { min-height: 220px; }
+  .stage-mascot { width: min(78%, 240px); }
+  .maestro-bars { gap: 2px; }
+}
+/*
+ * Mascotes dos instrumentos. O balanço contínuo fica num invólucro e a reação ao hover
+ * em outro, para as duas animações não brigarem pelo mesmo transform.
+ * Só transform e opacity: a animação roda no compositor, sem recalcular layout.
+ */
+.stage-mascot {
+  position: relative;
+  width: min(100%, 300px);
+  /* A proporção vem de cada mascote (estilo inline), para reservar o espaço antes de carregar. */
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.stage-mascot-idle,
+.stage-mascot-react { position: absolute; inset: 0; transform-origin: 50% 92%; }
+.stage-mascot-idle { animation: mascot-sway var(--mascot-tempo, 3.8s) ease-in-out infinite; }
+/* Ritmados (uso em mais dias) balançam num compasso mais marcado; livres, mais devagar. */
+.stage-mascot[data-instrument='BR'], .stage-mascot[data-instrument='ER'] { --mascot-tempo: 3.2s; }
+.stage-mascot[data-instrument='BL'], .stage-mascot[data-instrument='EL'] { --mascot-tempo: 4.2s; }
+.stage-mascot-frame {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  user-select: none; pointer-events: none;
+}
+/* Crossfade em duas etapas: o quadro que chega aparece por cima, e o que sai
+   some logo depois. Assim nunca há um instante com os dois meio transparentes. */
+.stage-mascot-frame.is-open { opacity: 0; transition: opacity 160ms ease-in 120ms; }
+.stage-mascot-frame.is-closed { opacity: 1; transition: opacity 0ms linear 0ms; }
+.stage-mascot[data-awake='true'] .stage-mascot-frame.is-open { opacity: 1; transition: opacity 140ms ease-out 0ms; }
+.stage-mascot[data-awake='true'] .stage-mascot-frame.is-closed { opacity: 0; transition: opacity 120ms ease-out 110ms; }
+/* "Susto" ao acordar e acomodação ao voltar a tocar, ancorados nos pés. */
+.stage-mascot[data-awake='true'] .stage-mascot-react { animation: mascot-perk 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.stage-mascot[data-awake='false'] .stage-mascot-react { animation: mascot-settle 520ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes mascot-sway {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg) scale(1, 1); }
+  50% { transform: translateY(-5px) rotate(1.2deg) scale(1.008, 0.992); }
+}
+@keyframes mascot-perk {
+  0% { transform: scale(1, 1); }
+  30% { transform: scale(1.04, 0.95); }
+  65% { transform: scale(0.98, 1.045) translateY(-4px); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes mascot-settle {
+  0% { transform: scale(1, 1); }
+  45% { transform: scale(1.02, 0.975); }
+  100% { transform: scale(1, 1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-mascot-idle,
+  .stage-mascot[data-awake] .stage-mascot-react { animation: none; }
+}

@@ -131,7 +131,7 @@ def feature_matrix(frame: pd.DataFrame, features: tuple[str, ...]) -> np.ndarray
     if not set(features).issubset(frame.columns):
         raise ValueError("Features selecionadas ausentes da entrada.")
     numeric = frame[list(features)].apply(pd.to_numeric, errors="coerce")
-    values = numeric.to_numpy(dtype=float)
+    values = numeric.to_numpy(dtype=float, copy=True)
     if not np.isfinite(values).all() or (values < 0).any():
         raise ValueError("Registro elegível com feature ausente ou inválida; inferência interrompida.")
     if "success_rate_3m" in features and (numeric["success_rate_3m"] > 1).any():
@@ -409,6 +409,282 @@ def score_bundle(model_dir: Path, source_zip: Path, table_name: str, output_csv:
     score_population(bundle, source).to_csv(output_csv, index=False)
 
 
+
+# --------------------------------------------------------------------------
+# SUI-XXX: perfis por eixos (2 eixos, 4 perfis) — adição à versão k-means.
+# O k-means acima permanece intacto e publicável; este modo é independente.
+# --------------------------------------------------------------------------
+
+AXES_MODEL_VERSION = "sui376-eixos-2.0.0"
+AXES_FEATURES = ("tokens_per_request_3m", "active_days_3m")
+AXES_LETTERS = {
+    "tokens_per_request_3m": ("E", "B"),
+    "active_days_3m": ("R", "L"),
+}
+AXES_PROFILES = {"ER": "Violoncelo", "EL": "Harpa", "BR": "Violino", "BL": "Flauta"}
+AXES_MIN_COHORT = 30
+AXES_TEXT = {
+    "tokens_per_request_3m": ("pedidos mais longos", "pedidos mais curtos"),
+    "active_days_3m": ("uso distribuído em mais dias", "uso concentrado em menos dias"),
+}
+
+
+def axis_columns(frame: pd.DataFrame) -> dict[str, np.ndarray]:
+    """Valores transformados dos eixos, com a mesma validação do modo k-means."""
+    values = feature_matrix(frame, AXES_FEATURES)
+    return {name: values[:, index] for index, name in enumerate(AXES_FEATURES)}
+
+
+def natural_break(values: np.ndarray, seed: int = SEED) -> float:
+    """Ponto de corte de um eixo: fronteira entre os dois agrupamentos naturais."""
+    if len(np.unique(values)) < 2:
+        return float(values[0]) if len(values) else 0.0
+    model = KMeans(n_clusters=2, random_state=seed, n_init=20).fit(values.reshape(-1, 1))
+    return float(np.sort(model.cluster_centers_.ravel()).mean())
+
+
+def fit_axes(development: pd.DataFrame, seed: int = SEED) -> dict:
+    """Cortes de referência, usados quando a coorte da empresa é pequena demais."""
+    validate_population(development)
+    if not development.profile_status.eq("ELIGIBLE").all():
+        raise ValueError("Os cortes de referência exigem apenas registros elegíveis.")
+    columns = axis_columns(development)
+    with threadpool_limits(limits=1):
+        reference = {name: natural_break(columns[name], seed) for name in AXES_FEATURES}
+    return {
+        "features": AXES_FEATURES,
+        "reference_cuts": reference,
+        "min_cohort": AXES_MIN_COHORT,
+        "method": "natural_break_per_company_period",
+        "version": AXES_MODEL_VERSION,
+    }
+
+
+def axes_cuts(bundle: dict, population: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
+    """Um corte por empresa e período; coorte pequena herda o corte de referência."""
+    validate_population(population)
+    eligible = population.loc[population.profile_status.eq("ELIGIBLE")]
+    rows = []
+    with threadpool_limits(limits=1):
+        for (company, period), cohort in eligible.groupby(["company_id", "period"], sort=True):
+            columns = axis_columns(cohort)
+            big = len(cohort) >= bundle["min_cohort"]
+            for name in AXES_FEATURES:
+                rows.append({
+                    "company_id": company, "period": period, "feature": name,
+                    "cut": natural_break(columns[name], seed) if big
+                    else bundle["reference_cuts"][name],
+                    "cut_source": "COHORT_NATURAL_BREAK" if big else "DEVELOPMENT_REFERENCE",
+                    "eligible_count": len(cohort),
+                })
+    return pd.DataFrame(rows, columns=["company_id", "period", "feature", "cut",
+                                       "cut_source", "eligible_count"])
+
+
+def score_population_axes(bundle: dict, population: pd.DataFrame,
+                          cuts: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Atribui o perfil de 2 letras. Sem `cuts`, calcula os cortes da própria entrada."""
+    validate_population(population)
+    if list(bundle["features"]) != list(AXES_FEATURES):
+        raise ValueError("Bundle de eixos com features divergentes do contrato.")
+    if cuts is None:
+        cuts = axes_cuts(bundle, population)
+    lookup = {(row.company_id, row.period, row.feature): (row.cut, row.cut_source)
+              for row in cuts.itertuples(index=False)}
+
+    columns = list(KEY) + ["profile_status", "usage_evidence_band"]
+    columns += [name for name in AXES_FEATURES if name not in columns]
+    result = population[columns].copy()
+    result["model_version"] = bundle["version"]
+    result["profile_id"] = pd.Series(pd.NA, index=result.index, dtype="string")
+    for name in AXES_FEATURES:
+        result[f"cut_{name}"] = pd.Series(pd.NA, index=result.index, dtype="Float64")
+    result["cut_source"] = pd.Series(pd.NA, index=result.index, dtype="string")
+
+    eligible = result.profile_status.eq("ELIGIBLE")
+    if not eligible.any():
+        return result
+    values = axis_columns(result.loc[eligible])
+    letters, origem = [], []
+    for position, row in enumerate(result.loc[eligible].itertuples(index=False)):
+        sigla, fonte = "", None
+        for name in AXES_FEATURES:
+            key = (row.company_id, row.period, name)
+            if key not in lookup:
+                raise ValueError(f"Corte ausente para {row.company_id}/{row.period}/{name}.")
+            cut, fonte = lookup[key]
+            high, low = AXES_LETTERS[name]
+            sigla += high if values[name][position] > cut else low
+        if sigla not in AXES_PROFILES:
+            raise ValueError(f"Sigla fora do contrato: {sigla}.")
+        letters.append(sigla)
+        origem.append(fonte)
+    result.loc[eligible, "profile_id"] = letters
+    result.loc[eligible, "cut_source"] = origem
+    for name in AXES_FEATURES:
+        result.loc[eligible, f"cut_{name}"] = [
+            lookup[(row.company_id, row.period, name)][0]
+            for row in result.loc[eligible].itertuples(index=False)
+        ]
+    return result
+
+
+def axes_descriptions(labeled: pd.DataFrame) -> list[dict]:
+    """Descrição neutra de cada perfil; nenhum perfil é melhor que outro."""
+    rows = []
+    overall = labeled[list(AXES_FEATURES)].median()
+    for sigla, instrumento in sorted(AXES_PROFILES.items()):
+        cohort = labeled.loc[labeled.profile_id.eq(sigla)]
+        phrases = [AXES_TEXT[name][0 if sigla[index] == AXES_LETTERS[name][0] else 1]
+                   for index, name in enumerate(AXES_FEATURES)]
+        rows.append({
+            "profile_id": sigla,
+            "instrument": instrumento,
+            "name": "; ".join(phrases),
+            "interpretation": "Descreve como a pessoa usa IA em relação à própria empresa; "
+                              "não mede competência, produtividade nem qualidade.",
+            "development_size": int(len(cohort)),
+            "observed_medians": {name: (float(cohort[name].median()) if len(cohort) else None)
+                                 for name in AXES_FEATURES},
+            "reference_medians": {name: float(overall[name]) for name in AXES_FEATURES},
+        })
+    return rows
+
+
+def axes_validation(bundle: dict, development: pd.DataFrame, labeled: pd.DataFrame,
+                    seed: int = SEED) -> dict:
+    """Estabilidade do modo de eixos, nos mesmos moldes do relatório do k-means."""
+    columns = axis_columns(development)
+    base = labeled.profile_id.to_numpy()
+
+    def siglas_para(cortes: dict[str, float], vals: dict[str, np.ndarray]) -> np.ndarray:
+        partes = []
+        for name in AXES_FEATURES:
+            high, low = AXES_LETTERS[name]
+            partes.append(np.where(vals[name] > cortes[name], high, low))
+        return np.array(["".join(item) for item in zip(*partes)])
+
+    referencia = siglas_para(bundle["reference_cuts"], columns)
+    with threadpool_limits(limits=1):
+        semente = {}
+        for alternativa in (43, 44, 45):
+            cortes = {name: natural_break(columns[name], alternativa) for name in AXES_FEATURES}
+            semente[str(alternativa)] = float(
+                (siglas_para(cortes, columns) == referencia).mean())
+        amostra = {}
+        for alternativa in (43, 44, 45):
+            escolha = np.random.default_rng(alternativa).choice(
+                len(development), int(0.8 * len(development)), replace=False)
+            cortes = {name: natural_break(columns[name][escolha], alternativa)
+                      for name in AXES_FEATURES}
+            amostra[str(alternativa)] = float(
+                (siglas_para(cortes, columns) == referencia).mean())
+        escala = {}
+        for nome, transformacao in (
+            ("sem_escalar", lambda v: v),
+            ("standard_scaler", lambda v: StandardScaler().fit_transform(v.reshape(-1, 1)).ravel()),
+            ("robust_scaler", lambda v: RobustScaler().fit_transform(v.reshape(-1, 1)).ravel()),
+        ):
+            cortes, vals = {}, {}
+            for name in AXES_FEATURES:
+                convertido = transformacao(columns[name])
+                cortes[name] = natural_break(convertido, seed)
+                vals[name] = convertido
+            escala[nome] = float((siglas_para(cortes, vals) == referencia).mean())
+    tamanhos = labeled.profile_id.value_counts().sort_index()
+    return {
+        "method": bundle["method"],
+        "features": list(AXES_FEATURES),
+        "reference_cuts": bundle["reference_cuts"],
+        "min_cohort_for_own_cut": bundle["min_cohort"],
+        "development_group_sizes": {k: int(v) for k, v in tamanhos.items()},
+        "smallest_development_group": int(tamanhos.min()) if len(tamanhos) else 0,
+        "axis_spearman_development": float(pd.Series(columns[AXES_FEATURES[0]]).corr(
+            pd.Series(columns[AXES_FEATURES[1]]), method="spearman")),
+        "seed_stability_agreement": semente,
+        "subsample_stability_agreement": amostra,
+        "scaler_stability_agreement": escala,
+        "release_scope": "SYNTHETIC_DEMONSTRATION_ONLY",
+        "real_tenant_validation": "INCONCLUSIVE",
+        "conclusion": "Demonstração sintética descritiva. O corte é relativo à própria empresa, "
+                      "portanto o perfil pode mudar quando a composição da empresa muda.",
+    }
+
+
+def train_axes(source_zip: Path, output: Path) -> None:
+    """Ajusta os cortes de referência e publica os artefatos do modo de eixos."""
+    output.mkdir(parents=True, exist_ok=True)
+    with SourceBundle(source_zip) as source:
+        development = source.table("model_development_snapshot.csv")
+        development_population = source.table("development_population_snapshot.csv")
+        validate_snapshots(development_population, development,
+                           source.manifest["development_snapshot_period"])
+        bundle = fit_axes(development)
+
+        panel = source.table("collaborator_period_features.csv")
+        cuts = axes_cuts(bundle, panel)
+        scored = score_population_axes(bundle, panel, cuts)
+        labeled = development.merge(scored[list(KEY) + ["profile_id"]], on=list(KEY),
+                                    validate="one_to_one")
+        if labeled.profile_id.isna().any():
+            raise ValueError("Registro elegível do desenvolvimento ficou sem perfil.")
+        profiles = axes_descriptions(labeled)
+        menor = min(item["development_size"] for item in profiles)
+        if menor < AXES_MIN_COHORT:
+            raise ValueError(f"A escolha produz grupo de {menor} no desenvolvimento; revisar análise.")
+
+        model_path = output / "model_axes.joblib"
+        joblib.dump(bundle, model_path)
+        cuts.to_csv(output / "axes_cuts.csv", index=False)
+        scored.to_csv(output / "axes_assignments.csv", index=False)
+        write_json(output / "axes_profile_descriptions.json", profiles)
+        write_json(output / "axes_validation_report.json",
+                   axes_validation(bundle, development, labeled))
+        write_json(output / "axes_artifact_manifest.json", {
+            "model_version": AXES_MODEL_VERSION,
+            "algorithm": "NaturalBreakPerCompanyPeriod",
+            "seed": SEED,
+            "features": list(AXES_FEATURES),
+            "profiles": AXES_PROFILES,
+            "min_cohort_for_own_cut": AXES_MIN_COHORT,
+            "transform": "log1p nas duas features; corte por quebra natural em cada eixo",
+            "source_bundle_sha256": SOURCE_BUNDLE_SHA256,
+            "source_dataset_version": source.manifest["version"],
+            "source_type": "SYNTHETIC",
+            "model_sha256": sha256(model_path.read_bytes()),
+            "development_period": source.manifest["development_snapshot_period"],
+            "python": platform.python_version(),
+            "dependencies": {name: metadata.version(name)
+                             for name in ("numpy", "pandas", "scikit-learn", "joblib")},
+            "distance_is_probability": False,
+            "production_real_tenant_authorization": False,
+            "release_scope": "SYNTHETIC_DEMONSTRATION_ONLY",
+            "real_tenant_validation": "INCONCLUSIVE",
+        })
+
+
+def score_axes_bundle(model_dir: Path, source_zip: Path, table_name: str,
+                      output_csv: Path) -> None:
+    """Aplica os cortes publicados a um painel auditado da SUI-374."""
+    manifest = json.loads((model_dir / "axes_artifact_manifest.json").read_text(encoding="utf-8"))
+    model_path = model_dir / "model_axes.joblib"
+    if sha256(model_path.read_bytes()) != manifest["model_sha256"]:
+        raise ValueError("Hash do modelo de eixos não corresponde ao manifesto.")
+    bundle = joblib.load(model_path)  # Apenas artefato local confiável; joblib executa pickle.
+    if bundle["version"] != manifest["model_version"] or list(bundle["features"]) != manifest["features"]:
+        raise ValueError("Modelo e manifesto divergentes.")
+    allowed = {"collaborator_period_features.csv", "development_population_snapshot.csv",
+               "evaluation_population_snapshot.csv"}
+    if table_name not in allowed:
+        raise ValueError("A inferência aceita apenas painéis auditados da SUI-374.")
+    with SourceBundle(source_zip) as source_bundle:
+        source = source_bundle.table(table_name)
+    published = model_dir / "axes_cuts.csv"
+    cuts = pd.read_csv(published, dtype={"company_id": "string", "period": "string"}) \
+        if published.exists() else None
+    output_csv.parent.mkdir(parents=True, exist_ok=True)
+    score_population_axes(bundle, source, cuts).to_csv(output_csv, index=False)
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -425,9 +701,23 @@ def main() -> None:
                                                    "development_population_snapshot.csv",
                                                    "evaluation_population_snapshot.csv"), required=True)
     scoring.add_argument("--output-csv", type=Path, required=True)
+    axes_training = commands.add_parser("train-axes", help="Ajusta e publica o modo de eixos (4 perfis).")
+    axes_training.add_argument("--source-zip", type=Path, required=True)
+    axes_training.add_argument("--output-dir", type=Path, required=True)
+    axes_scoring = commands.add_parser("score-axes", help="Aplica os cortes publicados do modo de eixos.")
+    axes_scoring.add_argument("--model-dir", type=Path, required=True)
+    axes_scoring.add_argument("--source-zip", type=Path, required=True)
+    axes_scoring.add_argument("--table-name", choices=("collaborator_period_features.csv",
+                                                        "development_population_snapshot.csv",
+                                                        "evaluation_population_snapshot.csv"), required=True)
+    axes_scoring.add_argument("--output-csv", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "train":
         train(args.source_zip, args.output_dir, args.feature_set, args.clusters, args.analyze_only)
+    elif args.command == "train-axes":
+        train_axes(args.source_zip, args.output_dir)
+    elif args.command == "score-axes":
+        score_axes_bundle(args.model_dir, args.source_zip, args.table_name, args.output_csv)
     else:
         score_bundle(args.model_dir, args.source_zip, args.table_name, args.output_csv)
 

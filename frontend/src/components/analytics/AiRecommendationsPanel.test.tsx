@@ -21,3 +21,21 @@ it('preserva uma revisão FinOps quando não há sugestões personalizadas', asy
   expect(screen.getByText(/Sugestões personalizadas indisponíveis/)).toBeInTheDocument();
   expect(getAiRecommendations).toHaveBeenCalledWith('company-admin', 'C01', '2026-07', expect.any(AbortSignal));
 });
+
+it('rotula as evidências da geração por eixos com nomes legíveis', async () => {
+  const versao = 'sui376-eixos-2.0.0';
+  const evidencia = (chave: string, valor: number | string, unidade: string | null) =>
+    ({ chave, fonte: 'SUI-377', valor, unidade, versao, cobertura: null });
+  vi.mocked(getAiRecommendations).mockResolvedValueOnce({
+    company_id: 'C01', period: '2026-07-01', estado_ml: 'DISPONIVEL',
+    acoes: [{
+      origem: 'ML', regra_id: 'REVISAR_USO_PROPRIO', regra_versao: 'sui315-piloto-1.0.1', prioridade: 1,
+      profile_id: 'BL', model_version: versao, acao: 'Revisar seus hábitos de uso de IA',
+      justificativa: 'Use os indicadores da janela.', limitacao: 'Demonstração sintética.',
+      evidencias: [evidencia('active_days_3m', 21, 'DIAS'), evidencia('profile_share_BL', 0.4, 'PROPORCAO')],
+    }],
+  });
+  render(<AiRecommendationsPanel mode="collaborator" companyId="C01" month="2026-07" />);
+  expect(await screen.findByText(/Dias com uso de IA: 21 dias/)).toBeInTheDocument();
+  expect(screen.getByText(/Participação do perfil Flauta: 40%/)).toBeInTheDocument();
+});

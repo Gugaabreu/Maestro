@@ -102,12 +102,7 @@ public class PerfisIaController {
     }
 
     private static String nome(String perfil) {
-        if (perfil == null) return null;
-        return switch (perfil) {
-            case "P01" -> "mais tokens por requisição; menor diversidade de ferramentas";
-            case "P02" -> "menos tokens por requisição; maior diversidade de ferramentas";
-            default -> throw new IllegalArgumentException("Perfil fora da versão publicada.");
-        };
+        return ConsultarPerfisIaUseCase.nomeDoPerfil(perfil);
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -116,14 +111,24 @@ public class PerfisIaController {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record InferenciaResposta(String modelVersion, String releaseScope, String profileStatus,
                                      String usageEvidenceBand, String profileId, String profileName,
+                                     String profileInstrument,
                                      @JsonProperty("tokens_per_request_3m") BigDecimal tokensPerRequest3m,
                                      @JsonProperty("distinct_tools_3m") Integer distinctTools3m,
-                                     @JsonProperty("success_rate_3m") BigDecimal successRate3m) {
+                                     @JsonProperty("success_rate_3m") BigDecimal successRate3m,
+                                     @JsonProperty("active_days_3m") BigDecimal activeDays3m,
+                                     // Cortes da empresa no período: a fronteira entre os dois lados de cada eixo.
+                                     @JsonProperty("tokens_per_request_3m_boundary") BigDecimal tokensPerRequest3mBoundary,
+                                     @JsonProperty("active_days_3m_boundary") BigDecimal activeDays3mBoundary) {
         static InferenciaResposta de(Inferencia resultado) {
             if (resultado == null) return null;
+            var fronteiras = resultado.fronteiras();
             return new InferenciaResposta(MODEL_VERSION, RELEASE_SCOPE, resultado.profileStatus(),
                     resultado.usageEvidenceBand(), resultado.profileId(), nome(resultado.profileId()),
-                    resultado.tokensPerRequest(), resultado.distinctTools(), resultado.successRate());
+                    ConsultarPerfisIaUseCase.instrumentoDoPerfil(resultado.profileId()),
+                    resultado.tokensPerRequest(), resultado.distinctTools(), resultado.successRate(),
+                    resultado.activeDays(),
+                    fronteiras == null ? null : fronteiras.tokensPerRequest(),
+                    fronteiras == null ? null : fronteiras.activeDays());
         }
     }
 

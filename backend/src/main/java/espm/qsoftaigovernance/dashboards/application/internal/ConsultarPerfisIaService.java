@@ -63,27 +63,34 @@ public class ConsultarPerfisIaService implements ConsultarPerfisIaUseCase {
     }
 
     static List<Grupo> distribuir(List<Contagem> contagens) {
+        return distribuir(contagens, ConsultarPerfisIaUseCase.MODEL_VERSION);
+    }
+
+    static List<Grupo> distribuir(List<Contagem> contagens, String modelVersion) {
         if (contagens.isEmpty()) return null;
-        long primeiro = contar(contagens, "P01");
-        long segundo = contar(contagens, "P02");
-        long elegiveis = primeiro + segundo;
+        var perfis = ConsultarPerfisIaUseCase.perfisPublicados(modelVersion);
+        long elegiveis = perfis.stream().mapToLong(perfil -> contar(contagens, perfil)).sum();
         if (elegiveis < AMOSTRA_MINIMA) {
             return List.of(new Grupo("INSUFFICIENT_COMPANY_SAMPLE_SUPPRESS_DISTRIBUTION", null, null, null, null));
         }
-        return List.of(grupo("P01", elegiveis, primeiro), grupo("P02", elegiveis, segundo));
+        var total = elegiveis;
+        return perfis.stream().map(perfil -> grupo(perfil, total, contar(contagens, perfil))).toList();
     }
 
     static Maioria perfilPredominante(List<Contagem> contagens) {
+        return perfilPredominante(contagens, ConsultarPerfisIaUseCase.MODEL_VERSION);
+    }
+
+    static Maioria perfilPredominante(List<Contagem> contagens, String modelVersion) {
         if (contagens.isEmpty()) return null;
-        long primeiro = contar(contagens, "P01");
-        long segundo = contar(contagens, "P02");
-        long elegiveis = primeiro + segundo;
+        var perfis = ConsultarPerfisIaUseCase.perfisPublicados(modelVersion);
+        long elegiveis = perfis.stream().mapToLong(perfil -> contar(contagens, perfil)).sum();
         if (elegiveis == 0) return new Maioria("SEM_PERFIS_ELEGIVEIS", null, null, null, null, null, null, null);
-        if (primeiro == segundo) return new Maioria("EMPATE", null, null, null, null, null, null, null);
-        var perfil = primeiro > segundo ? "P01" : "P02";
-        var quantidade = Math.max(primeiro, segundo);
-        var participacao = BigDecimal.valueOf(quantidade).divide(BigDecimal.valueOf(elegiveis), MathContext.DECIMAL64);
-        return CatalogoRecomendacoesPiloto.orientacaoMaioria(perfil, participacao, quantidade, elegiveis);
+        long maior = perfis.stream().mapToLong(perfil -> contar(contagens, perfil)).max().orElse(0);
+        var lideres = perfis.stream().filter(perfil -> contar(contagens, perfil) == maior).toList();
+        if (lideres.size() != 1) return new Maioria("EMPATE", null, null, null, null, null, null, null);
+        var participacao = BigDecimal.valueOf(maior).divide(BigDecimal.valueOf(elegiveis), MathContext.DECIMAL64);
+        return CatalogoRecomendacoesPiloto.orientacaoMaioria(lideres.getFirst(), participacao, maior, elegiveis);
     }
 
     private static long contar(List<Contagem> contagens, String perfil) {

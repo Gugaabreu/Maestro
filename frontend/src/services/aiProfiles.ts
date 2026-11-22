@@ -11,6 +11,39 @@ export interface AiUsageInference {
   tokens_per_request_3m: number | null;
   distinct_tools_3m: number | null;
   success_rate_3m: number | null;
+  /** Só existe na geração por eixos; a geração k-means não envia o campo. */
+  profile_instrument?: string | null;
+  active_days_3m?: number | null;
+  /** Cortes da empresa no período: a fronteira entre os dois lados de cada eixo. */
+  tokens_per_request_3m_boundary?: number | null;
+  active_days_3m_boundary?: number | null;
+}
+
+/** Perfis da geração por eixos: pedidos longos/curtos × uso distribuído/concentrado. */
+export const AXES_PROFILE_IDS = ['BL', 'BR', 'EL', 'ER'] as const;
+
+// Os instrumentos são nomes de apresentação: nenhum perfil vale mais que outro.
+const profileInstruments: Record<string, string> = {
+  ER: 'Violoncelo', EL: 'Harpa', BR: 'Violino', BL: 'Flauta',
+};
+
+const profileTitles: Record<string, string> = {
+  P01: 'Uso intensivo e focado',
+  P02: 'Uso diversificado, com menos tokens por chamada',
+};
+
+export function isAxesProfile(profileId: string | null | undefined) {
+  return AXES_PROFILE_IDS.some((id) => id === profileId);
+}
+
+export function profileInstrument(profileId: string | null | undefined, sent?: string | null) {
+  return sent ?? (profileId ? profileInstruments[profileId] ?? null : null);
+}
+
+/** Título curto do perfil: o instrumento na geração por eixos, a síntese na k-means. */
+export function profileTitle(profileId: string | null | undefined, fallback: string | null = null) {
+  if (!profileId) return fallback;
+  return profileInstruments[profileId] ?? profileTitles[profileId] ?? fallback;
 }
 
 interface ProfileDistributionGroup {

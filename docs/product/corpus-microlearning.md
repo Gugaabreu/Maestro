@@ -1,8 +1,8 @@
 # Corpus curado do microlearning — especificação de conteúdo e formato
 
 > **Task:** SUI-390 (Sprint 5)
-> **Versão:** 1.3
-> **Status:** Dez lições revisadas nas cargas V41 e V42. Três aguardam revisão.
+> **Versão:** 1.4
+> **Status:** Treze lições revisadas. As cargas V43 a V45 disponibilizam 21 variantes curadas.
 > **Data:** 19/11/2026
 > **Autor:** Rodrigo Neiland (Tech Lead) com apoio de IA
 > **Depende de:** [SUI-389](https://icarodias1978-1786100621291.atlassian.net/browse/SUI-389) · **Alimenta:** SUI-391, SUI-392
@@ -185,7 +185,7 @@ A verificação 8 aplica os mesmos padrões do tipo `AUSENCIA_DE_PADRAO` ao cont
 - Saída determinística: mesma entrada produz byte a byte o mesmo SQL, para que o diff do PR mostre só o que mudou de conteúdo.
 - O SQL gerado é **commitado**, não gerado no build. A migration é artefato versionado como qualquer outra.
 - O gerador não inventa nada: campo ausente no YAML é erro, nunca valor padrão silencioso.
-- A V41 contém a primeira carga revisada. Use uma nova migration para lotes posteriores após a revisão. O SQL mantém o histórico, ativa a versão publicada da técnica e cria a variante `CURADA` por perfil elegível.
+- A V43 contém a primeira carga revisada. Use uma nova migration para lotes posteriores após a revisão. O SQL mantém o histórico, ativa a versão publicada da técnica e cria a variante `CURADA` por perfil elegível.
 - A geração registra fonte, revisão, versão autoral e gatilho previsto em `METADADOS_CORPUS`. O antes e depois sintético fica em `MOLDE_PRATICA`. As lições `CURADA` carregam as quatro etapas para cada perfil elegível.
 - Uma lição `PEDIDO` fica sem linha em `learning_trigger_rules`, conforme a V40. O seed só efetiva o gatilho automático da `ML-P01`, que o backend da SUI-392 já entende. Os demais gatilhos ficam no YAML até a integração autorizada em seus próprios cards.
 - A fixture isolada da SUI-392 desativa a `ML-P01` ativa dentro do banco descartável antes de inserir sua variante sintética. Isso permite repetir o roteiro com o catálogo publicado já carregado. Para homologar o conteúdo curado, use a variante publicada num cenário próprio.
@@ -218,38 +218,52 @@ Com metadados de revisão fictícios restritos à fixture, o PostgreSQL 16 confi
 
 ### 6.3 Primeiro lote revisado
 
-A `V41__learning_seed_corpus.sql` usa a versão `2026-11-21.1` com a seleção `ML-I02`, `ML-P01` e `ML-P04`. Os YAMLs registram revisão de Gustavo Abreu em 21/11/2026. A migration cria quatro variantes curadas: a `ML-I02` para admin da empresa, a `ML-P01` para colaborador e gestor, e a `ML-P04` para colaborador.
+A `V43__learning_seed_corpus.sql` usa a versão `2026-11-21.1` com a seleção `ML-I02`, `ML-P01` e `ML-P04`. Os YAMLs registram revisão de Gustavo Abreu em 21/11/2026. A migration cria quatro variantes curadas: a `ML-I02` para admin da empresa, a `ML-P01` para colaborador e gestor, e a `ML-P04` para colaborador.
 
-Para conferir byte a byte a V41, execute na raiz do repositório:
+Para conferir byte a byte a V43, execute na raiz do repositório:
 
 ```powershell
-python scripts/aprendizado/gerar_seed_corpus.py --versao-corpus 2026-11-21.1 --licao ML-I02 --licao ML-P01 --licao ML-P04 --saida backend/src/main/resources/db/migration/V41__learning_seed_corpus.sql
+python scripts/aprendizado/gerar_seed_corpus.py --versao-corpus 2026-11-21.1 --licao ML-I02 --licao ML-P01 --licao ML-P04 --saida backend/src/main/resources/db/migration/V43__learning_seed_corpus.sql
 ```
 
 Em PostgreSQL descartável com o esquema na V40 e uma variante sintética de `ML-P01` ativa, o SQL desativou a técnica anterior, preservou sua lição e instalou três técnicas ativas e quatro variantes da nova versão.
 
 O lote usa a regra de ocorrência da `ML-P01` suportada pelo backend. A disponibilidade das variantes por perfil nas telas depende dos respectivos fluxos de oferta. Para a `ML-I02`, a integração de alerta e mascote segue na SUI-405 e na SUI-403.
 
-A validação da V41 passou com 11 testes do gerador, 1.019 testes regulares e 18 testes de integração em PostgreSQL pelo comando `mvn -Ppostgres-integration -Dit.test=PostgreSqlSchemaIT clean verify`. JaCoCo registrou 93,59% de linhas, 90,77% de branches e complexidade máxima 10.
+A validação do primeiro lote, na numeração anterior à integração com a main, passou com 11 testes do gerador, 1.019 testes regulares e 18 testes de integração em PostgreSQL pelo comando `mvn -Ppostgres-integration -Dit.test=PostgreSqlSchemaIT clean verify`. JaCoCo registrou 93,59% de linhas, 90,77% de branches e complexidade máxima 10.
 
 ### 6.4 Segundo lote revisado
 
-A `V42__learning_seed_corpus.sql` usa a versão `2026-11-21.2`. As sete técnicas revisadas em 21/11/2026 criam doze variantes curadas.
+A `V44__learning_seed_corpus.sql` usa a versão `2026-11-21.2`. As sete técnicas revisadas em 21/11/2026 criam doze variantes curadas.
 
 | Autoria | Revisão | Técnicas |
 | --- | --- | --- |
 | Betina Volpi Nazário | Gustavo Abreu | `ML-G01`, `ML-P06`, `ML-G02` |
 | Gustavo Abreu | Rodrigo Neiland | `ML-P07`, `ML-I01`, `ML-I03`, `ML-G03` |
 
-Os gatilhos de tela permanecem descritos no corpus até a integração dos fluxos. Para conferir a V42 na raiz do projeto:
+Os gatilhos de tela permanecem descritos no corpus até a integração dos fluxos. Para conferir a V44 na raiz do projeto:
 
 ```powershell
-python scripts/aprendizado/gerar_seed_corpus.py --versao-corpus 2026-11-21.2 --licao ML-G01 --licao ML-G02 --licao ML-G03 --licao ML-I01 --licao ML-I03 --licao ML-P06 --licao ML-P07 --saida backend/src/main/resources/db/migration/V42__learning_seed_corpus.sql
+python scripts/aprendizado/gerar_seed_corpus.py --versao-corpus 2026-11-21.2 --licao ML-G01 --licao ML-G02 --licao ML-G03 --licao ML-I01 --licao ML-I03 --licao ML-P06 --licao ML-P07 --saida backend/src/main/resources/db/migration/V44__learning_seed_corpus.sql
 ```
 
-O Flyway aplicou a V42 em PostgreSQL isolado. Os testes confirmaram as doze variantes por perfil, a revisão registrada e os gatilhos preservados como metadados. Passaram 11 testes do gerador, 1.019 testes regulares e 19 testes de integração. JaCoCo registrou 93,59% de linhas, 90,77% de branches e complexidade máxima 10.
+O Flyway aplicou o segundo lote em PostgreSQL isolado antes da integração com a main. Os testes confirmaram as doze variantes por perfil, a revisão registrada e os gatilhos preservados como metadados. Passaram 11 testes do gerador, 1.019 testes regulares e 19 testes de integração. JaCoCo registrou 93,59% de linhas, 90,77% de branches e complexidade máxima 10.
 
-Restam `ML-P02`, `ML-P03` e `ML-P05` aguardando revisão. As duas primeiras estão no roteiro de 24/11.
+### 6.5 Terceiro lote revisado
+
+A `V45__learning_seed_corpus.sql` usa a versão `2026-11-22.1`. Ícaro Dias Marculino assina a autoria e Betina Volpi Nazário revisou em 21/11/2026. A carga inclui `ML-P02` e `ML-P03` para colaborador e gestor e `ML-P05` para colaborador, todas por pedido.
+
+```powershell
+python scripts/aprendizado/gerar_seed_corpus.py --versao-corpus 2026-11-22.1 --licao ML-P02 --licao ML-P03 --licao ML-P05 --saida backend/src/main/resources/db/migration/V45__learning_seed_corpus.sql
+```
+
+### 6.6 Sequência Flyway após integrar a main
+
+A main reserva V41 e V42 para os perfis por eixos. Os lotes do corpus ocupam V43, V44 e V45. Os dois primeiros lotes mantêm o SQL, os IDs e as versões de corpus que já foram revisados na branch.
+
+Um banco de teste que tenha executado a V41 ou V42 antigas do corpus tem um histórico diferente da main. Para a homologação, use um banco descartável novo. Uma base persistente nesse estado exige análise do histórico e preservação dos dados antes do upgrade.
+
+Na candidata com a main em `6f7d65b0`, o Flyway aplicou a sequência canônica em PostgreSQL isolado. Os 11 testes do gerador e o portão estrito para as 13 técnicas passaram. O Maven aprovou 1.030 testes regulares e 20 de integração, com 93,58% de linhas, 90,71% de branches e complexidade máxima 10. Também passaram 69 testes do BFF, 180 do frontend e o build.
 
 ## 7. Fontes aceitas
 
@@ -313,5 +327,6 @@ Já aplicadas na versão 1.5 da especificação:
 | --- | --- | --- | --- | --- |
 | 19/11/2026 | 1.0 | Rodrigo Neiland com apoio de IA | Pendente | Especificação proposta |
 | 21/11/2026 | 1.1 | Minutas assistidas por IA | Pendente por lição | Corpus em YAML e instruções de validação e publicação |
-| 21/11/2026 | 1.2 | Equipe Maestro | Gustavo Abreu, nas três lições da V41 | Primeiro lote revisado preparado |
+| 21/11/2026 | 1.2 | Equipe Maestro | Gustavo Abreu, nas três lições da V43 | Primeiro lote revisado preparado |
 | 21/11/2026 | 1.3 | Betina Volpi Nazário e Gustavo Abreu | Gustavo Abreu e Rodrigo Neiland, conforme a lição | Segundo lote revisado preparado |
+| 22/11/2026 | 1.4 | Ícaro Dias Marculino | Betina Volpi Nazário | Terceiro lote preparado e sequência de migrations alinhada à main |
