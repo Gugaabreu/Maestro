@@ -103,7 +103,12 @@ Hipótese — aumento do volume.
 Verificação — comparar o volume de chamadas em competências equivalentes na tela de Métricas.
 ```
 
-**Aceite humano para o telão** · Pendente. Registrar nome, data e decisão por lição após leitura dos dois textos exportados por integrante da equipe.
+**Aceite humano para o telão**
+
+| Variante exportada | Decisão | Revisores | Data do registro |
+| --- | --- | --- | --- |
+| ML-P01 · Colaborador | Aprovada | Rodrigo Neiland e Ícaro Dias Marculino | 22/11/2026 |
+| ML-I02 · Admin da empresa | Pendente | — | — |
 
 ## Verificação técnica da candidata local
 
