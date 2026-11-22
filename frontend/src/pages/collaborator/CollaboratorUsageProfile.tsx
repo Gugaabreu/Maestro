@@ -1,9 +1,8 @@
-import { Activity, Clock3, Fingerprint, Layers3, ShieldCheck, Wrench } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AiRecommendationsPanel } from '../../components/analytics/AiRecommendationsPanel';
 import { AppShell } from '../../components/layout/AppShell';
-import { getAiUsageProfile, type AiUsageInference } from '../../services/aiProfiles';
+import { getAiUsageProfile, isAxesProfile, type AiUsageInference } from '../../services/aiProfiles';
 import { getCollaboratorHourlyTokens } from '../../services/collaboratorHourlyTokens';
 import { getCollaboratorMonthlyCalls } from '../../services/collaboratorMonthlyCalls';
 import { getCollaboratorToolModelUsage } from '../../services/collaboratorToolModelUsage';
@@ -12,17 +11,15 @@ import { getMyProfile, type MyProfile } from '../../services/profile';
 import { useAuthStore } from '../../store/authStore';
 import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import type { AuthenticatedUser } from '../../types/auth';
-import { peakTokenHour, ProfileClusterChart, ProfileRhythm, summarizeTools, ToolShare } from './CollaboratorProfileCharts';
+import { peakTokenHour, summarizeTools } from './CollaboratorProfileCharts';
+import { instrumentFor } from './maestro/instruments';
+import { ProfileStage, TuningStage } from './maestro/MaestroStage';
 import { monthShift } from './usagePeriods';
+import './CollaboratorUsageProfile.css';
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
-const support = 'text-[#b1cbc8]';
 const oldestMonth = '0001-03';
-const profileTitles: Record<string, string> = {
-  P01: 'Uso intensivo e focado',
-  P02: 'Uso diversificado, com menos tokens por chamada',
-};
 const profileAvailability: Partial<Record<AiUsageInference['profile_status'], string>> = {
   INSUFFICIENT_HISTORY: 'Ainda não há três meses completos de histórico para esta janela.',
   NO_OBSERVED_USAGE: 'Não houve uso observado nesta janela.',
@@ -90,85 +87,41 @@ function renderValue(value: number | null, suffix = '') {
   return value === null ? '—' : number.format(value) + suffix;
 }
 
-function MetricTile({ label, value, unit, icon, children }: {
-  label: string; value: string; unit: string; icon: ReactNode; children?: ReactNode;
-}) {
-  return <article className="min-w-0 rounded-2xl border border-white/10 bg-[#113e3e] p-5">
-    <h3 className="flex items-center gap-2 text-sm font-semibold text-[#d3e8e5]">{icon}{label}</h3>
-    <p className="mt-3 font-poppins text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
-    <p className={`mt-1 text-sm ${support}`}>{unit}</p>
-    {children}
-  </article>;
+function lastDayOf(data: ProfileWindow) {
+  const lastDay = new Date(`${data.exclusiveEnd}-01T00:00:00Z`);
+  lastDay.setUTCDate(0);
+  return lastDay.toISOString().slice(0, 10);
 }
 
-function ProfileSummary({ companyId, data, profile }: {
-  companyId: string; data: ProfileWindow; profile: AiUsageInference | null;
-}) {
+function unavailableReason(companyId: string, data: ProfileWindow) {
+  if (companyId !== 'C01') return 'A classificação por ML está disponível para a empresa de demonstração.';
+  if (data.profileFailed) return 'Não foi possível consultar a classificação. Tente novamente.';
+  return (data.inference && profileAvailability[data.inference.profile_status])
+    || 'Ainda não há classificação publicada para esta janela.';
+}
+
+/** Indicadores da mesma janela que não entram no perfil, mas ajudam a ler o uso. */
+function WindowIndicators({ data }: { data: ProfileWindow }) {
   const outsidePolicy = metric(data, 'MET-09', true);
-  const peak = peakTokenHour(data.hours);
-  const unavailable = companyId !== 'C01' ? 'A classificação por ML está disponível para a empresa de demonstração.'
-    : data.profileFailed ? 'Não foi possível consultar a classificação. Tente novamente.'
-    : (data.inference && profileAvailability[data.inference.profile_status]) || 'Ainda não há classificação publicada para esta janela.';
-
-  return <section aria-labelledby="profile-summary-heading"
-    className="relative isolate overflow-hidden rounded-2xl border border-white/[.15] bg-gradient-to-br from-[#194746] to-[#0b3536] p-5 sm:p-7">
-    <div aria-hidden="true" className="absolute -bottom-24 -right-12 -z-10 h-72 w-72 rounded-full bg-[#52ae9140] blur-3xl" />
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-      <div className="min-w-0 flex-1 basis-64">
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-maestro-yellow">
-          <Fingerprint size={16} aria-hidden="true" /> Síntese da classificação
-        </p>
-        <h2 id="profile-summary-heading" className="mt-2 font-poppins text-2xl font-semibold tracking-tight sm:text-3xl">
-          {profile ? profileTitles[profile.profile_id ?? ''] ?? profile.profile_name : 'Perfil indisponível'}
-        </h2>
-        {profile ? <>
-          <p className="mt-2 inline-block rounded-lg border border-white/10 bg-white/10 px-3 py-1.5 text-sm font-medium">{profile.profile_name}</p>
-          <p className={`mt-3 text-sm ${support}`}>Demonstração com dados sintéticos. A classificação descreve padrões de uso observados.</p>
-        </> : <p className={`mt-2 text-sm ${support}`}>{unavailable}</p>}
-      </div>
-      {profile?.profile_id && <div className="grid h-24 w-24 shrink-0 place-items-center rounded-full border border-[#9af3df]/35 sm:mr-3 sm:h-32 sm:w-32">
-        <div className="grid h-20 w-20 place-items-center rounded-full border border-dashed border-[#9af3df]/50 sm:h-28 sm:w-28">
-          <span className="rounded-full bg-[#164e46] px-4 py-4 font-poppins text-xl font-semibold tracking-wide text-[#9af3df]" aria-label={`Cluster ${profile.profile_id}`}>
-            {profile.profile_id}
-          </span>
-        </div>
-      </div>}
-    </div>
-    {(outsidePolicy !== null || peak !== null) && <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#9af3df]">
-      {outsidePolicy !== null && <li className="flex items-center gap-2">
-        <ShieldCheck size={15} aria-hidden="true" /> Dentro da política · {number.format(100 - outsidePolicy)}%
-      </li>}
-      {peak !== null && <li className="flex items-center gap-2">
-        <Clock3 size={15} aria-hidden="true" /> Maior consumo de tokens · {String(peak).padStart(2, '0')}h
-      </li>}
-    </ul>}
-  </section>;
-}
-
-function WindowMetrics({ data, profile }: { data: ProfileWindow; profile: AiUsageInference | null }) {
-  const tools = data.tools ? summarizeTools(data.tools) : null;
-  const tokensPerCall = profile?.tokens_per_request_3m ?? metric(data, 'MET-03');
-  const distinctTools = profile?.distinct_tools_3m ?? tools?.length ?? null;
-  const successRate = profile?.success_rate_3m != null ? profile.success_rate_3m * 100 : metric(data, 'MET-04');
+  const successRate = metric(data, 'MET-04');
   const securityEvents = metric(data, 'MET-10');
-
-  return <section aria-labelledby="profile-metrics-heading">
-    <h2 id="profile-metrics-heading" className="mb-3 font-poppins text-lg font-semibold">Métricas da janela</h2>
-    <div className="grid gap-3 sm:grid-cols-3">
-      <MetricTile label="Intensidade por chamada" value={renderValue(tokensPerCall)} unit="tokens por chamada"
-        icon={<Layers3 size={16} className="shrink-0 text-[#9af3df]" aria-hidden="true" />} />
-      <MetricTile label="Escopo de ferramentas" value={renderValue(distinctTools)} unit="ferramentas utilizadas"
-        icon={<Wrench size={16} className="shrink-0 text-[#9af3df]" aria-hidden="true" />}>
-        {tools && <ToolShare tools={tools} />}
-      </MetricTile>
-      <MetricTile label="Sucesso técnico" value={renderValue(successRate, '%')} unit="das chamadas concluídas com sucesso técnico"
-        icon={<Activity size={16} className="shrink-0 text-[#9af3df]" aria-hidden="true" />}>
-        <p className={`mt-3 border-t border-white/10 pt-3 text-xs ${support}`}>
-          {securityEvents === null ? 'Taxa de eventos de segurança indisponível.'
-            : `${number.format(securityEvents)} eventos de segurança registrados por 10 mil chamadas.`}
-        </p>
-      </MetricTile>
-    </div>
+  const peak = peakTokenHour(data.hours);
+  const items = [
+    ['Dentro da política', outsidePolicy === null ? null : renderValue(100 - outsidePolicy, '%')],
+    ['Sucesso técnico', successRate === null ? null : renderValue(successRate, '%')],
+    ['Eventos de segurança', securityEvents === null ? null : `${renderValue(securityEvents)} por 10 mil chamadas`],
+    ['Maior consumo de tokens', peak === null ? null : `${String(peak).padStart(2, '0')}h`],
+    ...(data.calls ?? []).map((row) => [`Chamadas em ${row.mes}`, renderValue(row.chamadas)] as const),
+  ].filter((item): item is [string, string] => item[1] !== null);
+  if (!items.length) return null;
+  return <section aria-labelledby="window-indicators-heading" className="dossier-disclosure">
+    <h2 id="window-indicators-heading" className="text-sm font-semibold">Outros indicadores da janela</h2>
+    <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      {items.map(([label, value]) => <div key={label}>
+        <dt className="dossier-muted text-xs">{label}</dt>
+        <dd className="font-semibold tabular-nums">{value}</dd>
+      </div>)}
+    </dl>
   </section>;
 }
 
@@ -211,40 +164,48 @@ function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: stri
     return () => controller.abort();
   }, [companyId, key, latestMonth, selectedMonth]);
 
-  return <div className="mx-auto max-w-[1400px] space-y-6">
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="mt-1 font-poppins text-3xl font-semibold tracking-tight sm:text-4xl">Dossiê de Uso Pessoal</h1>
-        <p className={`mt-2 break-words text-sm ${support}`}>
-          {[user.name, identity?.cargo, identity?.departamentoNome].filter(Boolean).join(' · ')}
-        </p>
-        {data && <p className={`mt-1 text-sm ${support}`}>{windowLabel(data)}</p>}
-      </div>
-      <p className={`text-xs ${support}`}>Mês final: {month} · janela fixa de três meses completos. Altere o mês na barra lateral.</p>
-    </header>
+  const firstName = (identity?.nomePreferencia?.trim() || user.name).split(/\s+/)[0];
+  const instrument = instrumentFor(profile?.profile_id);
 
-    {!result && <p role="status" className={`border-t border-white/10 pt-5 text-sm ${support}`}>Carregando dados da janela…</p>}
-    {result && (!data || data.failed) && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#113e3e] px-4 py-3">
-      <p role="alert" className={`text-sm ${support}`}>Não foi possível carregar todos os dados desta janela.</p>
-      <button type="button" onClick={() => setAttempt((value) => value + 1)}
-        className="min-h-9 rounded-lg border border-white/20 px-3 text-sm font-medium hover:bg-white/10">Tentar novamente</button>
-    </div>}
-    {data && <>
-      <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-4 text-xs">
-        <span className={`rounded-md px-2 py-1 font-semibold ${profile ? 'bg-[#1e514b] text-[#9af3df]' : 'bg-white/10 text-[#d3e8e5]'}`}>
-          {profile ? 'Perfil classificado' : 'Sem classificação'}
-        </span>
-        {profile && <span className={support}>Modelo {profile.model_version}</span>}
-        <span className={support}>ID {identity?.id ?? user.id}</span>
-      </div>
-      <ProfileSummary companyId={companyId} data={data} profile={profile} />
-      <WindowMetrics data={data} profile={profile} />
-      <div className={`grid gap-3 ${profile ? 'lg:grid-cols-[1.12fr_1fr]' : ''}`}>
-        <ProfileClusterChart profile={profile} />
-        <ProfileRhythm from={data.from} to={data.month} hours={data.hours} calls={data.calls} />
-      </div>
-      {companyId === 'C01' && !data.profileFailed && <AiRecommendationsPanel key={key} mode="collaborator" companyId={companyId} month={data.month} tone="dark" />}
-    </>}
+  return <div className="usage-dossier -m-5 min-h-full px-5 py-7 sm:-m-7 sm:px-7 lg:-m-8 lg:px-8" data-profile={profile?.profile_id ?? 'unavailable'}>
+    <div className="mx-auto max-w-[1100px] space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-poppins text-xl font-semibold tracking-tight sm:text-2xl">Meu perfil de uso de IA</h1>
+          <p className="dossier-muted mt-1 break-words text-sm">
+            {[user.name, identity?.cargo, identity?.departamentoNome].filter(Boolean).join(' · ')}
+          </p>
+          {data && <p className="dossier-muted mt-0.5 text-sm">{windowLabel(data)}</p>}
+        </div>
+        <p className="dossier-muted max-w-xs text-xs">Mês final: {month} · janela fixa de três meses completos. Altere o mês na barra lateral.</p>
+      </header>
+
+      {!result && <p role="status" className="dossier-muted text-sm">Carregando dados da janela…</p>}
+      {result && (!data || data.failed) && <div className="dossier-disclosure flex flex-wrap items-center gap-3">
+        <p role="alert" className="text-sm">Não foi possível carregar todos os dados desta janela.</p>
+        <button type="button" onClick={() => setAttempt((value) => value + 1)}
+          className="min-h-9 rounded-lg border border-white/20 px-3 text-sm font-medium hover:bg-white/10">Tentar novamente</button>
+      </div>}
+      {data && <>
+        {profile
+          ? <ProfileStage firstName={firstName} profile={profile} instrument={instrument} hours={data.hours}
+            lastDay={lastDayOf(data)} tools={data.tools ? summarizeTools(data.tools) : null} />
+          : <TuningStage firstName={firstName} reason={unavailableReason(companyId, data)} />}
+        {companyId === 'C01' && !data.profileFailed && <div className="maestro-recommendations">
+          <AiRecommendationsPanel key={key} mode="collaborator" companyId={companyId} month={data.month} tone="dark" />
+        </div>}
+        <WindowIndicators data={data} />
+        <details className="dossier-disclosure">
+          <summary>Entender esta classificação</summary>
+          <p className="dossier-muted mt-3 text-sm leading-6">O perfil descreve padrões de uso, sem medir competência ou produtividade. A janela considera três meses completos.
+            {isAxesProfile(profile?.profile_id) && ' Ele compara seu uso com o das pessoas da sua empresa no mesmo período, então pode mudar quando o uso da empresa muda.'}
+            {' '}Demonstração com dados sintéticos.</p>
+          <p className="dossier-muted mt-2 text-xs">
+            {profile ? `Modelo ${profile.model_version}` : 'Sem classificação nesta janela'} · ID {identity?.id ?? user.id}
+          </p>
+        </details>
+      </>}
+    </div>
   </div>;
 }
 
@@ -253,10 +214,10 @@ export function CollaboratorUsageProfile() {
   if (!user) return null;
 
   return <AppShell user={user}>
-    <div className="-m-5 min-h-full bg-[#082f30] px-5 py-7 text-white sm:-m-7 sm:px-7 lg:-m-8 lg:px-8">
+    <>
       {user.company?.id
         ? <Dossier key={`${user.id}:${user.company.id}`} user={user} companyId={user.company.id} />
         : <p role="status">Empresa indisponível para a sessão atual.</p>}
-    </div>
+    </>
   </AppShell>;
 }
