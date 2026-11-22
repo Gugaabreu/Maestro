@@ -178,12 +178,20 @@ export function ProfileStage({ firstName, profile, instrument, hours, lastDay, t
           distance={daysDistance(activeDays, profile.active_days_3m_boundary)}
           detail={activeDays == null ? 'Dias com uso indisponíveis.'
             : `${number.format(activeDays)} ${activeDays === 1 ? 'dia' : 'dias'} com uso nos três meses da janela`} />
-        <ul className="maestro-axis-legend" aria-label="Significado das letras dos indicadores">
-          <li><strong>(E) Extenso</strong>: pedidos mais longos · <strong>Breve (B)</strong>: pedidos mais curtos.</li>
-          <li><strong>(R) Ritmado</strong>: uso em mais dias · <strong>Livre (L)</strong>: uso em menos dias.</li>
-        </ul>
-        <p className="maestro-muted mt-4 text-center text-xs">Nenhum lado é melhor: são só jeitos diferentes de tocar.
-          {' '}O lado é definido em relação às pessoas da sua empresa no mesmo período.</p>
+        <details className="maestro-axis-legend">
+          <summary>Como interpretar</summary>
+          <div className="maestro-axis-comparison">
+            <div><strong>(E) Extenso</strong><p>Você dá mais contexto e faz pedidos elaborados; as respostas tendem a ser longas.</p></div>
+            <div><strong>(B) Breve</strong><p>Você vai direto ao ponto, com trocas mais curtas.</p></div>
+          </div>
+          <p className="maestro-axis-caption">É o tamanho de cada troca sua com a IA. Não quantas você teve.</p>
+          <div className="maestro-axis-comparison">
+            <div><strong>(R) Ritmado</strong><p>Você usa IA em mais dias, de forma distribuída.</p></div>
+            <div><strong>(L) Livre</strong><p>Seu uso se concentra em menos dias, conforme o trabalho pede.</p></div>
+          </div>
+          <p className="maestro-axis-caption">É como o seu uso se distribui no tempo. Não o quanto você usa.</p>
+          <p className="maestro-axis-note">Nenhum lado é melhor. São jeitos diferentes de usar IA, definidos em relação às pessoas da sua empresa no mesmo período.</p>
+        </details>
       </section>
       <div className="grid content-start gap-4">
         <div className="maestro-flame-card">
