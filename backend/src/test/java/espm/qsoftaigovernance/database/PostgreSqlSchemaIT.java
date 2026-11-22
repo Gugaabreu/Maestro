@@ -139,6 +139,31 @@ class PostgreSqlSchemaIT {
                 """, String.class, versao)).containsExactly("ML-P01:OCORRENCIA");
     }
 
+    @Test
+    void publicaSegundoLoteCuradoComRevisaoEPerfisCorretos() {
+        var versao = "2026-11-21.2";
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM flyway_schema_history WHERE version = '42' AND success = TRUE
+                """, Integer.class)).isOne();
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT t.code || ':' || l.role
+                FROM learning_techniques t JOIN learning_lessons l
+                     ON l.technique_id = t.technique_id AND l.corpus_version = t.corpus_version
+                JOIN learning_corpus_entries c
+                     ON c.technique_id = t.technique_id AND c.corpus_version = t.corpus_version
+                WHERE t.corpus_version = ? AND c.entry_type = 'METADADOS_CORPUS' AND l.origin = 'CURADA'
+                  AND (CAST(c.content AS jsonb)->'revisao'->>'aprovada') = 'true'
+                """, String.class, versao)).containsExactlyInAnyOrder(
+                "ML-G01:COLLABORATOR", "ML-G01:MANAGER", "ML-G01:TENANT_ADMIN",
+                "ML-G02:COLLABORATOR", "ML-G02:MANAGER", "ML-G03:MANAGER", "ML-G03:TENANT_ADMIN",
+                "ML-I01:MANAGER", "ML-I01:TENANT_ADMIN", "ML-I03:TENANT_ADMIN",
+                "ML-P06:COLLABORATOR", "ML-P07:COLLABORATOR");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM learning_trigger_rules r JOIN learning_techniques t ON t.technique_id = r.technique_id
+                WHERE t.corpus_version = ?
+                """, Integer.class, versao)).isZero();
+    }
+
     private String definicaoIndice(String tabela, String indice) {
         return jdbcTemplate.queryForObject("""
                 SELECT indexdef FROM pg_indexes

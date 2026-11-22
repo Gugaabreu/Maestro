@@ -13,10 +13,10 @@ fonte:
   url: null
   consultadaEm: 2026-11-21
 revisao:
-  autor: null
-  revisor: null
-  data: null
-  aprovada: false
+  autor: Betina Volpi Nazário
+  revisor: Gustavo Abreu
+  data: 2026-11-21
+  aprovada: true
 conteudo:
   teoria: |
     Um gráfico entre períodos mostra a direção de uma variação observada. Antes de interpretar o movimento, confira se as janelas têm a mesma duração, se o escopo é o mesmo e se ambos os resultados são conclusivos.

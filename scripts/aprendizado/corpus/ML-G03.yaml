@@ -13,10 +13,10 @@ fonte:
   url: null
   consultadaEm: 2026-11-21
 revisao:
-  autor: null
-  revisor: null
-  data: null
-  aprovada: false
+  autor: Gustavo Abreu
+  revisor: Rodrigo Neiland
+  data: 2026-11-21
+  aprovada: true
 conteudo:
   teoria: |
     A supressão protege informações quando um grupo é muito pequeno. A publicação depende do denominador de cada estatística. Por exemplo, a média de utilidade de uma lição exige pelo menos cinco respondentes. A interface deve sinalizar a supressão separadamente de um valor zero.

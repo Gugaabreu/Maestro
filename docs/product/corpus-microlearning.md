@@ -1,8 +1,8 @@
 # Corpus curado do microlearning — especificação de conteúdo e formato
 
 > **Task:** SUI-390 (Sprint 5)
-> **Versão:** 1.2
-> **Status:** Carga parcial preparada com três lições revisadas. Dez lições aguardam revisão.
+> **Versão:** 1.3
+> **Status:** Dez lições revisadas nas cargas V41 e V42. Três aguardam revisão.
 > **Data:** 19/11/2026
 > **Autor:** Rodrigo Neiland (Tech Lead) com apoio de IA
 > **Depende de:** [SUI-389](https://icarodias1978-1786100621291.atlassian.net/browse/SUI-389) · **Alimenta:** SUI-391, SUI-392
@@ -230,9 +230,26 @@ Em PostgreSQL descartável com o esquema na V40 e uma variante sintética de `ML
 
 O lote usa a regra de ocorrência da `ML-P01` suportada pelo backend. A disponibilidade das variantes por perfil nas telas depende dos respectivos fluxos de oferta. Para a `ML-I02`, a integração de alerta e mascote segue na SUI-405 e na SUI-403.
 
-As dez lições restantes continuam em revisão. Entre as priorizadas para 24/11, `ML-P02`, `ML-P03` e `ML-G01` aguardam aprovação. A publicação completa da SUI-390 exige a revisão do restante do corpus.
+A validação da V41 passou com 11 testes do gerador, 1.019 testes regulares e 18 testes de integração em PostgreSQL pelo comando `mvn -Ppostgres-integration -Dit.test=PostgreSqlSchemaIT clean verify`. JaCoCo registrou 93,59% de linhas, 90,77% de branches e complexidade máxima 10.
 
-A validação desta candidata passou com 11 testes do gerador, 1.019 testes regulares e 18 testes de integração em PostgreSQL pelo comando `mvn -Ppostgres-integration -Dit.test=PostgreSqlSchemaIT clean verify`. JaCoCo registrou 93,59% de linhas, 90,77% de branches e complexidade máxima 10.
+### 6.4 Segundo lote revisado
+
+A `V42__learning_seed_corpus.sql` usa a versão `2026-11-21.2`. As sete técnicas revisadas em 21/11/2026 criam doze variantes curadas.
+
+| Autoria | Revisão | Técnicas |
+| --- | --- | --- |
+| Betina Volpi Nazário | Gustavo Abreu | `ML-G01`, `ML-P06`, `ML-G02` |
+| Gustavo Abreu | Rodrigo Neiland | `ML-P07`, `ML-I01`, `ML-I03`, `ML-G03` |
+
+Os gatilhos de tela permanecem descritos no corpus até a integração dos fluxos. Para conferir a V42 na raiz do projeto:
+
+```powershell
+python scripts/aprendizado/gerar_seed_corpus.py --versao-corpus 2026-11-21.2 --licao ML-G01 --licao ML-G02 --licao ML-G03 --licao ML-I01 --licao ML-I03 --licao ML-P06 --licao ML-P07 --saida backend/src/main/resources/db/migration/V42__learning_seed_corpus.sql
+```
+
+O Flyway aplicou a V42 em PostgreSQL isolado. Os testes confirmaram as doze variantes por perfil, a revisão registrada e os gatilhos preservados como metadados. Passaram 11 testes do gerador, 1.019 testes regulares e 19 testes de integração. JaCoCo registrou 93,59% de linhas, 90,77% de branches e complexidade máxima 10.
+
+Restam `ML-P02`, `ML-P03` e `ML-P05` aguardando revisão. As duas primeiras estão no roteiro de 24/11.
 
 ## 7. Fontes aceitas
 
@@ -297,3 +314,4 @@ Já aplicadas na versão 1.5 da especificação:
 | 19/11/2026 | 1.0 | Rodrigo Neiland com apoio de IA | Pendente | Especificação proposta |
 | 21/11/2026 | 1.1 | Minutas assistidas por IA | Pendente por lição | Corpus em YAML e instruções de validação e publicação |
 | 21/11/2026 | 1.2 | Equipe Maestro | Gustavo Abreu, nas três lições da V41 | Primeiro lote revisado preparado |
+| 21/11/2026 | 1.3 | Betina Volpi Nazário e Gustavo Abreu | Gustavo Abreu e Rodrigo Neiland, conforme a lição | Segundo lote revisado preparado |
