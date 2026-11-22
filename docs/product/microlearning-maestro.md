@@ -417,6 +417,8 @@ Antes da apresentação, o corpus é revisado e versionado pela equipe. A geraç
 
 **Corte em 21/11/2026.** Se a geração real e a revisão das cinco lições da seção 4.6 ainda não estiverem validadas nessa data, a apresentação de 24/11 vai usar as versões curadas e revisadas. A SUI-393 registra qual versão foi apresentada e a evidência do modo utilizado. Durante a demonstração, o mascote entrega conteúdo publicado e o desafio é avaliado pela rubrica determinística.
 
+**Recorte aprovado em 22/11/2026 para a SUI-391.** Em 24/11, `ML-P01/COLLABORATOR`, `ML-G01/MANAGER` e `ML-I02/TENANT_ADMIN` podem usar variantes prévias publicadas após validação automática. O corpus original preserva a revisão humana. Em caso de falha ou reprovação, o piloto usa a lição curada. O teto mensal por empresa permanece pendente. A SUI-393 registra a versão efetivamente apresentada.
+
 ### 8.1 Origem do corpus curado e a cadeia de curadoria
 
 O corpus — nove teorias, nove conceitos, nove moldes de exemplo e nove rubricas — é redigido em rascunho com apoio de IA e revisado pela equipe. Isso é compatível com o princípio de que a fonte é a curadoria, sob duas condições que não são negociáveis:

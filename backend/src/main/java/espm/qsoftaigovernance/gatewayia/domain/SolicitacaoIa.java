@@ -6,13 +6,18 @@ public record SolicitacaoIa(
         String modeloId,
         String modelo,
         String entrada,
-        int maximoTokensSaida
+        int maximoTokensSaida,
+        boolean respostaComoObjetoJson
 ) {
 
     private static final String IDENTIFICADOR_MODELO = "[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}";
 
     public SolicitacaoIa(String modelo, String entrada, int maximoTokensSaida) {
         this(null, null, modelo, entrada, maximoTokensSaida);
+    }
+
+    public SolicitacaoIa(String ferramentaId, String modeloId, String modelo, String entrada, int maximoTokensSaida) {
+        this(ferramentaId, modeloId, modelo, entrada, maximoTokensSaida, false);
     }
 
     public SolicitacaoIa {

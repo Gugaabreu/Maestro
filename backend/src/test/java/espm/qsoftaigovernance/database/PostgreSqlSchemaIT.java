@@ -6,6 +6,9 @@ import jakarta.persistence.EntityManagerFactory;
 import espm.qsoftaigovernance.organizacao.application.EstruturaOrganizacionalUseCase;
 import espm.qsoftaigovernance.ingestao.infrastructure.HistoricoImportacaoJdbcService;
 import espm.qsoftaigovernance.gatewayia.application.CatalogoModelosUseCase;
+import espm.qsoftaigovernance.gatewayia.application.ContextoUsoIa;
+import espm.qsoftaigovernance.gatewayia.application.RegistrarBloqueioIaUseCase;
+import espm.qsoftaigovernance.gatewayia.domain.MetadadoUsoIa.CategoriaRisco;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.flywaydb.core.api.MigrationVersion;
@@ -54,6 +57,9 @@ class PostgreSqlSchemaIT {
 
     @Autowired
     private CatalogoModelosUseCase catalogoModelos;
+
+    @Autowired
+    private RegistrarBloqueioIaUseCase registrarBloqueioIa;
 
     @Value("${spring.datasource.url}")
     private String url;
@@ -189,6 +195,34 @@ class PostgreSqlSchemaIT {
                 SELECT COUNT(*) FROM learning_trigger_rules r JOIN learning_techniques t ON t.technique_id = r.technique_id
                 WHERE t.corpus_version = ?
                 """, Integer.class, versao)).isZero();
+    }
+
+    @Test
+    void provisionaGeracaoDoAprendizadoNoTenantDaPlataforma() {
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM auth_users u JOIN employees e
+                     ON e.employee_id = u.user_id AND e.company_id = u.company_id
+                WHERE u.company_id = 'MAESTRO' AND u.user_id = 'MAESTRO-APRENDIZADO'
+                  AND u.access_role = 'COLLABORATOR' AND NOT u.active AND NOT e.active
+                """, Integer.class)).isOne();
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM demo_tenants WHERE company_id = 'MAESTRO'
+                """, Integer.class)).isZero();
+
+        catalogoModelos.exigirAutorizado("MAESTRO", "T13", "M20", "OpenAI", "gpt-4o-mini");
+    }
+
+    @Test
+    @Transactional
+    void registraMetadadosDoAtorTecnicoSomenteNaPlataforma() {
+        registrarBloqueioIa.registrarBloqueio(
+                new ContextoUsoIa("MAESTRO", "MAESTRO-APRENDIZADO", CategoriaRisco.BAIXO),
+                "OpenAI", "gpt-4o-mini");
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT company_id FROM ai_gateway_usage_metadata
+                WHERE user_id = 'MAESTRO-APRENDIZADO' AND model = 'gpt-4o-mini' AND status = 'BLOQUEADA'
+                """, String.class)).isNotEmpty().containsOnly("MAESTRO");
     }
 
     private String definicaoIndice(String tabela, String indice) {
