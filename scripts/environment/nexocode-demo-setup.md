@@ -23,7 +23,9 @@ Contas demonstrativas em C01 (todas usam a senha do bootstrap **daquele banco**)
 
 O script aplica tarefas sinteticas de abril de 2026, inclusive o par comparavel
 do colaborador 205; publica os perfis por eixos ate julho de 2026 com o pipeline
-auditado; e publica as recomendacoes do periodo. As etapas podem ser repetidas.
+auditado; adiciona avaliacoes sinteticas de utilidade somente para Dados e Analytics
+(C01-D05), vinculadas a chamadas existentes e respeitando a cobertura da MET-11;
+e publica as recomendacoes do periodo. As etapas podem ser repetidas.
 Nao executa `docker compose down --volumes` e nao altera as chamadas originais.
 
 Para reproduzir **alteracoes feitas depois pela interface do admin** em outro
