@@ -114,6 +114,83 @@ class PostgreSqlSchemaIT {
                 """, String.class)).contains("'OCORRENCIA'", "'INDICADOR'", "'TELA'").doesNotContain("'PEDIDO'");
     }
 
+    @Test
+    void publicaLicoesRevisadasNosPapeisAutorizados() {
+        var versao = "2026-11-21.1";
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM flyway_schema_history
+                WHERE version = '43' AND script = 'V43__learning_seed_corpus.sql' AND success = TRUE
+                """, Integer.class)).isOne();
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT t.code || ':' || l.role
+                FROM learning_techniques t JOIN learning_lessons l ON l.technique_id = t.technique_id
+                WHERE t.corpus_version = ? AND l.origin = 'CURADA' AND l.corpus_version = t.corpus_version
+                """, String.class, versao)).containsExactlyInAnyOrder(
+                "ML-I02:TENANT_ADMIN", "ML-P01:COLLABORATOR", "ML-P01:MANAGER", "ML-P04:COLLABORATOR");
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT t.code
+                FROM learning_techniques t JOIN learning_corpus_entries c ON c.technique_id = t.technique_id
+                WHERE t.corpus_version = ? AND c.entry_type = 'METADADOS_CORPUS'
+                  AND (CAST(c.content AS jsonb)->'revisao'->>'aprovada') = 'true'
+                """, String.class, versao)).containsExactlyInAnyOrder("ML-I02", "ML-P01", "ML-P04");
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT t.code || ':' || r.trigger_type
+                FROM learning_techniques t JOIN learning_trigger_rules r ON r.technique_id = t.technique_id
+                WHERE t.corpus_version = ? AND r.active
+                """, String.class, versao)).containsExactly("ML-P01:OCORRENCIA");
+    }
+
+    @Test
+    void publicaSegundoLoteCuradoComRevisaoEPerfisCorretos() {
+        var versao = "2026-11-21.2";
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM flyway_schema_history
+                WHERE version = '44' AND script = 'V44__learning_seed_corpus.sql' AND success = TRUE
+                """, Integer.class)).isOne();
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT t.code || ':' || l.role
+                FROM learning_techniques t JOIN learning_lessons l
+                     ON l.technique_id = t.technique_id AND l.corpus_version = t.corpus_version
+                JOIN learning_corpus_entries c
+                     ON c.technique_id = t.technique_id AND c.corpus_version = t.corpus_version
+                WHERE t.corpus_version = ? AND c.entry_type = 'METADADOS_CORPUS' AND l.origin = 'CURADA'
+                  AND (CAST(c.content AS jsonb)->'revisao'->>'aprovada') = 'true'
+                """, String.class, versao)).containsExactlyInAnyOrder(
+                "ML-G01:COLLABORATOR", "ML-G01:MANAGER", "ML-G01:TENANT_ADMIN",
+                "ML-G02:COLLABORATOR", "ML-G02:MANAGER", "ML-G03:MANAGER", "ML-G03:TENANT_ADMIN",
+                "ML-I01:MANAGER", "ML-I01:TENANT_ADMIN", "ML-I03:TENANT_ADMIN",
+                "ML-P06:COLLABORATOR", "ML-P07:COLLABORATOR");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM learning_trigger_rules r JOIN learning_techniques t ON t.technique_id = r.technique_id
+                WHERE t.corpus_version = ?
+                """, Integer.class, versao)).isZero();
+    }
+
+    @Test
+    void publicaUltimasLicoesCuradasPorPedidoNosPerfisCorretos() {
+        var versao = "2026-11-22.1";
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM flyway_schema_history
+                WHERE version = '45' AND script = 'V45__learning_seed_corpus.sql' AND success = TRUE
+                """, Integer.class)).isOne();
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT t.code || ':' || l.role
+                FROM learning_techniques t JOIN learning_lessons l
+                     ON l.technique_id = t.technique_id AND l.corpus_version = t.corpus_version
+                JOIN learning_corpus_entries c
+                     ON c.technique_id = t.technique_id AND c.corpus_version = t.corpus_version
+                WHERE t.corpus_version = ? AND c.entry_type = 'METADADOS_CORPUS' AND l.origin = 'CURADA'
+                  AND (CAST(c.content AS jsonb)->'revisao'->>'aprovada') = 'true'
+                  AND (CAST(c.content AS jsonb)->'gatilho'->>'tipo') = 'PEDIDO'
+                """, String.class, versao)).containsExactlyInAnyOrder(
+                "ML-P02:COLLABORATOR", "ML-P02:MANAGER", "ML-P03:COLLABORATOR",
+                "ML-P03:MANAGER", "ML-P05:COLLABORATOR");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM learning_trigger_rules r JOIN learning_techniques t ON t.technique_id = r.technique_id
+                WHERE t.corpus_version = ?
+                """, Integer.class, versao)).isZero();
+    }
+
     private String definicaoIndice(String tabela, String indice) {
         return jdbcTemplate.queryForObject("""
                 SELECT indexdef FROM pg_indexes

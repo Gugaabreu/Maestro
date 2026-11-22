@@ -142,7 +142,7 @@ backend/src/main/java/espm/qsoftaigovernance/aprendizado/
 backend/src/main/resources/db/migration/
 ├── V38__learning_catalogo.sql
 ├── V39__learning_execucao.sql
-└── V41__learning_seed_corpus.sql
+└── V43__learning_seed_corpus.sql
 
 scripts/environment/
 └── seed-aprendizado-demo.sql
@@ -929,7 +929,7 @@ git commit -am "feat(aprendizado): geracao offline das licoes com porta de confo
 ## Tarefa 13: Seed do corpus e fixture de demonstração
 
 **Arquivos:**
-- Criar: `backend/src/main/resources/db/migration/V41__learning_seed_corpus.sql`
+- Criar: `backend/src/main/resources/db/migration/V43__learning_seed_corpus.sql`
 - Criar: `scripts/environment/seed-aprendizado-demo.sql`
 - Teste: `backend/src/test/.../aprendizado/SeedCorpusTest.java`
 

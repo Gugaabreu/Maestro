@@ -105,12 +105,16 @@ class AprendizadoJdbcRepositoryTests {
         cadastrarTecnica("jdbc-v3", false);
         assertThatThrownBy(() -> alterarAtivacao(seguinte, true))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(repositorio.catalogo("COLLABORATOR")).extracting(Licao::id)
+        assertThat(repositorio.catalogo("COLLABORATOR"))
+                .filteredOn(licao -> "ML-P97".equals(licao.codigo()))
+                .extracting(Licao::id)
                 .containsExactly(licaoInicial);
 
         alterarAtivacao(publicada, false);
         alterarAtivacao(seguinte, true);
-        assertThat(repositorio.catalogo("COLLABORATOR")).extracting(Licao::id)
+        assertThat(repositorio.catalogo("COLLABORATOR"))
+                .filteredOn(licao -> "ML-P97".equals(licao.codigo()))
+                .extracting(Licao::id)
                 .containsExactly(licaoSeguinte);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM learning_techniques WHERE code = 'ML-P97'", Integer.class))
                 .isEqualTo(3);
@@ -124,7 +128,9 @@ class AprendizadoJdbcRepositoryTests {
                 .isInstanceOf(DataIntegrityViolationException.class);
         cadastrarRegra(tecnica, "OCORRENCIA");
 
-        assertThat(repositorio.regras(EMPRESA)).extracting(Regra::tipo)
+        assertThat(repositorio.regras(EMPRESA))
+                .filteredOn(regra -> tecnica.equals(regra.tecnicaId()))
+                .extracting(Regra::tipo)
                 .containsExactly("OCORRENCIA");
     }
 

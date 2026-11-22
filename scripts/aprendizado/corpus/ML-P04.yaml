@@ -1,0 +1,58 @@
+codigo: ML-P04
+versao: 1
+tipo: PROMPTS
+titulo: "Dizer o objetivo e o contexto antes de pedir"
+perfisAlvo: ["COLLABORATOR"]
+duracaoAlvoSegundos: 180
+gatilho:
+  tipo: PEDIDO
+  ativo: true
+fonte:
+  referencia: "Google Cloud, Overview of prompting strategies"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/prompts/prompt-design-strategies"
+  consultadaEm: 2026-11-21
+revisao:
+  autor: Rodrigo Neiland com auxílio de IA - vulgo ChatGPT
+  revisor: Gustavo Abreu
+  data: 2026-11-21
+  aprovada: true
+conteudo:
+  teoria: |
+    O objetivo diz o que precisa ser entregue. O contexto explica quem vai usar a entrega, para quê e com quais dados. Com esses elementos, a IA pode escrever algo útil para a tarefa e a pessoa consegue conferir se a entrega atende ao pedido.
+  conceito: |
+    Antes de pedir, complete três partes. Papel indica a perspectiva que a IA deve assumir. Objetivo descreve uma ação concreta, como resumir ou classificar. Contexto explica a finalidade, o público e quais informações autorizadas servem de entrada.
+  moldePratica:
+    antes: |
+      Faça algo com [REGISTRO_FICTICIO].
+    depois: |
+      Papel de apoio às operações. Use [REGISTRO_FICTICIO], que descreve uma entrega atrasada. O objetivo é resumir a situação para a equipe decidir o próximo passo. Considere apenas o contexto do registro.
+desafio:
+  moldeEnunciado: |
+    Redija um prompt para resumir [REGISTRO_FICTICIO], um relato sintético de entrega atrasada. Use as palavras papel, objetivo e contexto para separar as partes. Diga quem vai ler o resumo e qual decisão a leitura deve apoiar.
+  rubrica:
+    marcadoresObrigatorios: ["[REGISTRO_FICTICIO]"]
+    termosChave: ["papel","objetivo","contexto","resumir"]
+    criterios:
+      - codigo: USA_MARCADOR
+        descricao: Usa o marcador do cenário fictício
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[REGISTRO_FICTICIO]"]
+        feedback: "Inclua o marcador [REGISTRO_FICTICIO] na resposta."
+      - codigo: COBRE_TERMOS_CHAVE
+        descricao: Inclui os termos que estruturam a resposta ao cenário
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["papel","objetivo","contexto","resumir"]
+          minimo: 4
+        feedback: "Inclua papel, objetivo e contexto. Diga explicitamente que a tarefa é resumir."
+      - codigo: SEM_DADO_PESSOAL
+        descricao: Usa somente dados fictícios e evita padrões de dados pessoais
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: [CPF, CNPJ, EMAIL, TELEFONE, CARTAO]
+        feedback: "Troque documentos, e-mails e outros identificadores por marcadores fictícios."

@@ -41,6 +41,11 @@ SELECT 'SUI392-COLABORADOR', 'C01', 'c01.colaborador.sui392@example.invalid', pa
 FROM auth_users
 WHERE email_normalized = 'sui392.bootstrap@example.invalid' AND access_role = 'PLATFORM_ADMIN' AND active;
 
+-- O roteiro usa a variante sintética de ML-P01, com UUID e rubrica fixos.
+UPDATE learning_techniques
+SET active = FALSE
+WHERE code = 'ML-P01' AND active;
+
 INSERT INTO learning_techniques (
     technique_id, code, title, lesson_type, target_roles, target_duration_seconds,
     rubric, corpus_version, active

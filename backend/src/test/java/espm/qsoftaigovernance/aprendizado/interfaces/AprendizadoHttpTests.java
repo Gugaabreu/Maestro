@@ -51,6 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:aprendizado_http;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
+        // O catálogo desta suíte é sintético. PostgreSqlSchemaIT exercita a publicação.
+        "spring.flyway.target=40",
         "finops.alertas.agendamento-habilitado=false"
 })
 @ActiveProfiles("test")

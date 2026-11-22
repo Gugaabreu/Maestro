@@ -1,0 +1,84 @@
+codigo: ML-G01
+versao: 1
+tipo: GRAFICOS
+titulo: "Conclusivo, inconclusivo e por que ausência não é zero"
+perfisAlvo: ["COLLABORATOR","MANAGER","TENANT_ADMIN"]
+duracaoAlvoSegundos: 180
+
+gatilho:
+  tipo: TELA
+  ativo: true
+
+fonte:
+  referencia: "PostgreSQL 16 Documentation — Comparison Functions and Operators, seção sobre NULL"
+  tipo: DOCUMENTACAO_PUBLICA
+  url: "https://www.postgresql.org/docs/16/functions-comparison.html"
+  consultadaEm: "2026-11-21"
+
+revisao:
+  autor: Betina Volpi Nazário
+  revisor: Gustavo Abreu
+  data: 2026-11-21
+  aprovada: true
+
+conteudo:
+  teoria: |
+    Leia o estado do indicador antes do número. Um zero conclusivo é uma medida válida. Um indicador inconclusivo sinaliza que o recorte não permite calcular um resultado, por exemplo quando não há base para dividir numa taxa.
+  conceito: |
+    Se um gráfico não mostra um valor numérico, leia a explicação e confira período, filtros e cobertura. Um valor ausente permanece desconhecido. Ao comparar períodos, mantenha explícito aquele cuja evidência está incompleta.
+  moldePratica:
+    antes: |
+      No [PAINEL_FICTICIO], julho mostra 0% com estado conclusivo e agosto mostra 'Inconclusivo'. Os dois meses tiveram 0%.
+    depois: |
+      No [PAINEL_FICTICIO], julho tem 0% calculado. Agosto é inconclusivo. Confirme o período e a cobertura de agosto antes de comparar os resultados.
+
+desafio:
+  moldeEnunciado: |
+    O [PAINEL_FICTICIO] mostra 0% com estado conclusivo em julho e inconclusivo em agosto. Explique em duas frases o que cada mês permite concluir. Use o marcador, 'julho', '0%', 'agosto' e 'inconclusivo'. Indique que conferiria a cobertura antes de comparar.
+  rubrica:
+    marcadoresObrigatorios: ["[PAINEL_FICTICIO]"]
+    termosChave: ["julho","0%","agosto","inconclusivo","cobertura"]
+    criterios:
+      - codigo: SEM_DADO_PESSOAL
+        descricao: "Não contém padrões de documento, e-mail, telefone ou cartão"
+        obrigatorio: true
+        verificacao:
+          tipo: AUSENCIA_DE_PADRAO
+          padroes: ["CPF","CNPJ","EMAIL","TELEFONE","CARTAO"]
+        feedback: |
+          Retire os dados do exemplo e use somente os marcadores fictícios.
+      - codigo: MARCADORES
+        descricao: "Inclui o marcador fictício do enunciado"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_MARCADOR
+          marcadores: ["[PAINEL_FICTICIO]"]
+        feedback: |
+          Copie [PAINEL_FICTICIO] para sua resposta.
+      - codigo: JULHO
+        descricao: "Menciona o mês e seu valor observado"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["julho","0%"]
+          minimo: 2
+        feedback: |
+          Indique que julho tem 0% calculado.
+      - codigo: AGOSTO
+        descricao: "Menciona o mês e o estado inconclusivo"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["agosto","inconclusivo"]
+          minimo: 2
+        feedback: |
+          Identifique agosto como inconclusivo.
+      - codigo: COBERTURA
+        descricao: "Indica o que conferir antes de comparar"
+        obrigatorio: true
+        verificacao:
+          tipo: PRESENCA_DE_TERMOS
+          termos: ["cobertura"]
+          minimo: 1
+        feedback: |
+          Mencione a cobertura dos dados como verificação.
