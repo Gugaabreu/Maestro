@@ -14,9 +14,13 @@ vi.mock('../../services/processOpportunities', () => ({ getProcessDiagnostic: vi
 
 const contextId = 'a'.repeat(64);
 const scope = { empresaId: 'C01', periodo: { inicioInclusivo: '2026-01-01T00:00:00Z', fimExclusivo: '2026-02-01T00:00:00Z' }, fonte: 'AI_USAGE_LOGS' as const, versaoRegra: 'recorrencia-contexto-v2', minimoChamadas: 10, origemLimiar: 'PADRAO' as const, cobertura: { chamadasElegiveis: 30, chamadasContextualizadas: 20 } };
-const list: RecurrenceList = { ...scope, estado: 'OPORTUNIDADE_DISPONIVEL', oportunidades: [{ contextoId: contextId, titulo: 'Demonstração sintética · Revisão de pull requests', chamadas: 20 }] };
+const evidence = { registrosConsolidados: 4, ferramentaPredominante: 'ChatGPT', modeloPredominante: 'GPT-4o',
+  departamentos: 'Operações', pessoas: { quantidade: 8, estado: 'DISPONIVEL' as const },
+  tokensEntradaMediosPorChamada: 100, tokensSaidaMediosPorChamada: 50 };
+const cost = { valorUsd: null, estadoEconomico: 'PRECOS_OU_TOKENS_INCOMPLETOS' as const };
+const list: RecurrenceList = { ...scope, estado: 'OPORTUNIDADE_DISPONIVEL', oportunidades: [{ contextoId: contextId, titulo: 'Demonstração sintética · Revisão de pull requests', chamadas: 20, evidencias: evidence, custoEstimado: cost }] };
 const nextStep = 'Se os pedidos forem diferentes, reúna exemplos e acompanhe o uso.';
-const detail: RecurrenceDetail = { ...scope, oportunidade: { ...list.oportunidades[0], evidencias: { registrosConsolidados: 4 }, proposta: { tipo: 'SKILL_CORPORATIVA', acao: nextStep }, justificativa: 'O contexto reuniu 20 chamadas.', limitacoes: ['A atividade exige confirmação pela equipe.'] } };
+const detail: RecurrenceDetail = { ...scope, oportunidade: { ...list.oportunidades[0], proposta: { tipo: 'SKILL_CORPORATIVA', acao: nextStep }, justificativa: 'O contexto reuniu 20 chamadas.', limitacoes: ['A atividade exige confirmação pela equipe.'] } };
 
 const fixture: ProcessDiagnostic = {
   empresaId: 'C05', processoId: 'PROC-001', processo: 'Análise de solicitação administrativa',
@@ -51,7 +55,7 @@ it('explica grupos em um bullet compacto e carrega evidências do item escolhido
   expect(await screen.findByText('Oportunidades para avaliar')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Contexto 01/ }));
   expect(await screen.findByText(nextStep)).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Próximo passo' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Próximo passo e custo estimado' })).toBeInTheDocument();
   expect(screen.getByText(/a equipe precisa confirmar se os pedidos eram para a mesma tarefa/i)).toBeInTheDocument();
   expect(screen.getByText(/Regra: recorrencia-contexto-v2/)).toBeInTheDocument();
   expect(screen.queryByText(/skill corporativa/i)).not.toBeInTheDocument();

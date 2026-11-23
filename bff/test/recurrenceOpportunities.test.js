@@ -13,10 +13,14 @@ const scope = {
   fonte: 'AI_USAGE_LOGS', versaoRegra: 'recorrencia-contexto-v2', minimoChamadas: 10, origemLimiar: 'PADRAO',
   cobertura: { chamadasElegiveis: 12, chamadasContextualizadas: 10 },
 };
-const summary = { contextoId: id, titulo: 'Contexto recorrente de uso de IA', chamadas: 10 };
+const evidence = { registrosConsolidados: 2, ferramentaPredominante: 'Ferramenta', modeloPredominante: 'Modelo',
+  departamentos: 'Operações', pessoas: { quantidade: 5, estado: 'DISPONIVEL' },
+  tokensEntradaMediosPorChamada: 10, tokensSaidaMediosPorChamada: 5 };
+const cost = { valorUsd: null, estadoEconomico: 'PRECOS_OU_TOKENS_INCOMPLETOS' };
+const summary = { contextoId: id, titulo: 'Contexto recorrente de uso de IA', chamadas: 10, evidencias: evidence, custoEstimado: cost };
 const list = { ...scope, estado: 'OPORTUNIDADE_DISPONIVEL', oportunidades: [summary] };
 const detail = {
-  ...summary, evidencias: { registrosConsolidados: 2 }, proposta: { tipo: 'SKILL_CORPORATIVA', acao: 'Avaliar' },
+  ...summary, proposta: { tipo: 'SKILL_CORPORATIVA', acao: 'Avaliar' },
   justificativa: 'Limiar atingido', limitacoes: ['Revisão humana'],
 };
 
