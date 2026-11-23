@@ -12,6 +12,7 @@ import espm.qsoftaigovernance.dashboards.application.ConsultarPerfisIaUseCase.In
 import espm.qsoftaigovernance.dashboards.application.PerfilUsoGuiaUseCase;
 import espm.qsoftaigovernance.dashboards.application.spi.PerfisIaRepository;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
