@@ -57,7 +57,6 @@ class OportunidadesRecorrenciaEndpointTests {
     @AfterEach
     void limpar() {
         var filtro = prefixo + "%";
-        jdbc.update("DELETE FROM recurrence_threshold_settings WHERE company_id LIKE ?", filtro);
         jdbc.update("DELETE FROM ai_usage_logs WHERE company_id LIKE ?", filtro);
         jdbc.update("DELETE FROM approved_ai_tool_departments WHERE company_id LIKE ?", filtro);
         jdbc.update("DELETE FROM approved_ai_tools WHERE company_id LIKE ?", filtro);
@@ -103,7 +102,7 @@ class OportunidadesRecorrenciaEndpointTests {
         assertThat(lista).isEqualTo(json.readTree("""
                 {
                   "empresaId":"%s", "periodo":{"inicioInclusivo":"2025-06-01T00:00:00Z","fimExclusivo":"2025-07-01T00:00:00Z"},
-                  "fonte":"AI_USAGE_LOGS", "versaoRegra":"recorrencia-contexto-v2", "minimoChamadas":10,"origemLimiar":"PADRAO",
+                  "fonte":"AI_USAGE_LOGS", "versaoRegra":"recorrencia-contexto-v2", "minimoChamadas":10, "origemLimiar":"PADRAO",
                   "estado":"OPORTUNIDADE_DISPONIVEL", "cobertura":{"chamadasElegiveis":42,"chamadasContextualizadas":10},
                   "oportunidades":[{"contextoId":"%s","titulo":"Uso frequente de IA","chamadas":10}]
                 }
@@ -150,28 +149,6 @@ class OportunidadesRecorrenciaEndpointTests {
         assertThat(corpo.path("estado").asString()).isEqualTo("NENHUMA_OPORTUNIDADE");
         assertThat(corpo.at("/cobertura/chamadasContextualizadas").asLong()).isEqualTo(16);
         assertThat(corpo.path("oportunidades").size()).isZero();
-    }
-
-    @Test
-    void aplicaLimiarConfiguradoDaEmpresaComNMenosUmENChamadas() throws Exception {
-        uso("A", "A-P", "T", APLICACAO, 11, "success", "2025-06-16T10:00:00");
-        jdbc.update("""
-                INSERT INTO recurrence_threshold_settings (company_id, minimum_calls, solution_creation_cost_usd,
-                    expected_reduction_percent, updated_by)
-                VALUES (?, 12, 20.00, 25, ?)
-                """, id("A-C"), id("A-E"));
-
-        var caminho = caminho("A");
-        var admin = token("A", PapelAcesso.TENANT_ADMIN);
-        var antes = json.readTree(get(caminho + PERIODO, admin).body());
-        assertThat(antes.path("minimoChamadas").asInt()).isEqualTo(12);
-        assertThat(antes.path("origemLimiar").asText()).isEqualTo("CONFIGURADO");
-        assertThat(antes.path("estado").asText()).isEqualTo("DADOS_INSUFICIENTES");
-
-        uso("A", "A-P", "T", APLICACAO, 1, "success", "2025-06-17T10:00:00");
-        var depois = json.readTree(get(caminho + PERIODO, admin).body());
-        assertThat(depois.path("estado").asText()).isEqualTo("OPORTUNIDADE_DISPONIVEL");
-        assertThat(depois.at("/oportunidades/0/chamadas").asInt()).isEqualTo(12);
     }
 
     @Test

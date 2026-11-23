@@ -155,3 +155,40 @@ export function saveRankingWeights(weights: RankingWeightsRequest) {
     method: 'PUT', body: JSON.stringify(weights), parseResponse: parseWeightsResponse,
   });
 }
+
+export interface RecurrenceSettings {
+  minimoChamadas: number;
+  custoCriacaoSolucaoUsd: number | null;
+  reducaoEsperadaPercentual: number | null;
+  configurado: boolean;
+}
+
+export function getRecurrenceSettings(signal?: AbortSignal) {
+  return apiRequest<RecurrenceSettings>('/api/bff/ranking/company-admin/recurrence-settings', { signal });
+}
+
+export function saveRecurrenceSettings(settings: Omit<RecurrenceSettings, 'configurado'>) {
+  return apiRequest<RecurrenceSettings>('/api/bff/ranking/company-admin/recurrence-settings', {
+    method: 'PUT', body: JSON.stringify(settings),
+  });
+}
+
+export interface RecurrenceSimulation {
+  periodo: { inicioInclusivo: string; fimExclusivo: string };
+  minimoChamadas: number;
+  contextosAtivados: number;
+  chamadasNosContextos: number;
+  custoAtualEstimadoUsd: number | null;
+  reducaoPotencialUsd: number | null;
+  custoCriacaoTotalUsd: number | null;
+  saldoEstimadoUsd: number | null;
+  estadoEconomico: 'DISPONIVEL' | 'SEM_CONTEXTOS_ATIVADOS' | 'PREMISSAS_INCOMPLETAS' | 'PRECOS_OU_TOKENS_INCOMPLETOS';
+}
+
+export function simulateRecurrence(period: string, settings: {
+  minimoChamadas: number; custoCriacaoSolucaoUsd: number | null; reducaoEsperadaPercentual: number | null;
+}) {
+  return apiRequest<RecurrenceSimulation>(`/api/bff/ranking/company-admin/recurrence-simulation?period=${encodeURIComponent(period)}`, {
+    method: 'POST', body: JSON.stringify(settings),
+  });
+}
