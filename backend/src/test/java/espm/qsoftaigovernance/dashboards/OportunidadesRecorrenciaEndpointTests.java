@@ -66,6 +66,7 @@ class OportunidadesRecorrenciaEndpointTests {
         jdbc.update("DELETE FROM auth_users WHERE company_id LIKE ?", filtro);
         jdbc.update("DELETE FROM employees WHERE company_id LIKE ?", filtro);
         jdbc.update("DELETE FROM job_roles WHERE company_id LIKE ?", filtro);
+        jdbc.update("DELETE FROM demo_tenants WHERE company_id LIKE ?", filtro);
         jdbc.update("DELETE FROM projects WHERE company_id LIKE ?", filtro);
         jdbc.update("DELETE FROM departments WHERE company_id LIKE ?", filtro);
         jdbc.update("DELETE FROM companies WHERE company_id LIKE ?", filtro);
@@ -149,6 +150,25 @@ class OportunidadesRecorrenciaEndpointTests {
         assertThat(corpo.path("estado").asString()).isEqualTo("NENHUMA_OPORTUNIDADE");
         assertThat(corpo.at("/cobertura/chamadasContextualizadas").asLong()).isEqualTo(16);
         assertThat(corpo.path("oportunidades").size()).isZero();
+    }
+
+    @Test
+    void publicaRotuloDeCenarioSomenteParaTenantDeDemonstracao() throws Exception {
+        jdbc.update("INSERT INTO demo_tenants VALUES (?, CURRENT_TIMESTAMP)", id("A-C"));
+        jdbc.update("UPDATE projects SET project_name = 'DEMO-SUI399: Revisão de pull requests' WHERE project_id = ?",
+                id("A-P"));
+        jdbc.update("UPDATE projects SET project_name = 'DEMO-SUI399: Revisão de pull requests' WHERE project_id = ?",
+                id("B-P"));
+        uso("A", "A-P", "T", APLICACAO, 10, "success", "2025-06-16T10:00:00");
+        uso("B", "B-P", "T", APLICACAO, 10, "success", "2025-06-16T10:00:00");
+
+        var listaDemo = json.readTree(get(caminho("A") + PERIODO, token("A", PapelAcesso.TENANT_ADMIN)).body());
+        var listaReal = json.readTree(get(caminho("B") + PERIODO, token("B", PapelAcesso.TENANT_ADMIN)).body());
+
+        assertThat(listaDemo.at("/oportunidades/0/titulo").asString())
+                .isEqualTo("Demonstração sintética · Revisão de pull requests");
+        assertThat(listaReal.at("/oportunidades/0/titulo").asString()).isEqualTo("Uso frequente de IA");
+        assertThat(listaReal.toString()).doesNotContain("Revisão de pull requests");
     }
 
     @Test

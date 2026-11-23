@@ -10,7 +10,7 @@ public interface ConsultarUsoRecorrente {
     List<Grupo> consultar(String empresaId, LocalDateTime inicioInclusivo, LocalDateTime fimExclusivo);
 
     record Grupo(String projetoId, String aplicacao, long chamadas, long registros,
-                 BigDecimal custoEstimadoUsd, long registrosSemPreco) {
+                 BigDecimal custoEstimadoUsd, long registrosSemPreco, String rotuloDemonstracao) {
 
         public boolean possuiContexto() {
             return projetoId != null && aplicacao != null;

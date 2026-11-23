@@ -161,7 +161,7 @@ export function AdminDashboard() {
   return (
     <AppShell user={user}>
       <AdminHomeOverview companyId={user.company?.id ?? ''} aprendizado={user.accessRole === 'TENANT_ADMIN' && user.company?.id
-        ? <MaestroMicrolearning key={user.company.id + ':' + user.id} tela="PAINEL_ADMIN" caminhoCatalogo="/admin/aprendizado" />
+        ? <MaestroMicrolearning key={user.company.id + ':' + user.id} tela="PAINEL_ADMIN" caminhoCatalogo="/admin/aprendizado" apresentacao="organica" />
         : undefined} />
     </AppShell>
   );
