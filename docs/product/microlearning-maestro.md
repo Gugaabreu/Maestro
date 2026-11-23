@@ -485,6 +485,18 @@ O gestor vê o catálogo de eficácia agregado do departamento autorizado. O adm
 
 Ordenar o catálogo por qualquer uma dessas colunas é permitido. Produzir um ranking único de lições "que funcionaram" não é — a decisão de aposentar ou reescrever uma lição é da curadoria, informada pelas quatro colunas.
 
+#### Classificação editorial da SUI-394
+
+O catálogo apresenta uma classificação editorial, sem transformar as medidas em um ranking ou afirmar causalidade:
+
+- **Ajudou:** ao menos 5 conclusões, 5 avaliações e 5 tentativas; utilidade média igual ou superior a 4, aprovação igual ou superior a 70% e pelo menos uma variação observada relevante (taxa de sucesso +5% ou tokens por chamada -5%).
+- **Não ajudou:** há cobertura mínima em todas as medidas e janelas comparáveis, mas a utilidade é inferior a 3 ou a aprovação é inferior a 50%.
+- **Sem evidência:** a amostra de qualquer medida obrigatória é menor que 5, falta qualquer uma das janelas comparáveis ou os sinais ficam na faixa inconclusiva.
+
+Os denominadores continuam visíveis somente quando a amostra é publicável; na supressão, contagem, valor e denominador são nulos. Cada variante imutável (`licaoId`, versão, papel e origem) aparece separadamente. A evidência descreve o observado; a recomendação de manter, revisar ou coletar mais dados aparece separadamente. Para as pessoas que concluíram no período selecionado, a comparação usa esse período e o intervalo imediatamente anterior com o mesmo número de dias; ela é descritiva e **não prova que a lição causou a variação**.
+
+A massa sintética da C01 é gerada por `scripts/environment/seed-catalogo-eficacia-demo.sql`, nunca por migration de produção. Execute com `psql -v ON_ERROR_STOP=1 -f scripts/environment/seed-catalogo-eficacia-demo.sql` em uma base descartável já migrada e carregada com a C01. O script é transacional e reconciliável, escolhe três técnicas distintas e cria cinco colaboradores sintéticos, inativos e sem acesso no mesmo departamento, identifica os snapshots com `demo: true` e produz exemplos reproduzíveis dos três estados no mês completo anterior à execução. Apenas esses colaboradores recebem o trecho histórico sintético necessário ao evento; vínculos de funcionários reais não são alterados.
+
 ### 9.3 Aplicação por técnica
 
 A nota de utilidade usa a mesma escala de 1 a 5 em todas as lições. A rubrica comprova a aplicação da técnica no exercício. As observações de indicadores são complementares e observam os escopos dos contratos vigentes.
@@ -501,7 +513,7 @@ A nota de utilidade usa a mesma escala de 1 a 5 em todas as lições. A rubrica 
 | `ML-G02` | Interpretar a direção da variação e conferir a comparabilidade dos períodos. | O indicador do gráfico exemplifica o exercício. A avaliação usa utilidade e rubrica. |
 | `ML-G03` | Interpretar a supressão de grupo pequeno e preservar a privacidade. | A avaliação usa utilidade e rubrica. |
 
-Os estados de evidência específicos do catálogo da SUI-394 precisam de definição e revisão naquele card. Alcance, utilidade percebida, resultado do desafio e variação ficam disponíveis como medidas separadas para a revisão humana.
+Alcance, utilidade percebida, resultado do desafio e variação ficam disponíveis como medidas separadas para a revisão humana, além da classificação editorial documentada na seção 9.2.
 
 ---
 
