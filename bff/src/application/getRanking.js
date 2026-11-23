@@ -83,7 +83,7 @@ export function createRecurrenceSimulation(metricsApi) {
     if (!body || typeof body !== 'object' || Array.isArray(body)
       || Object.keys(body).some((key) => !['minimoChamadas', 'custoCriacaoSolucaoUsd', 'reducaoEsperadaPercentual'].includes(key))
       || !Number.isInteger(body.minimoChamadas) || body.minimoChamadas < 1 || body.minimoChamadas > 100000) {
-      throw new RankingRequestError('Informe um limite entre 1 e 1.000.000 de chamadas.');
+      throw new RankingRequestError('Informe um limite entre 1 e 100.000 chamadas.');
     }
     if (!(body.custoCriacaoSolucaoUsd == null || (typeof body.custoCriacaoSolucaoUsd === 'number'
       && Number.isFinite(body.custoCriacaoSolucaoUsd) && body.custoCriacaoSolucaoUsd >= 0))
