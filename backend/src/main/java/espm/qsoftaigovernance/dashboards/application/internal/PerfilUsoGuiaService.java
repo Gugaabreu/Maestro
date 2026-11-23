@@ -38,32 +38,59 @@ public class PerfilUsoGuiaService implements PerfilUsoGuiaUseCase {
         var identidade = escopo.exigirConsultaUsoPessoal(empresa);
         var atual = perfis.consultar(empresa, identidade.funcionarioId(), periodo).orElse(null);
         var anterior = perfis.consultar(empresa, identidade.funcionarioId(), periodo.minusMonths(1)).orElse(null);
-        var perfilElegivel = elegivel(atual);
-        var perfilAnteriorElegivel = elegivel(anterior);
-        var id = perfilElegivel ? atual.profileId() : null;
-        var idAnterior = perfilAnteriorElegivel ? anterior.profileId() : null;
-        var comparacao = id == null || idAnterior == null ? "SEM_COMPARACAO"
-                : id.equals(idAnterior) ? "MANTEVE_PERFIL" : "PERFIL_ALTERADO";
-        var catalogo = aprendizado.consultar(empresa, Tela.PAINEL_COLABORADOR).catalogo().stream()
+        var perfilId = idElegivel(atual);
+        var idAnterior = idElegivel(anterior);
+        var catalogo = catalogo(empresa);
+        var sugestoes = sugestoes(perfilId, catalogo);
+        return new Guia(periodo, statusPerfil(atual, perfilId), perfilId,
+                nomePerfil(perfilId), versaoModelo(perfilId), idAnterior,
+                comparar(perfilId, idAnterior), List.copyOf(sugestoes));
+    }
+
+    private Map<String, AprendizadoUseCase.Tecnica> catalogo(String empresa) {
+        return aprendizado.consultar(empresa, Tela.PAINEL_COLABORADOR).catalogo().stream()
                 .collect(Collectors.toMap(AprendizadoUseCase.Tecnica::codigoTecnica,
                         Function.identity(), (primeiro, ignorado) -> primeiro));
+    }
+
+    private static List<Sugestao> sugestoes(String perfilId, Map<String, AprendizadoUseCase.Tecnica> catalogo) {
         var sugestoes = new ArrayList<Sugestao>();
-        if (!perfilElegivel) {
+        if (perfilId == null) {
             adicionarSeDisponivel(sugestoes, catalogo, "ML-P04",
                     "Sem perfil publicado nesta janela, esta lição geral ensina a explicitar objetivo e contexto no pedido.",
                     Base.SEM_PERFIL, VERSAO_REGRA_GERAL, null);
-        } else {
-            var codigo = LICAO_POR_PERFIL.getOrDefault(id, "ML-P04");
-            var justificativa = "O perfil descreve pedidos " + (id.startsWith("E") ? "mais longos" : "mais curtos")
-                    + ". Esta lição apresenta uma técnica opcional para estruturar o pedido; o perfil não indica erro nem falta de habilidade. "
-                    + "O eixo de dias descreve frequência e não é usado para presumir uma necessidade.";
-            adicionarSeDisponivel(sugestoes, catalogo, codigo, justificativa, Base.MODELO_ML,
-                    VERSAO_REGRA_PERFIL, "profile_id");
+            return sugestoes;
         }
-        return new Guia(periodo, perfilElegivel ? "PUBLICADO" : atual == null ? "SEM_PUBLICACAO" : atual.profileStatus(),
-                id, perfilElegivel ? ConsultarPerfisIaUseCase.nomeDoPerfil(id) : null,
-                perfilElegivel ? ConsultarPerfisIaUseCase.MODEL_VERSION : null, idAnterior,
-                comparacao, List.copyOf(sugestoes));
+
+        var codigo = LICAO_POR_PERFIL.getOrDefault(perfilId, "ML-P04");
+        var justificativa = "O perfil descreve pedidos " + (perfilId.startsWith("E") ? "mais longos" : "mais curtos")
+                + ". Esta lição apresenta uma técnica opcional para estruturar o pedido; o perfil não indica erro nem falta de habilidade. "
+                + "O eixo de dias descreve frequência e não é usado para presumir uma necessidade.";
+        adicionarSeDisponivel(sugestoes, catalogo, codigo, justificativa, Base.MODELO_ML,
+                VERSAO_REGRA_PERFIL, "profile_id");
+        return sugestoes;
+    }
+
+    private static String statusPerfil(ConsultarPerfisIaUseCase.Inferencia atual, String perfilId) {
+        if (perfilId != null) return "PUBLICADO";
+        return atual == null ? "SEM_PUBLICACAO" : atual.profileStatus();
+    }
+
+    private static String nomePerfil(String perfilId) {
+        return perfilId == null ? null : ConsultarPerfisIaUseCase.nomeDoPerfil(perfilId);
+    }
+
+    private static String versaoModelo(String perfilId) {
+        return perfilId == null ? null : ConsultarPerfisIaUseCase.MODEL_VERSION;
+    }
+
+    private static String comparar(String atual, String anterior) {
+        if (atual == null || anterior == null) return "SEM_COMPARACAO";
+        return atual.equals(anterior) ? "MANTEVE_PERFIL" : "PERFIL_ALTERADO";
+    }
+
+    private static String idElegivel(ConsultarPerfisIaUseCase.Inferencia perfil) {
+        return elegivel(perfil) ? perfil.profileId() : null;
     }
 
     private static boolean elegivel(ConsultarPerfisIaUseCase.Inferencia perfil) {

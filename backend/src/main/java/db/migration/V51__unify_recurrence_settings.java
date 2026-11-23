@@ -12,9 +12,9 @@ import java.util.Locale;
 
 /**
  * Converge the two SUI-397 V49 layouts without changing the already-published V49.
- * Uses JDBC metadata and statements so the same migration runs on PostgreSQL and H2.
+ * Uses JDBC metadata and statements so the same migration runs on PostgreSQL and H2. V51 follows the existing V50 company profile learning migration.
  */
-public class V50__unify_recurrence_settings extends BaseJavaMigration {
+public class V51__unify_recurrence_settings extends BaseJavaMigration {
 
     @Override
     public void migrate(Context context) throws Exception {

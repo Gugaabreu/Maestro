@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class V50UnifyRecurrenceSettingsTests {
+class V51UnifyRecurrenceSettingsTests {
 
     @Test
     void copiaConfiguracoesLegadasSemSobrescreverUmaConfiguracaoCanonica() throws Exception {
@@ -63,7 +63,7 @@ class V50UnifyRecurrenceSettingsTests {
 
             var context = mock(Context.class);
             when(context.getConnection()).thenReturn(connection);
-            new V50__unify_recurrence_settings().migrate(context);
+            new V51__unify_recurrence_settings().migrate(context);
 
             try (ResultSet canonical = sql.executeQuery("""
                     SELECT company_id, minimum_calls, solution_creation_cost_usd, expected_reduction_percent
@@ -90,3 +90,4 @@ class V50UnifyRecurrenceSettingsTests {
         }
     }
 }
+
