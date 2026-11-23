@@ -38,6 +38,7 @@ describe('CollaboratorDashboard', () => {
     expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument();
     const mascotes = screen.getAllByRole('button', { name: 'Aprender com o Maestro' });
     expect(mascotes).toHaveLength(1);
+    expect(efetivarOfertasContextuais).toHaveBeenCalledWith({ tela: 'PAINEL_COLABORADOR' }, expect.any(AbortSignal));
     fireEvent.click(mascotes[0]);
     expect(screen.getByRole('link', { name: 'Ver catálogo e histórico' })).toHaveAttribute('href', '/colaborador/aprendizado');
     const painel = await indicadores();

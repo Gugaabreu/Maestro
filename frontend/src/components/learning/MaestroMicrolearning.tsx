@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import {
   dispensarOferta, efetivarOfertasContextuais, listarOfertas,
-  type LicaoAprendizado, type OfertaAprendizado,
+  type ContextoAprendizado, type LicaoAprendizado, type OfertaAprendizado,
 } from '../../services/aprendizado';
 import { abrirOferta } from './abrirOferta';
 import { LearningLesson } from './LearningLesson';
@@ -12,12 +12,9 @@ type Consulta = 'carregando' | 'pronta' | 'erroContexto' | 'erroLista';
 
 const foco = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maestro-navy';
 
-interface MaestroMicrolearningProps {
-  caminhoCatalogo: string;
-  celebrarRanking?: boolean;
-}
+type MaestroMicrolearningProps = ContextoAprendizado & { caminhoCatalogo?: string };
 
-export function MaestroMicrolearning({ caminhoCatalogo, celebrarRanking = false }: MaestroMicrolearningProps) {
+export function MaestroMicrolearning({ tela, from, to, caminhoCatalogo }: MaestroMicrolearningProps) {
   const [ofertas, setOfertas] = useState<OfertaAprendizado[]>([]);
   const [consulta, setConsulta] = useState<Consulta>('carregando');
   const [balaoAberto, setBalaoAberto] = useState(false);
@@ -38,8 +35,10 @@ export function MaestroMicrolearning({ caminhoCatalogo, celebrarRanking = false 
     requisicao.current = controller;
     setConsulta('carregando');
     try {
-      const carregar = contextuais ? efetivarOfertasContextuais : listarOfertas;
-      const painel = await carregar(controller.signal);
+      const contexto: ContextoAprendizado = tela === 'PAINEL_GESTOR' ? { tela, from, to } : { tela };
+      const painel = await (contextuais
+        ? efetivarOfertasContextuais(contexto, controller.signal)
+        : listarOfertas(controller.signal));
       controller.signal.throwIfAborted();
       setOfertas(painel.ofertas);
       setConsulta('pronta');
@@ -48,16 +47,17 @@ export function MaestroMicrolearning({ caminhoCatalogo, celebrarRanking = false 
       setOfertas([]);
       setConsulta(contextuais ? 'erroContexto' : 'erroLista');
     }
-  }, []);
+  }, [tela, from, to]);
 
   useEffect(() => {
     void carregarOfertas(true);
-    return () => {
-      requisicao.current?.abort();
-      operacao.current?.abort();
-      operacao.current = null;
-    };
+    return () => requisicao.current?.abort();
   }, [carregarOfertas]);
+
+  useEffect(() => () => {
+    operacao.current?.abort();
+    operacao.current = null;
+  }, []);
 
   function fecharBalao() {
     setBalaoAberto(false);
@@ -136,7 +136,7 @@ export function MaestroMicrolearning({ caminhoCatalogo, celebrarRanking = false 
         onClick={() => balaoAberto ? fecharBalao() : setBalaoAberto(true)}
         className={'inline-flex w-fit items-center gap-3 rounded-xl border border-[#bfd5c6] bg-white py-1 pl-1 pr-3 text-left text-maestro-navy hover:bg-[#f2f7ee] ' + foco}>
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-[#dce9bd]">
-          <img src={celebrarRanking ? '/mascote-batuta-trophy.png' : '/mascote-batuta-joy.png'}
+          <img src="/maestro/batuta-microlearning.webp"
             alt="Batuta, mascote do Maestro" width={48} height={48} className="h-12 w-12 object-contain" />
         </span>
         <span className="flex min-w-0 flex-col gap-1">
@@ -179,9 +179,11 @@ export function MaestroMicrolearning({ caminhoCatalogo, celebrarRanking = false 
               </ul>
             )}
             {erroAcao && <p role="alert" className="mt-2 text-rose-800">{erroAcao}</p>}
-            <a href={caminhoCatalogo} className={'mt-2 inline-flex min-h-11 items-center rounded-md font-semibold text-maestro-teal underline ' + foco}>
-              Ver catálogo e histórico
-            </a>
+            {caminhoCatalogo && (
+              <a href={caminhoCatalogo} className={'mt-2 inline-flex min-h-11 items-center rounded-md font-semibold text-maestro-teal underline ' + foco}>
+                Ver catálogo e histórico
+              </a>
+            )}
           </>
         )}
       </div>

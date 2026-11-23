@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, ChevronDown, HeartHandshake, Layers3, ShieldAlert, UsersRound } from 'lucide-react';
 import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { AppShell } from '../../components/layout/AppShell';
+import { MaestroMicrolearning } from '../../components/learning/MaestroMicrolearning';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getManagerDashboard, type DashboardData, type DashboardPeriod } from '../../services/dashboards';
 import { getManagerRanking, type DepartmentRanking } from '../../services/ranking';
@@ -142,6 +143,12 @@ export function ManagerDashboard() {
   if (!user) return null;
   return <AppShell user={user}><main className="mx-auto max-w-[1120px] pb-10">
     <header><p className="text-sm font-semibold text-maestro-teal">{user.department?.name ? `O departamento ${user.department.name} em perspectiva` : 'Seu departamento em perspectiva'}</p><h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Olá, {user.name.split(' ')[0]}</h1><p className="mt-2 text-sm text-slate-600">Os indicadores abaixo representam o departamento, incluindo seu uso. Seus dados individuais estão em <Link to="/gestor/meu-uso" className="font-semibold text-maestro-teal underline underline-offset-4 hover:text-maestro-navy">Meu uso</Link>.</p></header>
+    {user.company?.id && dashboard && !failure && (
+      <div className="mt-4" hidden={loading}>
+        <MaestroMicrolearning key={user.company.id + ':' + user.id} tela="PAINEL_GESTOR"
+          from={dashboard.currentPeriod.from.slice(0, 10)} to={dashboard.currentPeriod.to.slice(0, 10)} />
+      </div>
+    )}
     {loading && <p role="status" className="mt-7 rounded-2xl bg-white p-6 text-sm">Carregando indicadores…</p>}
     {!loading && failure && <div role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm"><p>{failure.message}</p>{failure.retry && <button type="button" onClick={() => void retry()} className="mt-3 font-semibold text-maestro-teal underline">Tentar novamente</button>}</div>}
     {!loading && !failure && dashboard && <><TeamIndicators data={dashboard}/><DepartmentMetricCards data={dashboard}/></>}

@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: Maestro — Microlearning
-  version: 1.0.0
+  version: 1.1.0
   description: >-
-    Catálogo e jornada individual de aprendizado para o colaborador autenticado.
+    Catálogo e jornada individual de aprendizado para o titular autenticado.
     O BFF expõe as operações em /api/bff/aprendizado e encaminha a empresa da sessão.
+    A tela enviada precisa corresponder ao papel do titular: PAINEL_COLABORADOR para
+    COLLABORATOR, PAINEL_GESTOR para MANAGER e PAINEL_ADMIN para TENANT_ADMIN.
 security:
   - bearerAuth: []
 paths:
@@ -13,8 +15,10 @@ paths:
       - $ref: '#/components/parameters/Empresa'
     get:
       operationId: listarOfertasAprendizado
-      summary: Consulta as ofertas do colaborador e o catálogo disponível
-      description: A consulta é somente leitura.
+      summary: Consulta as ofertas do titular e o catálogo do seu perfil
+      description: >-
+        A consulta é somente leitura. A tela é opcional, mas quando informada precisa
+        corresponder ao papel do titular. O catálogo traz apenas as técnicas do perfil.
       parameters:
         - name: tela
           in: query
@@ -30,17 +34,33 @@ paths:
     post:
       operationId: efetivarOfertasContextuais
       summary: Avalia gatilhos e efetiva as ofertas elegíveis
-      description: O backend confere os sinais, o escopo, a elegibilidade e as regras de reoferta.
+      description: >-
+        O backend confere os sinais, o escopo, a elegibilidade e as regras de reoferta.
+        O painel de gestor exige a janela do período exibido, com início e fim no
+        primeiro dia do mês e duração de 1, 2, 3 ou 6 meses. O fim não pode estar no
+        futuro. Colaborador e administrador da empresa enviam somente a tela.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required: [tela]
-              properties:
-                tela: { $ref: '#/components/schemas/Tela' }
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [tela]
+                  properties:
+                    tela:
+                      type: string
+                      enum: [PAINEL_COLABORADOR, PAINEL_ADMIN]
+                - type: object
+                  additionalProperties: false
+                  required: [tela, from, to]
+                  properties:
+                    tela:
+                      type: string
+                      const: PAINEL_GESTOR
+                    from: { $ref: '#/components/schemas/InicioJanela' }
+                    to: { $ref: '#/components/schemas/FimJanela' }
       responses:
         '200': { $ref: '#/components/responses/Painel' }
         '400': { $ref: '#/components/responses/Invalid' }
@@ -326,7 +346,17 @@ components:
             - FORA_DA_CURADORIA
     Tela:
       type: string
-      enum: [PAINEL_COLABORADOR]
+      enum: [PAINEL_COLABORADOR, PAINEL_GESTOR, PAINEL_ADMIN]
+    InicioJanela:
+      type: string
+      format: date
+      description: Primeiro dia do mês inicial do período exibido no painel de gestor.
+    FimJanela:
+      type: string
+      format: date
+      description: >-
+        Primeiro dia do mês seguinte ao fim do período; de 1 a 6 meses após `from`
+        e nunca posterior ao mês corrente.
     CodigoTecnica:
       type: string
       pattern: '^ML-[PIG][0-9]{2}$'

@@ -28,7 +28,7 @@ const LEARNING_PATH = '/api/bff/aprendizado';
 const OFFER_ID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const LEARNING_OPERATIONS = [
   { path: /^\/ofertas$/, method: 'GET', acceptsScreen: true },
-  { path: /^\/ofertas\/contextuais$/, method: 'POST', field: 'tela' },
+  { path: /^\/ofertas\/contextuais$/, method: 'POST', field: 'tela', validateBody: isLearningContext },
   { path: /^\/ofertas\/pedidos$/, method: 'POST', field: 'codigoTecnica' },
   { path: new RegExp('^/ofertas/' + OFFER_ID + '$'), method: 'GET' },
   { path: new RegExp('^/ofertas/' + OFFER_ID + '/passos/(TEORIA|CONCEITO|PRATICA|DESAFIO)$'), method: 'POST' },
@@ -66,6 +66,19 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
+function isLearningDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00.000Z');
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isLearningContext(body) {
+  const size = Object.keys(body).length;
+  if (body.tela === 'PAINEL_COLABORADOR' || body.tela === 'PAINEL_ADMIN') return size === 1;
+  return body.tela === 'PAINEL_GESTOR' && size === 3
+    && isLearningDate(body.from) && isLearningDate(body.to) && body.from < body.to;
+}
+
 async function requestLearningOperation(requestLearning, request, requestUrl) {
   const path = requestUrl.pathname.slice(LEARNING_PATH.length);
   const operation = LEARNING_OPERATIONS.find((candidate) => candidate.path.test(path));
@@ -82,7 +95,8 @@ async function requestLearningOperation(requestLearning, request, requestUrl) {
 
   const body = operation.field ? await readJsonBody(request) : undefined;
   if (operation.field && (!body || typeof body !== 'object' || Array.isArray(body)
-    || !Object.hasOwn(body, operation.field) || Object.keys(body).length !== 1)) {
+    || !Object.hasOwn(body, operation.field)
+    || (operation.validateBody ? !operation.validateBody(body) : Object.keys(body).length !== 1))) {
     return learningFailure(400, 'Envie os dados em formato JSON.');
   }
 

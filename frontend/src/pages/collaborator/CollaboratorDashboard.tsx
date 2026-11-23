@@ -69,7 +69,7 @@ export function CollaboratorDashboard() {
       <div className="flex flex-col items-start gap-2 lg:items-end">
         {user.company?.id && (
           <MaestroMicrolearning key={user.company.id + ':' + user.id}
-            caminhoCatalogo="/colaborador/aprendizado" celebrarRanking={insideRanking} />
+            tela="PAINEL_COLABORADOR" caminhoCatalogo="/colaborador/aprendizado" />
         )}
         {insideRanking && (
           <p role="status" className="max-w-60 rounded-xl bg-white px-4 py-3 text-sm font-medium text-maestro-navy shadow-sm">

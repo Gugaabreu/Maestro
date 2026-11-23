@@ -77,7 +77,7 @@ describe('Jornada de prática do colaborador', () => {
       criteriosNaoAtendidos: [], feedback: [], tentativasRestantes: 2,
     });
     await progredirAteDesafio();
-    expect(aprendizado.efetivarOfertasContextuais).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(aprendizado.efetivarOfertasContextuais).toHaveBeenCalledWith({ tela: 'PAINEL_COLABORADOR' }, expect.any(AbortSignal));
     expect(vi.mocked(aprendizado.registrarPasso).mock.calls.map(([, passo]) => passo))
       .toEqual(['TEORIA', 'CONCEITO', 'PRATICA', 'DESAFIO']);
     fireEvent.change(screen.getByLabelText('Sua resposta'), { target: { value: 'Exemplo com [CLIENTE_FICTICIO].' } });

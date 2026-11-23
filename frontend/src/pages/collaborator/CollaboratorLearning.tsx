@@ -31,7 +31,7 @@ export function CollaboratorLearning() {
     setOcupado(true);
     setErro('');
     try {
-      const dados = await (contextual ? efetivarOfertasContextuais(controller.signal) : listarOfertas(controller.signal));
+      const dados = await (contextual ? efetivarOfertasContextuais({ tela: 'PAINEL_COLABORADOR' }, controller.signal) : listarOfertas(controller.signal));
       if (!controller.signal.aborted) setLista(dados);
     } catch {
       if (!controller.signal.aborted) setErro('Não foi possível carregar as lições.');
