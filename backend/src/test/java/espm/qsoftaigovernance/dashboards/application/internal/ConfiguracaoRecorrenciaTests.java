@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,15 +34,14 @@ class ConfiguracaoRecorrenciaTests {
     }
 
     @Test
-    void salvaLimiarComPremissasOpcionaisERegistraAuditoria() {
-        when(jdbc.queryForObject(anyString(), any(org.springframework.jdbc.core.namedparam.MapSqlParameterSource.class),
-                org.mockito.ArgumentMatchers.eq(String.class))).thenReturn("C01");
-
+    void salvaLimiarComPremissasOpcionaisSemBloquearAEmpresaEAudita() {
         var resultado = configuracao.salvar("C01", 10, null, null);
 
         assertThat(resultado.minimoChamadas()).isEqualTo(10);
         assertThat(resultado.configurado()).isTrue();
         verify(jdbc).update(anyString(), any(org.springframework.jdbc.core.namedparam.MapSqlParameterSource.class));
+        verify(jdbc, never()).queryForObject(anyString(), any(org.springframework.jdbc.core.namedparam.MapSqlParameterSource.class),
+                org.mockito.ArgumentMatchers.eq(String.class));
         verify(auditoria).registrarPermitido("admin-01", "C01", "ranking-recurrence-settings-update");
     }
 
