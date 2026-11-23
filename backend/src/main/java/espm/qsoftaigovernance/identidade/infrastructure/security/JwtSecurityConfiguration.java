@@ -72,7 +72,8 @@ public class JwtSecurityConfiguration {
                                 "/api/v1/empresas/*/alertas-finops")
                         .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.MANAGER.name())
                         .requestMatchers("/api/v1/empresas/*/aprendizado/ofertas/pedidos")
-                        .hasRole(PapelAcesso.COLLABORATOR.name())
+                        .hasAnyRole(PapelAcesso.COLLABORATOR.name(), PapelAcesso.MANAGER.name(),
+                                PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers("/api/v1/empresas/*/aprendizado/ofertas",
                                 "/api/v1/empresas/*/aprendizado/ofertas/**")
                         .hasAnyRole(PapelAcesso.COLLABORATOR.name(), PapelAcesso.MANAGER.name(),

@@ -39,7 +39,6 @@ import static espm.qsoftaigovernance.aprendizado.application.AprendizadoExceptio
 
 @Service
 public class JornadaAprendizadoService implements AprendizadoUseCase {
-    private static final String COLABORADOR = "COLLABORATOR";
     private static final int LIMITE_SEMANAL = 2;
     private static final int MAXIMO_TEXTO = 50_000;
     private static final int MAXIMO_CHAVE = 128;
@@ -142,12 +141,11 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
     @Transactional
     public Resumo pedir(String empresaId, String codigoTecnica) {
         var titular = titular(empresaId);
-        exigirTelaDoPerfil(Tela.PAINEL_COLABORADOR, titular.perfil());
         var pessoa = titular.pessoa();
         if (codigoTecnica == null || !CODIGO_TECNICA.matcher(codigoTecnica).matches()) {
             throw new AprendizadoException(INVALIDO);
         }
-        var licao = repositorio.catalogo(COLABORADOR).stream()
+        var licao = repositorio.catalogo(titular.perfil().name()).stream()
                 .filter(item -> item.codigo().equals(codigoTecnica)).findFirst()
                 .orElseThrow(() -> new AprendizadoException(NAO_ENCONTRADO));
         repositorio.bloquearLicao(licao.tecnicaId());

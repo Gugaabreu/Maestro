@@ -257,6 +257,28 @@ class AprendizadoHttpTests {
     }
 
     @Test
+    void pedidoExplicitoUsaSomenteOCatalogoDoPerfilAutenticado() throws Exception {
+        cadastrarLicao("ML-G01", "MANAGER");
+        cadastrarLicao("ML-G03", "TENANT_ADMIN");
+
+        var gestor = bearer(EMPRESA, GESTOR, "MANAGER");
+        http.perform(post(base(EMPRESA) + "/pedidos").header("Authorization", gestor)
+                        .contentType(APPLICATION_JSON).content("{\"codigoTecnica\":\"ML-G01\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.codigoTecnica").value("ML-G01"));
+        http.perform(post(base(EMPRESA) + "/pedidos").header("Authorization", gestor)
+                        .contentType(APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isNotFound());
+
+        var admin = bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN");
+        http.perform(post(base(EMPRESA) + "/pedidos").header("Authorization", admin)
+                        .contentType(APPLICATION_JSON).content("{\"codigoTecnica\":\"ML-G03\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.codigoTecnica").value("ML-G03"));
+        http.perform(post(base(EMPRESA) + "/pedidos").header("Authorization", bearerGlobal())
+                        .contentType(APPLICATION_JSON).content("{\"codigoTecnica\":\"ML-G03\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void contextoDeGestorRejeitaJanelaForaDoContratoAntesDoEscopo() throws Exception {
         var gestor = bearer(EMPRESA, GESTOR, "MANAGER");
         for (var corpo : List.of(
@@ -692,6 +714,10 @@ class AprendizadoHttpTests {
     }
 
     private UUID cadastrarLicao(String codigo) {
+        return cadastrarLicao(codigo, "COLLABORATOR");
+    }
+
+    private UUID cadastrarLicao(String codigo, String perfil) {
         var tecnica = UUID.randomUUID();
         String rubrica = """
                 {
@@ -707,15 +733,15 @@ class AprendizadoHttpTests {
         jdbc.update("""
                 INSERT INTO learning_techniques (technique_id, code, title, lesson_type, target_roles,
                     target_duration_seconds, rubric, corpus_version, active)
-                VALUES (?, ?, 'Classificar itens fictícios', 'PROMPTS', CAST('["COLLABORATOR"]' AS JSONB),
+                VALUES (?, ?, 'Classificar itens fictícios', 'PROMPTS', CAST(? AS JSONB),
                     90, CAST(? AS JSONB), 'teste-1', TRUE)
-                """, tecnica, codigo, rubrica);
+                """, tecnica, codigo, "[\"" + perfil + "\"]", rubrica);
         jdbc.update("""
                 INSERT INTO learning_lessons (lesson_id, technique_id, role, theory, concept, practice,
                     challenge_statement, corpus_version, origin)
-                VALUES (?, ?, 'COLLABORATOR', 'Teoria de teste', 'Conceito de teste', 'Prática de teste',
+                VALUES (?, ?, ?, 'Teoria de teste', 'Conceito de teste', 'Prática de teste',
                     'Peça para classificar [EXEMPLO_FICTICIO].', 'teste-1', 'CURADA')
-                """, UUID.randomUUID(), tecnica);
+                """, UUID.randomUUID(), tecnica, perfil);
         return tecnica;
     }
 
