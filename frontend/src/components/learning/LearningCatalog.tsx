@@ -11,11 +11,11 @@ import { useAuthStore } from '../../store/authStore';
 const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#003b37] px-4 py-2 text-sm font-semibold text-white hover:bg-maestro-teal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maestro-navy disabled:opacity-60';
 const lessonCardClass = 'flex flex-col items-start gap-3 rounded-xl border border-slate-200 p-3';
 
-type LearningCatalogProps = ContextoAprendizado & { returnTo: string; title: string; description: string };
+type LearningCatalogProps = { contexto: ContextoAprendizado; returnTo: string; title: string; description: string };
 
-export function LearningCatalog({ tela, from, to, returnTo, title, description }: LearningCatalogProps) {
+export function LearningCatalog({ contexto, returnTo, title, description }: LearningCatalogProps) {
   const user = useAuthStore(state => state.user);
-  const context = useMemo<ContextoAprendizado>(() => tela === 'PAINEL_GESTOR' ? { tela, from: from!, to: to! } : { tela }, [tela, from, to]);
+  const context = useMemo<ContextoAprendizado>(() => contexto, [contexto]);
   const [lista, setLista] = useState<OfertasAprendizado>();
   const [licao, setLicao] = useState<LicaoAprendizado>();
   const [ocupado, setOcupado] = useState(false);

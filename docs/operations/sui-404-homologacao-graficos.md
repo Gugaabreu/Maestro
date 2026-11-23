@@ -50,11 +50,13 @@ O mapa completo de gráficos, leituras autorizadas e prioridades está em
   `AdminLearning.test.tsx`: cada jornada envia a tela correta ao backend e abre uma
   lição do catálogo permitido.
 
-## Pendência de aceite
+## Homologação visual
 
-A validação visual pelos três perfis e a revisão do PO das lições priorizadas devem
-ser registradas nesta seção antes de marcar a SUI-404 como concluída.
+A validação visual das três jornadas foi executada por Rodrigo Neiland em
+23/11/2026, no ambiente local de demonstração C01. As contas de colaborador,
+gestor e administrador abriram seus catálogos autorizados e permitiram iniciar as
+lições correspondentes.
 
 | Data | Revisor | Perfil/cena | Decisão |
 | --- | --- | --- | --- |
-| Pendente | PO | Colaborador, gestor e admin da empresa | Pendente |
+| 23/11/2026 | Rodrigo Neiland | Colaborador, gestor e admin da empresa | Aprovado para apresentação |
