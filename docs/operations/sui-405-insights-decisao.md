@@ -15,12 +15,14 @@ O administrador de plataforma não pode executar o comando contextual de gestor.
 
 ## Carga de demonstração C01
 
-Use [`seed-sui405-demo.sql`](../../scripts/environment/seed-sui405-demo.sql) somente depois de importar a base sintética C01. A carga exige `C01`, `C01-D01` e `C01-E0358`; ela cria ou atualiza dois alertas sintéticos para a competência `2026-07`:
+Use [`seed-sui405-demo.sql`](../../scripts/environment/seed-sui405-demo.sql) somente depois de importar a base sintética C01. A carga exige `C01`, `C01-D01`, o colaborador demonstrativo ativo `C01-E0205` e o gestor demonstrativo `C01-E0007` responsável pelo departamento da cena de ranking. A ocorrência de risco usa o departamento real do colaborador; ela é independente da cena do gestor. A carga cria ou atualiza dois alertas sintéticos para a competência `2026-07`:
 
 - risco bloqueado para a cena da `ML-P01`;
 - orçamento em 72% para a cena da `ML-I02`.
 
 O ranking do gestor não recebe dados fabricados: a base C01 local verificada em 23/11/2026 já possuía 3.427 usos de 96 colaboradores no departamento autorizado em julho/2026.
+
+O alerta FinOps pode ser resolvido pelo agendamento diário. Reaplique a carga depois da execução de 00:10 UTC ou confirme que o alerta está `ATIVO` antes do ensaio. O procedimento completo [`Apply-NexoCodeDemo.ps1`](../../scripts/environment/Apply-NexoCodeDemo.ps1) também carrega as variantes revisadas da SUI-391 e estas cenas da SUI-405; a fixture isolada da SUI-392 não é aplicada sobre a C01.
 
 ## Evidências técnicas
 
