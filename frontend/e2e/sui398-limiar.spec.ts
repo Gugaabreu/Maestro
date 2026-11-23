@@ -27,11 +27,14 @@ async function loginAsAdmin(page: Page) {
   const response = await login;
   expect(response.status()).toBe(200);
   await expect(page).not.toHaveURL(/\/login$/);
+  const { accessToken }: { accessToken: string } = await response.json();
+  return accessToken;
 }
 
 /** Deixa a configuração no padrão documentado antes e depois do cenário. */
-async function restaurarPadrao(page: Page) {
+async function restaurarPadrao(page: Page, accessToken: string) {
   const resposta = await page.request.put(settingsPath, {
+    headers: { Authorization: `Bearer ${accessToken}` },
     data: { minimoChamadas: 10, custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null },
   });
   expect(resposta.ok()).toBeTruthy();
@@ -48,46 +51,48 @@ function listaDoMes(page: Page) {
 
 test('admin altera o limiar e a lista de recomendacoes muda', async ({ page }) => {
   test.setTimeout(120_000);
-  await loginAsAdmin(page);
-  await restaurarPadrao(page);
+  const accessToken = await loginAsAdmin(page);
+  await restaurarPadrao(page, accessToken);
 
-  // Fixa o mês com dados antes de medir qualquer coisa.
-  await page.goto('/admin/oportunidades-processos');
-  const mes = page.getByLabel('Até o mês das análises');
-  const primeiraCarga = listaDoMes(page);
-  await mes.fill(dataMonth);
-  await expect(mes).toHaveValue(dataMonth);
-  const comPadrao = await (await primeiraCarga).json();
+  try {
+    // Fixa o mês com dados antes de medir qualquer coisa.
+    await page.goto('/admin/oportunidades-processos');
+    const mes = page.getByLabel('Até o mês das análises');
+    const primeiraCarga = listaDoMes(page);
+    await mes.fill(dataMonth);
+    await expect(mes).toHaveValue(dataMonth);
+    const comPadrao = await (await primeiraCarga).json();
 
-  expect(comPadrao.minimoChamadas).toBe(10);
-  expect(comPadrao.origemLimiar).toBe('PADRAO');
-  expect(comPadrao.oportunidades.length).toBeGreaterThan(0);
-  await expect(page.getByText(/Limiar: 10 chamadas \(padrão do sistema\)/)).toBeVisible();
+    expect(comPadrao.minimoChamadas).toBe(10);
+    expect(comPadrao.origemLimiar).toBe('PADRAO');
+    expect(comPadrao.oportunidades.length).toBeGreaterThan(0);
+    await expect(page.getByText(/Limiar: 10 chamadas \(padrão do sistema\)/)).toBeVisible();
 
-  // Um limiar acima do maior contexto do mês tem que esvaziar a lista.
-  const limiarAlto = String(Math.max(...comPadrao.oportunidades.map((item: { chamadas: number }) => item.chamadas)) + 1);
+    // Um limiar acima do maior contexto do mês tem que esvaziar a lista.
+    const limiarAlto = String(Math.max(...comPadrao.oportunidades.map((item: { chamadas: number }) => item.chamadas)) + 1);
 
-  await page.goto('/admin/pesos-ranking');
-  await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
-  const agente = page.getByRole('region', { name: 'Quando o agente deve sugerir uma solução?' });
-  await expect(agente.getByText('10 pedidos')).toBeVisible();
+    await page.goto('/admin/pesos-ranking');
+    await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
+    const agente = page.getByRole('region', { name: 'Quando o agente deve sugerir uma solução?' });
+    await expect(agente.getByText('10 pedidos')).toBeVisible();
 
-  const simulacao = agente.getByRole('region', { name: /Efeito deste limiar em/ });
-  await agente.getByLabel(/Pedidos para ativar/).fill(limiarAlto);
-  await expect(simulacao.getByText(/Nenhum grupo de projeto e aplicativo chega a esse número/)).toBeVisible();
+    const simulacao = agente.getByRole('region', { name: /Efeito deste limiar em/ });
+    await agente.getByLabel(/Pedidos para ativar/).fill(limiarAlto);
+    await expect(simulacao.getByText(/Nenhum grupo de projeto e aplicativo chega a esse número/)).toBeVisible();
 
-  await agente.getByRole('button', { name: /Salvar configuração/ }).click();
-  await expect(agente.getByRole('status')).toContainText(`passa a usar ${Number(limiarAlto).toLocaleString('pt-BR')} pedidos como limiar`);
+    await agente.getByRole('button', { name: /Salvar configuração/ }).click();
+    await expect(agente.getByRole('status')).toContainText(`passa a usar ${Number(limiarAlto).toLocaleString('pt-BR')} pedidos como limiar`);
 
-  // A tela de recomendações refaz a consulta ao ser aberta e reflete o novo limiar.
-  const segundaCarga = listaDoMes(page);
-  await page.goto('/admin/oportunidades-processos');
-  const comConfigurado = await (await segundaCarga).json();
+    // A tela de recomendações refaz a consulta ao ser aberta e reflete o novo limiar.
+    const segundaCarga = listaDoMes(page);
+    await page.goto('/admin/oportunidades-processos');
+    const comConfigurado = await (await segundaCarga).json();
 
-  expect(comConfigurado.minimoChamadas).toBe(Number(limiarAlto));
-  expect(comConfigurado.origemLimiar).toBe('CONFIGURADO');
-  expect(comConfigurado.oportunidades).toHaveLength(0);
-  await expect(page.getByText(/definido pelo administrador/)).toBeVisible();
-
-  await restaurarPadrao(page);
+    expect(comConfigurado.minimoChamadas).toBe(Number(limiarAlto));
+    expect(comConfigurado.origemLimiar).toBe('CONFIGURADO');
+    expect(comConfigurado.oportunidades).toHaveLength(0);
+    await expect(page.getByText(/definido pelo administrador/)).toBeVisible();
+  } finally {
+    await restaurarPadrao(page, accessToken);
+  }
 });

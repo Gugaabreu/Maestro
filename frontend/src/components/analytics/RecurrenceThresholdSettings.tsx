@@ -135,6 +135,8 @@ export function RecurrenceThresholdSettings() {
       });
       setVigente(resultado);
       setLimiar(String(resultado.minimoChamadas));
+      setCusto(resultado.custoCriacaoSolucaoUsd === null ? '' : String(resultado.custoCriacaoSolucaoUsd));
+      setReducao(resultado.reducaoEsperadaPercentual === null ? '' : String(resultado.reducaoEsperadaPercentual));
       setSucesso(`Configuração salva. A tela Recomendações do agente passa a usar ${inteiro.format(resultado.minimoChamadas)} pedidos como limiar.`);
     } catch (capturado) {
       setErro(`Não foi possível salvar a configuração: ${mensagemDeErro(capturado)}`);
