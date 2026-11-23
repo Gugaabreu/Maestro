@@ -113,6 +113,11 @@ limiar derivado quando houver preço completo, ou piso operacional documentado q
 derivação estiver indisponível. Essa evolução exige contrato, migration, RBAC e testes
 próprios; não altera a regra atual nesta task documental.
 
+**Checklist da evolução:** somente quando a configuração estiver implementada, revisar
+as linhas de `minimoChamadas`, `DADOS_INSUFICIENTES` e `NENHUMA_OPORTUNIDADE` em
+`docs/api/oportunidades-recorrencia.md`. Hoje elas devem continuar com o valor 10,
+pois descrevem corretamente o contrato publicado.
+
 ## Revisão
 
 | Data | Revisor | Decisão |
