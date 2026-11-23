@@ -11,8 +11,11 @@ import espm.qsoftaigovernance.governanca.application.ConsultaAlertasFinOps;
 import espm.qsoftaigovernance.governanca.application.ConsultarAlertasFinOpsUseCase;
 import espm.qsoftaigovernance.governanca.application.StatusAlertaFinOps;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
+import espm.qsoftaigovernance.metricas.application.ConsultaRanking;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
+import espm.qsoftaigovernance.metricas.application.RankingMetricasUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
+import espm.qsoftaigovernance.metricas.application.ResultadoRanking;
 
 import org.springframework.stereotype.Component;
 
@@ -34,12 +37,14 @@ class SinaisAprendizado {
     private final AlertasFinOpsUseCase alertas;
     private final ConsultarMetricasMvpUseCase metricas;
     private final ConsultarAlertasFinOpsUseCase alertasOrcamento;
+    private final RankingMetricasUseCase ranking;
 
     SinaisAprendizado(AlertasFinOpsUseCase alertas, ConsultarMetricasMvpUseCase metricas,
-                      ConsultarAlertasFinOpsUseCase alertasOrcamento) {
+                      ConsultarAlertasFinOpsUseCase alertasOrcamento, RankingMetricasUseCase ranking) {
         this.alertas = alertas;
         this.metricas = metricas;
         this.alertasOrcamento = alertasOrcamento;
+        this.ranking = ranking;
     }
 
     boolean dispara(Regra regra, Licao licao, String empresa, String usuario, Instant inicio, Instant agora,
@@ -83,14 +88,24 @@ class SinaisAprendizado {
     }
 
     private boolean telaDispara(Licao licao, String empresa, ContextoOferta contexto) {
-        if (contexto.tela() != Tela.PAINEL_GESTOR || !"ML-G01".equals(licao.codigo())) {
+        if (contexto.tela() != Tela.PAINEL_GESTOR) {
             return false;
         }
+        if ("ML-I01".equals(licao.codigo())) {
+            return rankingDisponivel(empresa, contexto);
+        }
+        if (!"ML-G01".equals(licao.codigo())) return false;
         var consulta = new ConsultaMetricasSeguranca(
                 contexto.from().atStartOfDay(), contexto.to().atStartOfDay(), null, null);
         return metricas.consultar(empresa, consulta).metricas().stream()
                 .filter(metrica -> INDICADORES_DO_PAINEL_GESTOR.contains(metrica.metricId()))
                 .anyMatch(metrica -> metrica.estado() == ResultadoMetricasMvp.Estado.INCONCLUSIVO);
+    }
+
+    private boolean rankingDisponivel(String empresa, ContextoOferta contexto) {
+        var consulta = new ConsultaRanking(contexto.from().atStartOfDay(), contexto.to().atStartOfDay(), null);
+        return ranking.consultarRanking(empresa, consulta).colaboradores().stream()
+                .anyMatch(colaborador -> colaborador.estadoDados() == ResultadoRanking.EstadoDados.ELEGIVEL);
     }
 
     private boolean indicadoresDisparam(Regra regra, String empresa, Instant inicio, Instant fim) {

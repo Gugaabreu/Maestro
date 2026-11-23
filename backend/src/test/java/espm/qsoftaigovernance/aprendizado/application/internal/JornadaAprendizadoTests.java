@@ -32,6 +32,7 @@ import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import espm.qsoftaigovernance.identidade.application.PapelAcesso;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
+import espm.qsoftaigovernance.metricas.application.RankingMetricasUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -338,7 +339,7 @@ class JornadaAprendizadoTests {
     }
 
     private JornadaAprendizadoService servico(Instant agora) {
-        var sinais = new SinaisAprendizado(alertas, metricas, alertasOrcamento);
+        var sinais = new SinaisAprendizado(alertas, metricas, alertasOrcamento, mock(RankingMetricasUseCase.class));
         return new JornadaAprendizadoService(repositorio, escopo, sinais, Clock.fixed(agora, ZoneOffset.UTC));
     }
 

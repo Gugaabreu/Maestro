@@ -250,6 +250,10 @@ class AprendizadoHttpTests {
         http.perform(post(base(EMPRESA) + "/contextuais").header("Authorization", autorizacao)
                         .contentType(APPLICATION_JSON).content("{\"tela\":\"PAINEL_ADMIN\"}"))
                 .andExpect(problemaComTrace(403, "ACESSO_NEGADO"));
+        http.perform(post(base(EMPRESA) + "/contextuais").header("Authorization", bearerGlobal())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"tela\":\"PAINEL_GESTOR\",\"from\":\"2026-08-01\",\"to\":\"2026-10-01\"}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
