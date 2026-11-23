@@ -9,9 +9,10 @@ selecionado nas análises e não grava nenhuma mudança.
 ## Pré-condições da demonstração
 
 - Ambiente local de homologação com a base sintética C01.
-- Conta `TENANT_ADMIN` da C01.
+- Conta `TENANT_ADMIN` da C01: `admin.demo@nexocode.local`.
 - Mês de referência `2026-07`, que contém contextos elegíveis.
-- Variável local `SUI381_TEST_PASSWORD` configurada para o cenário Playwright.
+- Variável local `AUTH_BOOTSTRAP_ADMIN_PASSWORD` configurada. A carga de demonstração
+  atribui essa senha à conta administrativa da C01; o valor não é versionado.
 
 ## Roteiro de aceite
 
@@ -28,6 +29,7 @@ selecionado nas análises e não grava nenhuma mudança.
 - `RecurrenceThresholdSettings.test.tsx`: sete cenários de carregamento, erro, validação, simulação e gravação.
 - `e2e/sui398-limiar.spec.ts`: altera o limiar da C01 em julho/2026, verifica a lista de oportunidades e restaura o padrão com Bearer da sessão.
 - A simulação não calcula a fórmula no navegador; usa o contrato do backend.
+- Em 23/11/2026, o `PUT` da configuração foi executado no ambiente local com o administrador real da C01, limiar `10` e premissas econômicas ausentes. A resposta foi `200`, retornou as premissas como ausentes e o estado anterior foi restaurado após a verificação.
 
 ## Aceite humano
 
