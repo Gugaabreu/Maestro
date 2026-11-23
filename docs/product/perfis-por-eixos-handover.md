@@ -234,13 +234,41 @@ distância a pessoa está dela ("Você está 2% acima").
   2026-07, a fronteira é de 717,8 tokens por pedido e 43,6 dias.
 - O cartão do instrumento passou de laranja para `--m-teal`.
 
+## Ciclo de atualização da SUI-401 (2026-11-23)
+
+O banco local não tinha eventos C01 de agosto a outubro de 2026; havia dados até
+julho e uma fixture separada de novembro, que não cobre três meses completos.
+Foi criada uma fixture sintética determinística e aditiva para a janela
+**01/08/2026 a 31/10/2026**, sem remover ou atualizar eventos existentes.
+
+- `scripts/environment/sui401-profile-refresh-demo.sql` gera 12.501 eventos;
+  `Apply-Sui401ProfileDemo.ps1` aplica a carga no PostgreSQL local.
+- `sprints/Sprint5/SUI-401/exportar_painel_c01.sql` extrai o painel agregado;
+  `registrar_procedencia_painel.py` vincula o painel à janela completa por hash.
+- `profile_pipeline.py score-axes-refresh` valida a procedência e aplica a
+  versão ativa `sui376-eixos-2.0.0`; não retreina nem altera as features.
+- A inferência gerou 363 linhas, 336 elegíveis e 27 vínculos inativos sem perfil.
+  Os cortes naturais foram calculados com 336 pessoas e a distribuição ficou
+  ER 80, EL 85, BR 85 e BL 86.
+- `publicar_perfis_eixos.py --refresh-dir` publicou 363 snapshots e dois cortes
+  em uma transação. Julho foi preservado. Reaplicar fixture e publicação
+  retornou `INSERT 0 0`.
+- Entre as 274 pessoas perfiladas em julho e outubro, 209 mudaram de sigla. A
+  variação é da carga sintética construída para cobrir os quatro perfis; não é
+  uma medição de comportamento real. Outubro não tem histórico insuficiente;
+  julho conserva quatro registros nesse estado.
+- Há quatro testes novos da SUI-401 e treze testes do pipeline por eixos
+  passaram. O passo a passo e os limites estão em `sprints/Sprint5/SUI-401/`.
+
 ## O que falta
 
 1. **Decisão de produto (opcional):** se algum instrumento deve voltar a receber
    o catálogo como primeira ação.
-2. **Republicar outros meses**, se quiser recomendações além de 2026-07. Antes
-   desta mudança também só existia 2026-07.
-3. **Commitar.** Nada foi commitado.
+2. **Republicar recomendações de outros meses**, se quiser sugestões além de
+   2026-07. A SUI-401 atualizou os snapshots de perfil, não o lote de
+   recomendações da SUI-315.
+3. **Commitar.** As mudanças da SUI-401 estão no working tree; ainda não há
+   commit nem pull request.
 
 ## Armadilhas
 
