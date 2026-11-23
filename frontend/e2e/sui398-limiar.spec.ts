@@ -14,11 +14,11 @@ const settingsPath = '/api/bff/ranking/company-admin/recurrence-settings';
 const recurrencesPath = '/api/bff/dashboards/company-admin/recurrence-opportunities';
 
 async function loginAsAdmin(page: Page) {
-  const password = process.env.SUI381_TEST_PASSWORD?.trim();
-  if (!password) throw new Error('Defina SUI381_TEST_PASSWORD com a senha temporária do bootstrap local.');
+  const password = process.env.AUTH_BOOTSTRAP_ADMIN_PASSWORD?.trim();
+  if (!password) throw new Error('Defina AUTH_BOOTSTRAP_ADMIN_PASSWORD com a senha do bootstrap local.');
 
   await page.goto('/login');
-  await page.getByLabel('E-mail corporativo').fill('c01.admin.sui381@example.invalid');
+  await page.getByLabel('E-mail corporativo').fill('admin.demo@nexocode.local');
   await page.getByLabel('Senha', { exact: true }).fill(password);
   const login = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/login' && response.request().method() === 'POST');

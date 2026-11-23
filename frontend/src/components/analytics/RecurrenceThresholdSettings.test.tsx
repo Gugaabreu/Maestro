@@ -89,15 +89,22 @@ it('bloqueia o salvamento e nao simula quando o limiar esta fora da faixa', asyn
   expect(ranking.simulateRecurrence).not.toHaveBeenCalled();
 });
 
-it('recusa reducao esperada fora da faixa sem bloquear o campo em branco', async () => {
+it('recusa reducao esperada fora da faixa e aceita os limites do contrato', async () => {
   render(<RecurrenceThresholdSettings />);
   await screen.findByText('10 pedidos');
 
   fireEvent.change(screen.getByLabelText(/Redução esperada por pedido/), { target: { value: '0' } });
-  expect(await screen.findByText(/A redução esperada deve ser um número inteiro de 1% a 99%/)).toBeInTheDocument();
+  expect(await screen.findByText(/A redução esperada deve estar entre 0,01% e 100%/)).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText(/Redução esperada por pedido/), { target: { value: '100' } });
+  await waitFor(() => expect(screen.queryByText(/A redução esperada deve ser/)).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: /Salvar configuração/ })).toBeEnabled();
+
+  fireEvent.change(screen.getByLabelText(/Custo de criar a solução/), { target: { value: '0' } });
+  expect(screen.getByRole('button', { name: /Salvar configuração/ })).toBeEnabled();
 
   fireEvent.change(screen.getByLabelText(/Redução esperada por pedido/), { target: { value: '' } });
-  await waitFor(() => expect(screen.queryByText(/A redução esperada deve ser/)).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByText(/A redução esperada deve estar entre/)).not.toBeInTheDocument());
 });
 
 it('salva o limiar digitado e avisa que as recomendacoes passam a usar o novo valor', async () => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMetricsApiClient, MetricsApiResponseError } from '../src/infrastructure/metricsApiClient.js';
 import { createRequestHandler } from '../src/server.js';
+import { createRecurrenceSimulation, RankingRequestError } from '../src/application/getRanking.js';
 
 const auth = `Bearer e30.${Buffer.from(JSON.stringify({ company_id: 'C01' })).toString('base64url')}.test`;
 const id = 'a'.repeat(64);
@@ -97,4 +98,16 @@ test('encaminha configuração e simulação do limiar pela API única de oportu
     custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null } })).minimoChamadas, 12);
   assert.equal((await api.simulateRecurrence({ authorization: auth, period, minimoChamadas: 12,
     custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null })).contextosAtivados, 1);
+});
+
+test('explica o máximo de limiar definido pelo contrato', async () => {
+  const recurrenceSimulation = createRecurrenceSimulation({ simulateRecurrence: async () => assert.fail('não deve chamar a API') });
+  await assert.rejects(
+    recurrenceSimulation({
+      method: 'POST', authorization: auth,
+      searchParams: new URLSearchParams({ period }),
+      body: { minimoChamadas: 100001, custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null },
+    }),
+    (error) => error instanceof RankingRequestError && error.message === 'Informe um limite entre 1 e 100.000 chamadas.',
+  );
 });
