@@ -121,7 +121,8 @@ public class ConsultarOportunidadesRecorrencia {
                 var id = identificador.identificar(mac, VERSAO, empresaId, grupo.projetoId(), grupo.aplicacao());
                 var titulo = grupo.rotuloDemonstracao() == null ? TITULO
                         : "Demonstração sintética · " + grupo.rotuloDemonstracao();
-                contextos.add(new Contexto(new Resumo(id, titulo, grupo.chamadas()), grupo.registros()));
+                contextos.add(new Contexto(new Resumo(id, titulo, grupo.chamadas(), evidencias(grupo),
+                        custo(grupo)), grupo.registros()));
             }
         }
         contextos.sort(Comparator.comparing(contexto -> contexto.resumo().contextoId()));
@@ -156,10 +157,22 @@ public class ConsultarOportunidadesRecorrencia {
         return contextualizadas < minimo ? Estado.DADOS_INSUFICIENTES : Estado.NENHUMA_OPORTUNIDADE;
     }
 
+    private static Evidencias evidencias(ConsultarUsoRecorrente.Grupo grupo) {
+        var pessoas = grupo.pessoasDistintas() < 5 ? new Pessoas(null, "GRUPO_PEQUENO_SUPRIMIDO")
+                : new Pessoas(grupo.pessoasDistintas(), "DISPONIVEL");
+        return new Evidencias(grupo.registros(), grupo.ferramentaPredominante(), grupo.modeloPredominante(),
+                grupo.departamentos(), pessoas, grupo.tokensEntradaMedios(), grupo.tokensSaidaMedios());
+    }
+
+    private static Custo custo(ConsultarUsoRecorrente.Grupo grupo) {
+        return grupo.registrosSemPreco() > 0 ? new Custo(null, "PRECOS_OU_TOKENS_INCOMPLETOS")
+                : new Custo(grupo.custoEstimadoUsd(), "DISPONIVEL");
+    }
+
     private static Oportunidade detalhar(Contexto contexto, int minimoChamadas) {
         var resumo = contexto.resumo();
         return new Oportunidade(resumo.contextoId(), resumo.titulo(), resumo.chamadas(),
-                new Evidencias(contexto.registros()),
+                resumo.evidencias(), resumo.custoEstimado(),
                 new Proposta("SKILL_CORPORATIVA",
                         "Confira com a equipe se os pedidos à IA servem para a mesma tarefa, usam informações "
                                 + "parecidas e buscam o mesmo resultado. Se for o caso, teste um modelo de trabalho "
@@ -177,10 +190,15 @@ public class ConsultarOportunidadesRecorrencia {
 
     public record Periodo(Instant inicioInclusivo, Instant fimExclusivo) {}
     public record Cobertura(long chamadasElegiveis, long chamadasContextualizadas) {}
-    public record Resumo(String contextoId, String titulo, long chamadas) {}
-    public record Evidencias(long registrosConsolidados) {}
+    public record Resumo(String contextoId, String titulo, long chamadas, Evidencias evidencias,
+                         Custo custoEstimado) {}
+    public record Pessoas(Long quantidade, String estado) {}
+    public record Evidencias(long registrosConsolidados, String ferramentaPredominante, String modeloPredominante,
+                             String departamentos, Pessoas pessoas, BigDecimal tokensEntradaMediosPorChamada,
+                             BigDecimal tokensSaidaMediosPorChamada) {}
+    public record Custo(BigDecimal valorUsd, String estadoEconomico) {}
     public record Proposta(String tipo, String acao) {}
-    public record Oportunidade(String contextoId, String titulo, long chamadas, Evidencias evidencias,
+    public record Oportunidade(String contextoId, String titulo, long chamadas, Evidencias evidencias, Custo custoEstimado,
                                Proposta proposta, String justificativa, List<String> limitacoes) {}
     public record Lista(String empresaId, Periodo periodo, String fonte, String versaoRegra, int minimoChamadas,
                         String origemLimiar,
