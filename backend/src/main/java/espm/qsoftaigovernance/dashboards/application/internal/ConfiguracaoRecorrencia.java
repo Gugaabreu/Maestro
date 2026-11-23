@@ -48,7 +48,6 @@ public class ConfiguracaoRecorrencia {
         var p = new MapSqlParameterSource("empresa", empresaId).addValue("minimo", minimoChamadas)
                 .addValue("custo", custoCriacao).addValue("reducao", reducaoEsperada)
                 .addValue("usuario", usuarioId);
-        jdbc.queryForObject("SELECT company_id FROM companies WHERE company_id = :empresa FOR UPDATE", p, String.class);
         jdbc.update("""
                 INSERT INTO recurrence_threshold_settings (company_id, minimum_calls, solution_creation_cost_usd,
                     expected_reduction_percent, updated_at, updated_by)

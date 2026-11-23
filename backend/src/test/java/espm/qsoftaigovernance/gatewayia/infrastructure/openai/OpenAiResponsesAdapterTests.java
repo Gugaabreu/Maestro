@@ -300,24 +300,41 @@ class OpenAiResponsesAdapterTests {
     }
 
     @Test
-    void deveInterromperChamadaAoExcederTimeoutERetornarErroControlado() {
-        configurarResiliencia(Duration.ofMillis(50), 1, Duration.ofMillis(5), 5, Duration.ofMillis(100));
+    void deveInterromperChamadaAoExcederTimeoutERetornarErroControlado() throws Exception {
+        configurarResiliencia(Duration.ofSeconds(1), 1, Duration.ofMillis(5), 5, Duration.ofMillis(100));
         var tentativas = new AtomicInteger();
+        var chamadaRecebida = new CountDownLatch(1);
+        var liberarResposta = new CountDownLatch(1);
         servidor.createContext("/v1/responses", exchange -> {
             tentativas.incrementAndGet();
-            aguardar(Duration.ofMillis(250));
+            chamadaRecebida.countDown();
+            try {
+                liberarResposta.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return;
+            }
             responder(exchange, 200, respostaConcluida("resp_atrasada"));
         });
 
-        assertThatThrownBy(() -> gerar(new SolicitacaoIa(null, "Entrada", 10)))
-                .isInstanceOfSatisfying(FalhaProvedorIaException.class, exception -> {
-                    assertThat(exception.tipo()).isEqualTo(Tipo.TEMPO_ESGOTADO);
-                    assertThat(exception.temporaria()).isTrue();
-                    assertThat(exception.getMessage())
-                            .doesNotContain(CHAVE)
-                            .doesNotContain("Entrada");
-                });
-        assertThat(tentativas).hasValue(1);
+        var chamada = CompletableFuture.supplyAsync(() -> gerar(new SolicitacaoIa(null, "Entrada", 10)));
+        try {
+            assertThat(chamadaRecebida.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> chamada.get(3, TimeUnit.SECONDS))
+                    .isInstanceOfSatisfying(java.util.concurrent.ExecutionException.class, exception -> {
+                        assertThat(exception.getCause())
+                                .isInstanceOfSatisfying(FalhaProvedorIaException.class, falha -> {
+                                    assertThat(falha.tipo()).isEqualTo(Tipo.TEMPO_ESGOTADO);
+                                    assertThat(falha.temporaria()).isTrue();
+                                    assertThat(falha.getMessage())
+                                            .doesNotContain(CHAVE)
+                                            .doesNotContain("Entrada");
+                                });
+                    });
+            assertThat(tentativas).hasValue(1);
+        } finally {
+            liberarResposta.countDown();
+        }
     }
 
     @Test
