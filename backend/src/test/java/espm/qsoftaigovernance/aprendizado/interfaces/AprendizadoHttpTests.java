@@ -257,6 +257,25 @@ class AprendizadoHttpTests {
     }
 
     @Test
+    void catalogoEficaciaRespeitaPerfilTenantEFiltros() throws Exception {
+        var rota = "/api/v1/empresas/" + EMPRESA + "/aprendizado/catalogo-eficacia";
+        var parametros = "?inicio=2026-08-01&fim=2026-11-01";
+        http.perform(get(rota + parametros).header("Authorization", bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.escopo").value("EMPRESA"));
+        http.perform(get(rota + parametros).header("Authorization", bearer(EMPRESA, GESTOR, "MANAGER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.escopo").value("DEPARTAMENTO"))
+                .andExpect(jsonPath("$.escopoId").value(departamento(EMPRESA)));
+        http.perform(get(rota + parametros).header("Authorization", autorizacao)).andExpect(status().isForbidden());
+        http.perform(get(rota + parametros).header("Authorization", bearerGlobal())).andExpect(status().isForbidden());
+        http.perform(get("/api/v1/empresas/" + OUTRA_EMPRESA + "/aprendizado/catalogo-eficacia" + parametros)
+                        .header("Authorization", bearer(EMPRESA, GESTOR, "MANAGER")))
+                .andExpect(problemaComTrace(403, "ACESSO_NEGADO"));
+        http.perform(get(rota + parametros + "&employee=x")
+                        .header("Authorization", bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void pedidoExplicitoUsaSomenteOCatalogoDoPerfilAutenticado() throws Exception {
         cadastrarLicao("ML-G01", "MANAGER");
         cadastrarLicao("ML-G03", "TENANT_ADMIN");

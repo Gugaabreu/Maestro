@@ -32,6 +32,12 @@ O prefixo do backend é `/api/v1/empresas/{empresaId}/aprendizado`. O frontend u
 
 As consultas são somente leitura. O comando contextual verifica sinais autorizados e as regras de oferta do backend. O pedido explícito escolhe uma técnica publicada para o perfil autenticado (`COLLABORATOR`, `MANAGER` ou `TENANT_ADMIN`); não aceita código fora do catálogo do próprio titular. Abrir o detalhe permite ler a lição. Registrar o passo `TEORIA` inicia a oferta.
 
+### Catálogo de eficácia
+
+`GET /api/v1/empresas/{empresaId}/aprendizado/catalogo-eficacia?inicio=AAAA-MM-DD&fim=AAAA-MM-DD`
+
+A rota aceita somente `MANAGER` e `TENANT_ADMIN`. O gestor recebe agregados do departamento gerenciado no momento de cada evento; o admin recebe a empresa. Nas variações exibidas ao gestor, somente consumos de IA registrados no departamento autorizado participam do cálculo, inclusive quando um colaborador muda de departamento. O intervalo é semiaberto (`inicio` inclusivo, `fim` exclusivo) e limitado a 366 dias. Oferta, primeiro início e conclusão são contabilizados pela data do respectivo evento dentro desse intervalo; uma oferta anterior concluída no período participa das medidas de conclusão, enquanto uma conclusão posterior não altera retroativamente o período consultado. A resposta separa alcance, utilidade, desafio e variações por variante imutável de lição (`licaoId`, versão, papel e origem), informa denominadores quando publicáveis e usa `suprimida: true` com valor e denominador nulos abaixo de cinco observações. `demonstracao: true` identifica exclusivamente agregados formados pela fixture sintética. Qualquer subdivisão positiva menor que cinco suprime todo o bloco de alcance. Nenhuma resposta, tentativa ou resultado individual é exposto. Para as pessoas que concluíram no intervalo consultado, cada variação compara o próprio intervalo (`inicio` a `fim`) com o intervalo imediatamente anterior de igual número de dias. `ressalvaCausalidade` declara que a comparação é descritiva.
+
 ### Janela do painel de gestor
 
 O painel de gestor exibe um período e envia a mesma janela ao backend. `from` e `to` são o primeiro dia de um mês, `to` é o primeiro dia do mês seguinte ao fim do período, a duração fica entre 1 e 6 meses e o fim não pode estar no futuro. Valores fora dessas regras devolvem `400`. A janela alimenta o gatilho `TELA` do gestor; sem ela, o backend não efetiva ofertas de gestor.

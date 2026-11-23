@@ -47,7 +47,91 @@ class AprendizadoJdbcRepositoryTests {
     private AprendizadoRepository repositorio;
 
     @Autowired
+    private espm.qsoftaigovernance.aprendizado.application.spi.CatalogoEficaciaRepository catalogoEficacia;
+
+    @Autowired
     private JdbcTemplate jdbc;
+
+    @Test
+    void consultaCatalogoDeEficaciaSemExporRegistrosIndividuais() {
+        var pessoa = cadastrarColaborador();
+        var licao = publicarLicao(cadastrarTecnica(VERSAO_INICIAL, true), VERSAO_INICIAL);
+        repositorio.inserir(pessoa, novaOferta(licao, OFERECIDA, INICIO, COMPETENCIA));
+
+        var itens = catalogoEficacia.consultar(EMPRESA, null,
+                java.time.LocalDate.of(2026, 10, 31), java.time.LocalDate.of(2026, 12, 2));
+
+        assertThat(itens).hasSize(1);
+        assertThat(itens.getFirst().codigo()).isNotBlank();
+        assertThat(itens.getFirst().oferecida()).isTrue();
+        assertThat(itens.getFirst().iniciada()).isFalse();
+        assertThat(itens.getFirst().concluida()).isFalse();
+        assertThat(itens.getFirst().sucessoAntes()).isNull();
+    }
+
+    @Test
+    void consultaContabilizaConclusaoNoPeriodoMesmoQuandoOfertaFoiAnterior() {
+        var pessoa = cadastrarColaborador();
+        var departamentoOriginal = EMPRESA + "-DEP";
+        var departamentoAtual = EMPRESA + "-DEP-ATUAL";
+        jdbc.update("""
+                INSERT INTO departments (department_id, company_id, department_name, department_name_normalized)
+                VALUES (?, ?, 'Operações atuais', 'operações atuais')
+                """, departamentoAtual, EMPRESA);
+        jdbc.update("""
+                INSERT INTO employee_membership_history
+                    (company_id, employee_id, department_id, active, valid_from, valid_to)
+                VALUES (?, ?, ?, TRUE, TIMESTAMP '2025-01-01 00:00:00', TIMESTAMP '2026-11-20 00:00:00'),
+                       (?, ?, ?, TRUE, TIMESTAMP '2026-11-20 00:00:00', NULL)
+                """, EMPRESA, COLABORADOR, departamentoOriginal,
+                EMPRESA, COLABORADOR, departamentoAtual);
+        jdbc.update("""
+                INSERT INTO ai_tools (ai_tool_id, tool_name, provider, tool_category, licensing_type)
+                VALUES ('TOOL-EFICACIA', 'Ferramenta eficácia', 'Teste', 'Assistente', 'Corporativa')
+                """);
+        jdbc.update("""
+                INSERT INTO ai_models (model_id, ai_tool_id, model_name, model_family,
+                    input_price_usd_per_1k_tokens, output_price_usd_per_1k_tokens)
+                VALUES ('MODEL-EFICACIA', 'TOOL-EFICACIA', 'Modelo eficácia', 'Teste', 0, 0)
+                """);
+        jdbc.update("""
+                INSERT INTO ai_usage_logs (usage_id, occurred_at, employee_id, company_id, department_id,
+                    ai_tool_id, model_id, application, request_count, input_tokens, output_tokens,
+                    latency_ms, request_status, cost_center)
+                VALUES
+                  ('USO-EFICACIA-ANTERIOR', TIMESTAMP '2026-10-15 10:00:00', ?, ?, ?,
+                   'TOOL-EFICACIA', 'MODEL-EFICACIA', 'Teste', 2, 150, 50, 100, 'error', 'TESTE'),
+                  ('USO-EFICACIA-ATUAL-ORIGINAL', TIMESTAMP '2026-11-10 10:00:00', ?, ?, ?,
+                   'TOOL-EFICACIA', 'MODEL-EFICACIA', 'Teste', 2, 80, 20, 100, 'success', 'TESTE'),
+                  ('USO-EFICACIA-OUTRO-DEP', TIMESTAMP '2026-11-20 10:00:00', ?, ?, ?,
+                   'TOOL-EFICACIA', 'MODEL-EFICACIA', 'Teste', 100, 10000, 10000, 100, 'error', 'TESTE')
+                """, COLABORADOR, EMPRESA, departamentoOriginal,
+                COLABORADOR, EMPRESA, departamentoOriginal,
+                COLABORADOR, EMPRESA, departamentoAtual);
+        var licao = publicarLicao(cadastrarTecnica(VERSAO_INICIAL, true), VERSAO_INICIAL);
+        var oferta = novaOferta(licao, INICIADA, Instant.parse("2026-10-01T00:00:00Z"), "2026-10");
+        repositorio.inserir(pessoa, oferta);
+        repositorio.registrarPasso(oferta.id(), Oferta.Passo.TEORIA, Instant.parse("2026-10-02T00:00:00Z"));
+        repositorio.registrarTentativa(oferta.id(), new AprendizadoRepository.Tentativa(
+                1, "periodo-conclusao", true, java.util.List.of("DADO"), java.util.List.of(),
+                Instant.parse("2026-11-15T00:00:00Z")));
+        repositorio.atualizarEstado(pessoa, oferta.id(), CONCLUIDA);
+
+        var itens = catalogoEficacia.consultar(EMPRESA, departamentoOriginal,
+                java.time.LocalDate.of(2026, 11, 1), java.time.LocalDate.of(2026, 12, 1));
+        var itensDepartamentoAtual = catalogoEficacia.consultar(EMPRESA, departamentoAtual,
+                java.time.LocalDate.of(2026, 11, 1), java.time.LocalDate.of(2026, 12, 1));
+
+        assertThat(itens).hasSize(1);
+        assertThat(itens.getFirst().oferecida()).isFalse();
+        assertThat(itens.getFirst().iniciada()).isFalse();
+        assertThat(itens.getFirst().concluida()).isTrue();
+        assertThat(itens.getFirst().sucessoAntes()).isEqualByComparingTo("0.00");
+        assertThat(itens.getFirst().sucessoDepois()).isEqualByComparingTo("100.00");
+        assertThat(itens.getFirst().tokensAntes()).isEqualByComparingTo("100.00");
+        assertThat(itens.getFirst().tokensDepois()).isEqualByComparingTo("50.00");
+        assertThat(itensDepartamentoAtual).isEmpty();
+    }
 
     @Test
     void impedeDuasOfertasAbertasDaMesmaLicaoNaCompetencia() {

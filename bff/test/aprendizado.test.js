@@ -47,6 +47,61 @@ function setup(backend) {
   return { handler: createRequestHandler({ learningApi }), calls };
 }
 
+test('encaminha somente o período contratado do catálogo de eficácia', async () => {
+  const resposta = {
+    inicio: '2026-08-01', fim: '2026-11-01', escopo: 'EMPRESA', escopoId: null,
+    amostraMinima: 5, ressalvaCausalidade: 'Comparação descritiva.', licoes: [], campoInterno: 'não expor',
+  };
+  const { handler, calls } = setup(() => Response.json(resposta));
+
+  const result = await call(handler, '/catalogo-eficacia?inicio=2026-08-01&fim=2026-11-01');
+
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, {
+    inicio: resposta.inicio, fim: resposta.fim, escopo: resposta.escopo, escopoId: null,
+    amostraMinima: 5, ressalvaCausalidade: resposta.ressalvaCausalidade, licoes: [],
+  });
+  assert.equal(calls[0].url, upstreamBase + '/catalogo-eficacia?inicio=2026-08-01&fim=2026-11-01');
+  assert.equal((await call(handler, '/catalogo-eficacia?inicio=2026-11-01&fim=2026-08-01')).status, 400);
+  assert.equal((await call(handler, '/catalogo-eficacia?inicio=2026-08-01&fim=2026-11-01&employee=x')).status, 400);
+});
+
+test('rejeita catálogo de eficácia malformado retornado pelo backend', async () => {
+  const { handler } = setup(() => Response.json({ inicio: '2026-08-01', fim: '2026-11-01', licoes: [] }));
+  const result = await call(handler, '/catalogo-eficacia?inicio=2026-08-01&fim=2026-11-01');
+  assert.equal(result.status, 502);
+  assert.equal(result.body.code, 'DASHBOARD_ERROR');
+});
+
+test('rejeita contagens pequenas ou valores presentes em medidas suprimidas', async () => {
+  const medida = { valor: null, denominador: null, suprimida: true, significado: 'Suprimida.' };
+  const variacao = {
+    valorAnterior: null, valorPosterior: null, variacaoPercentual: null,
+    denominador: null, suprimida: true, significado: 'Suprimida.',
+  };
+  const item = {
+    licaoId: '1', codigo: 'ML-01', titulo: 'Lição', versao: 'v1', papel: 'MANAGER', origem: 'CURADA',
+    demonstracao: false, classificacao: 'SEM_EVIDENCIA', evidencia: 'Agregada.', recomendacao: 'Coletar dados.',
+    alcance: { oferecidas: 5, iniciadas: 1, concluidas: 1, denominador: 5, suprimida: false },
+    utilidade: medida, desafio: medida, taxaSucesso: variacao, tokensPorChamada: variacao,
+  };
+  const resposta = {
+    inicio: '2026-08-01', fim: '2026-11-01', escopo: 'DEPARTAMENTO', escopoId: 'D01',
+    amostraMinima: 5, ressalvaCausalidade: 'Descritiva.', licoes: [item],
+  };
+  const pequeno = setup(() => Response.json(resposta));
+  assert.equal((await call(pequeno.handler, '/catalogo-eficacia?inicio=2026-08-01&fim=2026-11-01')).status, 502);
+
+  resposta.licoes[0].alcance = { oferecidas: null, iniciadas: null, concluidas: null, denominador: null, suprimida: true };
+  resposta.licoes[0].utilidade = { ...medida, valor: 4 };
+  const suprimidoComValor = setup(() => Response.json(resposta));
+  assert.equal((await call(suprimidoComValor.handler, '/catalogo-eficacia?inicio=2026-08-01&fim=2026-11-01')).status, 502);
+
+  resposta.licoes[0].utilidade = { valor: null, denominador: 5, suprimida: false, significado: 'Média.' };
+  const agregadoSemValor = setup(() => Response.json(resposta));
+  assert.equal((await call(agregadoSemValor.handler, '/catalogo-eficacia?inicio=2026-08-01&fim=2026-11-01')).status, 502);
+});
+
 test('encaminha somente a operação declarada, o contexto e o Bearer original', async () => {
   const { handler, calls } = setup(() => Response.json({ ofertas: [], catalogo: [] }));
   const result = await call(handler, '/ofertas?tela=' + screen);
