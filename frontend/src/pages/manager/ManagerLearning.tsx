@@ -10,7 +10,7 @@ function proximoMes(referenceMonth: string) {
 export function ManagerLearning() {
   const referenceMonth = useManagerFilters(state => state.referenceMonth);
   const months = useManagerFilters(state => state.months);
-  return <LearningCatalog tela="PAINEL_GESTOR" from={firstMonth(referenceMonth, months) + '-01'} to={proximoMes(referenceMonth)}
+  return <LearningCatalog contexto={{ tela: 'PAINEL_GESTOR', from: firstMonth(referenceMonth, months) + '-01', to: proximoMes(referenceMonth) }}
     returnTo="/gestor/dashboard" title="Aprender com o Maestro"
     description="Escolha uma lição para interpretar os indicadores da equipe sem expor dados individuais." />;
 }
