@@ -119,7 +119,9 @@ public class ConsultarOportunidadesRecorrencia {
             contextualizadas += grupo.chamadas();
             if (grupo.chamadas() >= minimo) {
                 var id = identificador.identificar(mac, VERSAO, empresaId, grupo.projetoId(), grupo.aplicacao());
-                contextos.add(new Contexto(new Resumo(id, TITULO, grupo.chamadas()), grupo.registros()));
+                var titulo = grupo.rotuloDemonstracao() == null ? TITULO
+                        : "Demonstração sintética · " + grupo.rotuloDemonstracao();
+                contextos.add(new Contexto(new Resumo(id, titulo, grupo.chamadas()), grupo.registros()));
             }
         }
         contextos.sort(Comparator.comparing(contexto -> contexto.resumo().contextoId()));

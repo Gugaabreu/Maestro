@@ -14,7 +14,7 @@ vi.mock('../../services/processOpportunities', () => ({ getProcessDiagnostic: vi
 
 const contextId = 'a'.repeat(64);
 const scope = { empresaId: 'C01', periodo: { inicioInclusivo: '2026-01-01T00:00:00Z', fimExclusivo: '2026-02-01T00:00:00Z' }, fonte: 'AI_USAGE_LOGS' as const, versaoRegra: 'recorrencia-contexto-v2', minimoChamadas: 10, origemLimiar: 'PADRAO' as const, cobertura: { chamadasElegiveis: 30, chamadasContextualizadas: 20 } };
-const list: RecurrenceList = { ...scope, estado: 'OPORTUNIDADE_DISPONIVEL', oportunidades: [{ contextoId: contextId, titulo: 'Contexto recorrente de uso de IA', chamadas: 20 }] };
+const list: RecurrenceList = { ...scope, estado: 'OPORTUNIDADE_DISPONIVEL', oportunidades: [{ contextoId: contextId, titulo: 'Demonstração sintética · Revisão de pull requests', chamadas: 20 }] };
 const nextStep = 'Se os pedidos forem diferentes, reúna exemplos e acompanhe o uso.';
 const detail: RecurrenceDetail = { ...scope, oportunidade: { ...list.oportunidades[0], evidencias: { registrosConsolidados: 4 }, proposta: { tipo: 'SKILL_CORPORATIVA', acao: nextStep }, justificativa: 'O contexto reuniu 20 chamadas.', limitacoes: ['A atividade exige confirmação pela equipe.'] } };
 
@@ -38,10 +38,16 @@ beforeEach(() => {
   useAuthStore.setState({ user: { id: 'QA', name: 'Admin', role: 'ADMIN', accessRole: 'TENANT_ADMIN', company: { id: 'C01', name: 'NexoCode' } } });
 });
 
-it('mostra contextos reais e carrega evidências do item escolhido', async () => {
+it('explica grupos em um bullet compacto e carrega evidências do item escolhido', async () => {
   vi.mocked(getRecurrenceOpportunities).mockResolvedValue(list);
   vi.mocked(getRecurrenceDetail).mockResolvedValue(detail);
   render(<ProcessOpportunitiesPage />);
+  expect(screen.queryByText(/Demonstração com dados sintéticos · C01/)).not.toBeInTheDocument();
+  const how = screen.getByText('Como o agente encontra uma repetição').closest('details');
+  expect(how).not.toHaveAttribute('open');
+  fireEvent.click(screen.getByText('Como o agente encontra uma repetição'));
+  expect(how).toHaveAttribute('open');
+  expect(screen.getByRole('img', { name: 'Maestro pronto para explicar como identifica grupos' })).toBeInTheDocument();
   expect(await screen.findByText('Oportunidades para avaliar')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Contexto 01/ }));
   expect(await screen.findByText(nextStep)).toBeInTheDocument();
@@ -50,6 +56,15 @@ it('mostra contextos reais e carrega evidências do item escolhido', async () =>
   expect(screen.getByText(/Regra: recorrencia-contexto-v2/)).toBeInTheDocument();
   expect(screen.queryByText(/skill corporativa/i)).not.toBeInTheDocument();
   expect(getRecurrenceDetail).toHaveBeenCalledWith(contextId, expect.any(String), expect.any(AbortSignal));
+});
+
+it('não mostra o aviso removido em empresas comuns', async () => {
+  useAuthStore.setState({ user: { id: 'QA', name: 'Admin', role: 'ADMIN', accessRole: 'TENANT_ADMIN', company: { id: 'C05', name: 'Outra empresa' } } });
+  vi.mocked(getRecurrenceOpportunities).mockResolvedValue(list);
+  render(<ProcessOpportunitiesPage />);
+  expect(await screen.findByText('Oportunidades para avaliar')).toBeInTheDocument();
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  expect(screen.getByText(/nomes reais permanecem ocultos/)).toBeInTheDocument();
 });
 
 it('distingue dados insuficientes de erro', async () => {
@@ -63,7 +78,7 @@ it('usa o mês histórico selecionado nas análises', async () => {
   vi.mocked(getRecurrenceOpportunities).mockResolvedValue({ ...list, estado: 'NENHUMA_OPORTUNIDADE', oportunidades: [] });
   useAnalysisFilters.getState().setReferenceMonth('2026-01');
   render(<ProcessOpportunitiesPage />);
-  expect(await screen.findByText('Nenhuma oportunidade neste mês')).toBeInTheDocument();
+  expect(await screen.findByText('Nenhum grupo chegou ao limite neste mês')).toBeInTheDocument();
   expect(getRecurrenceOpportunities).toHaveBeenCalledWith('2026-01', expect.any(AbortSignal));
 });
 
