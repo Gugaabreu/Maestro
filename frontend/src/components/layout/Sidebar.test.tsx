@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { listDepartments } from '../../services/departments';
-import { useAnalysisFilters } from '../../store/analysisFilters';
+import { currentMonth, useAnalysisFilters } from '../../store/analysisFilters';
 import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import { useManagerFilters } from '../../store/managerFilters';
 import { Sidebar } from './Sidebar';
@@ -94,6 +94,15 @@ describe('Sidebar mobile', () => {
     expect(screen.getByLabelText('Até o mês das análises')).toHaveValue('2026-04');
     expect(screen.getByLabelText('Período das análises')).toHaveValue('3');
     expect(screen.getByLabelText('Departamento das análises')).toHaveValue('DEP-1');
+  });
+  it('permite consultar o mês atual nas análises e explica que os dados são parciais', () => {
+    useAnalysisFilters.getState().clear();
+    render(<MemoryRouter><Sidebar items={[{ label: 'Dashboard', icon: LayoutDashboard, to: '/admin/dashboard' }]} sectionTitle="Análises" analysisCompanyId="C01" isMobileOpen={false} onClose={() => undefined}/></MemoryRouter>);
+    const month = screen.getByLabelText('Até o mês das análises');
+    expect(month).toHaveAttribute('max', currentMonth);
+    fireEvent.change(month, { target: { value: currentMonth } });
+    expect(useAnalysisFilters.getState().referenceMonth).toBe(currentMonth);
+    expect(screen.getByText('No mês atual, os dados vão até hoje.')).toBeInTheDocument();
   });
   it('remove o drawer fechado da árvore e restaura o foco ao fechar com Escape', () => {
     render(<SidebarHarness />);
