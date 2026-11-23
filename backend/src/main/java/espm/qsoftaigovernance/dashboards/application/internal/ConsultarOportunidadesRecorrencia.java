@@ -2,24 +2,21 @@ package espm.qsoftaigovernance.dashboards.application.internal;
 
 import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
-import espm.qsoftaigovernance.dashboards.application.ConfiguracaoLimiarRecorrencia;
-import espm.qsoftaigovernance.dashboards.application.spi.ConfiguracaoLimiarRecorrenciaRepository;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSegurancaInvalidaException;
 import espm.qsoftaigovernance.metricas.application.ConsultarUsoRecorrente;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.math.BigDecimal;
 
 @Service
 public class ConsultarOportunidadesRecorrencia {
@@ -31,29 +28,23 @@ public class ConsultarOportunidadesRecorrencia {
     private final EscopoEmpresaUseCase escopo;
     private final ConsultarUsoRecorrente historico;
     private final IdentificadorContextoRecorrente identificador;
+    private final ConfiguracaoRecorrencia configuracao;
     private final Clock clock;
-    private final ConfiguracaoLimiarRecorrenciaRepository configuracoes;
 
-    @Autowired
     ConsultarOportunidadesRecorrencia(EscopoEmpresaUseCase escopo, ConsultarUsoRecorrente historico,
-                                     IdentificadorContextoRecorrente identificador, Clock clock,
-                                     ConfiguracaoLimiarRecorrenciaRepository configuracoes) {
+                                     IdentificadorContextoRecorrente identificador,
+                                     ConfiguracaoRecorrencia configuracao, Clock clock) {
         this.escopo = escopo;
         this.historico = historico;
         this.identificador = identificador;
+        this.configuracao = configuracao;
         this.clock = clock;
-        this.configuracoes = configuracoes;
-    }
-
-    ConsultarOportunidadesRecorrencia(EscopoEmpresaUseCase escopo, ConsultarUsoRecorrente historico,
-                                      IdentificadorContextoRecorrente identificador, Clock clock) {
-        this(escopo, historico, identificador, clock, empresa -> Optional.empty());
     }
 
     public Lista listar(String empresaId, YearMonth mes) {
         var analise = analisar(empresaId, mes);
-        return new Lista(empresaId, analise.periodo(), FONTE, VERSAO, analise.configuracao().minimoChamadas(),
-                analise.configuracao().origem(), analise.estado(),
+        return new Lista(empresaId, analise.periodo(), FONTE, VERSAO, analise.minimoChamadas(),
+                analise.origemLimiar(), analise.estado(),
                 analise.cobertura(), analise.contextos().stream().map(Contexto::resumo).toList());
     }
 
@@ -62,15 +53,57 @@ public class ConsultarOportunidadesRecorrencia {
         return analise.contextos().stream()
                 .filter(contexto -> contexto.resumo().contextoId().equals(contextoId))
                 .findFirst()
-                .map(contexto -> new Detalhe(empresaId, analise.periodo(), FONTE, VERSAO, analise.configuracao().minimoChamadas(),
-                        analise.configuracao().origem(),
-                        analise.cobertura(), detalhar(contexto, analise.configuracao().minimoChamadas())));
+                .map(contexto -> new Detalhe(empresaId, analise.periodo(), FONTE, VERSAO, analise.minimoChamadas(),
+                        analise.origemLimiar(),
+                        analise.cobertura(), detalhar(contexto, analise.minimoChamadas())));
+    }
+
+    public Simulacao simular(String empresaId, YearMonth mes, int minimoChamadas,
+                             BigDecimal custoCriacaoSolucaoUsd, BigDecimal reducaoEsperadaPercentual) {
+        exigirAdministradorDaEmpresa(empresaId);
+        if (minimoChamadas < 1 || minimoChamadas > 100_000) {
+            throw new ConsultaMetricasSegurancaInvalidaException("Verifique o limite da simulação.");
+        }
+        var periodo = periodo(mes, clock.instant());
+        var custoSolucao = custoCriacaoSolucaoUsd;
+        var reducaoEsperada = reducaoEsperadaPercentual;
+        var inicio = LocalDateTime.ofInstant(periodo.inicioInclusivo(), ZoneOffset.UTC);
+        var fim = LocalDateTime.ofInstant(periodo.fimExclusivo(), ZoneOffset.UTC);
+        long contextos = 0;
+        long chamadas = 0;
+        long registrosSemPreco = 0;
+        var custoAtual = BigDecimal.ZERO;
+        for (var grupo : historico.consultar(empresaId, inicio, fim)) {
+            if (!grupo.possuiContexto() || grupo.chamadas() < minimoChamadas) continue;
+            contextos++;
+            chamadas += grupo.chamadas();
+            registrosSemPreco += grupo.registrosSemPreco();
+            custoAtual = custoAtual.add(grupo.custoEstimadoUsd());
+        }
+        if (contextos == 0) {
+            return new Simulacao(periodo, minimoChamadas, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO, "SEM_CONTEXTOS_ATIVADOS");
+        }
+        if (custoSolucao == null || reducaoEsperada == null) {
+            return new Simulacao(periodo, minimoChamadas, contextos, chamadas, null, null, null, null,
+                    "PREMISSAS_INCOMPLETAS");
+        }
+        if (registrosSemPreco > 0) {
+            return new Simulacao(periodo, minimoChamadas, contextos, chamadas, null, null, null, null,
+                    "PRECOS_OU_TOKENS_INCOMPLETOS");
+        }
+        var reducao = custoAtual.multiply(reducaoEsperada)
+                .divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP);
+        var custoCriacao = custoSolucao.multiply(BigDecimal.valueOf(contextos));
+        return new Simulacao(periodo, minimoChamadas, contextos, chamadas, custoAtual, reducao,
+                custoCriacao, reducao.subtract(custoCriacao), "DISPONIVEL");
     }
 
     private Analise analisar(String empresaId, YearMonth mes) {
         exigirAdministradorDaEmpresa(empresaId);
         var periodo = periodo(mes, clock.instant());
-        var configuracao = configuracoes.consultar(empresaId).orElse(ConfiguracaoLimiarRecorrencia.PADRAO);
+        var settings = configuracao.consultar(empresaId);
+        var minimo = settings.minimoChamadas();
         var mac = identificador.iniciar().orElseThrow(Indisponivel::new);
         var inicio = LocalDateTime.ofInstant(periodo.inicioInclusivo(), ZoneOffset.UTC);
         var fim = LocalDateTime.ofInstant(periodo.fimExclusivo(), ZoneOffset.UTC);
@@ -84,41 +117,15 @@ public class ConsultarOportunidadesRecorrencia {
                 continue;
             }
             contextualizadas += grupo.chamadas();
-            if (grupo.chamadas() >= configuracao.minimoChamadas()) {
+            if (grupo.chamadas() >= minimo) {
                 var id = identificador.identificar(mac, VERSAO, empresaId, grupo.projetoId(), grupo.aplicacao());
                 contextos.add(new Contexto(new Resumo(id, TITULO, grupo.chamadas()), grupo.registros()));
             }
         }
         contextos.sort(Comparator.comparing(contexto -> contexto.resumo().contextoId()));
-        return new Analise(periodo, configuracao, estado(contextos, contextualizadas, configuracao.minimoChamadas()),
+        return new Analise(periodo, minimo, settings.configurado() ? "CONFIGURADO" : "PADRAO",
+                estado(contextos, contextualizadas, minimo),
                 new Cobertura(elegiveis, contextualizadas), contextos);
-    }
-
-    public ConfiguracaoLimiarRecorrencia configuracao(String empresaId) {
-        exigirAdministradorDaEmpresa(empresaId);
-        return configuracoes.consultar(empresaId).orElse(ConfiguracaoLimiarRecorrencia.PADRAO);
-    }
-
-    @Transactional
-    public ConfiguracaoLimiarRecorrencia configurar(String empresaId, ConfiguracaoLimiarRecorrencia configuracao) {
-        var usuarioId = escopo.exigirAdministracaoRecorrencia(empresaId);
-        var salva = new ConfiguracaoLimiarRecorrencia(configuracao.minimoChamadas(), configuracao.custoCriacaoUsd(),
-                configuracao.reducaoEsperadaPercentual(), true);
-        configuracoes.salvar(empresaId, usuarioId, salva);
-        return salva;
-    }
-
-    public Simulacao simular(String empresaId, YearMonth mes, int minimoChamadas) {
-        exigirAdministradorDaEmpresa(empresaId);
-        var periodo = periodo(mes, clock.instant());
-        var inicio = LocalDateTime.ofInstant(periodo.inicioInclusivo(), ZoneOffset.UTC);
-        var fim = LocalDateTime.ofInstant(periodo.fimExclusivo(), ZoneOffset.UTC);
-        var grupos = historico.consultar(empresaId, inicio, fim).stream()
-                .filter(ConsultarUsoRecorrente.Grupo::possuiContexto).filter(grupo -> grupo.chamadas() >= minimoChamadas).toList();
-        var chamadas = grupos.stream().mapToLong(ConsultarUsoRecorrente.Grupo::chamadas).sum();
-        var custo = historico.custoEstimado(empresaId, inicio, fim, minimoChamadas);
-        return new Simulacao(periodo, minimoChamadas, grupos.size(), chamadas,
-                custo.map(valor -> new CustoEstimado("DISPONIVEL", valor)).orElse(new CustoEstimado("INCONCLUSIVO", null)));
     }
 
     private void exigirAdministradorDaEmpresa(String empresaId) {
@@ -147,7 +154,7 @@ public class ConsultarOportunidadesRecorrencia {
         return contextualizadas < minimo ? Estado.DADOS_INSUFICIENTES : Estado.NENHUMA_OPORTUNIDADE;
     }
 
-    private static Oportunidade detalhar(Contexto contexto, int minimo) {
+    private static Oportunidade detalhar(Contexto contexto, int minimoChamadas) {
         var resumo = contexto.resumo();
         return new Oportunidade(resumo.contextoId(), resumo.titulo(), resumo.chamadas(),
                 new Evidencias(contexto.registros()),
@@ -157,7 +164,7 @@ public class ConsultarOportunidadesRecorrencia {
                                 + "em poucos casos. Se forem tarefas diferentes ou ainda houver dúvidas, "
                                 + "reúna exemplos e acompanhe o uso."),
                 "Foram %d pedidos à IA no mesmo projeto e aplicativo neste mês. A análise considera grupos com %d pedidos ou mais."
-                        .formatted(resumo.chamadas(), minimo),
+                        .formatted(resumo.chamadas(), minimoChamadas),
                 List.of("Entram na contagem os pedidos que deram certo e seguiram as regras da empresa.",
                         "Para saber se o modelo de trabalho ajuda, compare os resultados do teste antes de adotá-lo."));
     }
@@ -174,14 +181,17 @@ public class ConsultarOportunidadesRecorrencia {
     public record Oportunidade(String contextoId, String titulo, long chamadas, Evidencias evidencias,
                                Proposta proposta, String justificativa, List<String> limitacoes) {}
     public record Lista(String empresaId, Periodo periodo, String fonte, String versaoRegra, int minimoChamadas,
-                        String origemLimiar, Estado estado, Cobertura cobertura, List<Resumo> oportunidades) {}
+                        String origemLimiar,
+                        Estado estado, Cobertura cobertura, List<Resumo> oportunidades) {}
     public record Detalhe(String empresaId, Periodo periodo, String fonte, String versaoRegra, int minimoChamadas,
-                           String origemLimiar, Cobertura cobertura, Oportunidade oportunidade) {}
-    public record CustoEstimado(String estado, BigDecimal valorUsd) {}
-    public record Simulacao(Periodo periodo, int minimoChamadas, int contextosAtivados, long chamadasEnvolvidas,
-                            CustoEstimado custoEstimado) {}
+                          String origemLimiar,
+                           Cobertura cobertura, Oportunidade oportunidade) {}
+    public record Simulacao(Periodo periodo, int minimoChamadas, long contextosAtivados,
+                            long chamadasNosContextos, BigDecimal custoAtualEstimadoUsd,
+                            BigDecimal reducaoPotencialUsd, BigDecimal custoCriacaoTotalUsd,
+                            BigDecimal saldoEstimadoUsd, String estadoEconomico) {}
 
     private record Contexto(Resumo resumo, long registros) {}
-    private record Analise(Periodo periodo, ConfiguracaoLimiarRecorrencia configuracao, Estado estado,
+    private record Analise(Periodo periodo, int minimoChamadas, String origemLimiar, Estado estado,
                            Cobertura cobertura, List<Contexto> contextos) {}
 }

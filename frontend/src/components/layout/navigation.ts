@@ -45,7 +45,7 @@ export const adminNavigationSections: AdminNavigationSection[] = [
       { label: 'Empresas', icon: Building2, to: '/admin/empresas' },
       { label: 'Departamentos', icon: Building2, to: '/admin/departamentos' },
       { label: 'Cargos e funções', icon: IdCard, to: '/admin/cargos' },
-      { label: 'Pesos do ranking', icon: SlidersHorizontal, to: '/admin/pesos-ranking' },
+      { label: 'Configurações', icon: SlidersHorizontal, to: '/admin/pesos-ranking' },
     ],
   },
   {

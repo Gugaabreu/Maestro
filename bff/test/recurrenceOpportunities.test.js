@@ -71,21 +71,30 @@ test('rejeita parâmetros extras, contexto malformado e ausência de autenticaç
   assert.equal((await call(handler, `${base}/contexto-invalido`)).status, 400);
 });
 
-test('encaminha configuração e simulação de limiar com o bearer da sessão', async () => {
+test('encaminha configuração e simulação do limiar pela API única de oportunidades', async () => {
   const api = client(async (url, options) => {
     assert.equal(options.headers.Authorization, auth);
-    if (url.pathname.endsWith('/configuracao')) {
+    if (url.pathname.endsWith('/ranking/recurrence-settings')) {
+      if (options.method === 'GET') return Response.json({ minimoChamadas: 10,
+        custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null, configurado: false });
       assert.equal(options.method, 'PUT');
-      assert.deepEqual(JSON.parse(options.body), { minimoChamadas: 12, custoCriacaoUsd: 20, reducaoEsperadaPercentual: 25 });
-      return Response.json({ minimoChamadas: 12, custoCriacaoUsd: 20, reducaoEsperadaPercentual: 25, origem: 'CONFIGURADO' });
+      assert.deepEqual(JSON.parse(options.body), { minimoChamadas: 12,
+        custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null });
+      return Response.json({ minimoChamadas: 12, custoCriacaoSolucaoUsd: null,
+        reducaoEsperadaPercentual: null, configurado: true });
     }
     assert.equal(url.pathname.endsWith('/simulacao'), true);
-    assert.equal(url.search, '?period=2026-07-01&minimoChamadas=12');
+    assert.equal(url.search, '?period=2026-07-01');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), { minimoChamadas: 12,
+      custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null });
     return Response.json({ periodo: scope.periodo, minimoChamadas: 12, contextosAtivados: 1,
-      chamadasEnvolvidas: 12, custoEstimado: { estado: 'INCONCLUSIVO', valorUsd: null } });
+      chamadasNosContextos: 12, custoAtualEstimadoUsd: null, reducaoPotencialUsd: null,
+      custoCriacaoTotalUsd: null, saldoEstimadoUsd: null, estadoEconomico: 'PREMISSAS_INCOMPLETAS' });
   });
-  assert.deepEqual(await api.manageRecurrenceThreshold({ method: 'PUT', authorization: auth,
-    body: { minimoChamadas: 12, custoCriacaoUsd: 20, reducaoEsperadaPercentual: 25 } }),
-  { minimoChamadas: 12, custoCriacaoUsd: 20, reducaoEsperadaPercentual: 25, origem: 'CONFIGURADO' });
-  assert.equal((await api.simulateRecurrenceThreshold({ authorization: auth, period, minimumCalls: 12 })).contextosAtivados, 1);
+  assert.equal((await api.getRecurrenceSettings({ authorization: auth })).configurado, false);
+  assert.equal((await api.saveRecurrenceSettings({ authorization: auth, settings: { minimoChamadas: 12,
+    custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null } })).minimoChamadas, 12);
+  assert.equal((await api.simulateRecurrence({ authorization: auth, period, minimoChamadas: 12,
+    custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null })).contextosAtivados, 1);
 });
