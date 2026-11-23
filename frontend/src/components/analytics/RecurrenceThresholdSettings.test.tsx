@@ -31,7 +31,13 @@ beforeEach(() => {
   useAnalysisFilters.setState({ referenceMonth: '2026-07' });
   vi.mocked(ranking.getRecurrenceSettings).mockResolvedValue(configuracaoPadrao);
   vi.mocked(ranking.simulateRecurrence).mockResolvedValue(simulacaoSemPreco);
-  vi.mocked(ranking.saveRecurrenceSettings).mockResolvedValue({ ...configuracaoPadrao, minimoChamadas: 25, configurado: true });
+  vi.mocked(ranking.saveRecurrenceSettings).mockResolvedValue({
+    ...configuracaoPadrao,
+    minimoChamadas: 25,
+    custoCriacaoSolucaoUsd: 6,
+    reducaoEsperadaPercentual: 20,
+    configurado: true,
+  });
 });
 
 it('mostra o limiar vigente e a sua origem depois de carregar', async () => {
@@ -107,6 +113,8 @@ it('salva o limiar digitado e avisa que as recomendacoes passam a usar o novo va
   expect(ranking.saveRecurrenceSettings).toHaveBeenCalledWith({
     minimoChamadas: 25, custoCriacaoSolucaoUsd: 6, reducaoEsperadaPercentual: 20,
   });
+  expect(screen.getByLabelText(/Custo de criar a solução/)).toHaveValue(6);
+  expect(screen.getByLabelText(/Redução esperada por pedido/)).toHaveValue(20);
 });
 
 it('desativa os controles quando a carga da configuracao falha', async () => {
