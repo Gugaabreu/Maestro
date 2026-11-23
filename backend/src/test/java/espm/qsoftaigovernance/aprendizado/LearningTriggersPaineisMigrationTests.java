@@ -26,16 +26,16 @@ class LearningTriggersPaineisMigrationTests {
 
         var jdbc = new JdbcTemplate(new DriverManagerDataSource(url, "sa", ""));
         assertThat(jdbc.queryForObject("""
-                SELECT COUNT(*) FROM flyway_schema_history WHERE version = '47' AND success = TRUE
+                SELECT COUNT(*) FROM flyway_schema_history WHERE version = '48' AND success = TRUE
                 """, Integer.class)).isOne();
         assertThat(jdbc.queryForList("""
                 SELECT t.code || ':' || r.trigger_type
                 FROM learning_trigger_rules r JOIN learning_techniques t ON t.technique_id = r.technique_id
                 WHERE r.active AND r.company_id IS NULL AND t.active
                 """, String.class)).containsExactlyInAnyOrder(
-                "ML-P01:OCORRENCIA", "ML-G01:TELA", "ML-I02:OCORRENCIA");
+                "ML-P01:OCORRENCIA", "ML-G01:TELA", "ML-I01:TELA", "ML-I02:OCORRENCIA");
 
-        var roteiro = new ClassPathResource("db/migration/V47__learning_triggers_paineis.sql")
+        var roteiro = new ClassPathResource("db/migration/V48__learning_insight_ranking_gestor.sql")
                 .getContentAsString(StandardCharsets.UTF_8);
         for (var comando : roteiro.replaceAll("(?m)^--.*$", "").split(";")) {
             if (!comando.isBlank()) {
@@ -45,9 +45,9 @@ class LearningTriggersPaineisMigrationTests {
 
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM learning_trigger_rules WHERE company_id IS NULL
-                """, Integer.class)).isEqualTo(3);
+                """, Integer.class)).isEqualTo(4);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(DISTINCT rule_id) FROM learning_trigger_rules
-                """, Integer.class)).isEqualTo(3);
+                """, Integer.class)).isEqualTo(4);
     }
 }

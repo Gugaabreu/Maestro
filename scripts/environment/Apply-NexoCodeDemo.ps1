@@ -27,6 +27,8 @@ Apply-Sql 'scripts/environment/nexocode-data-analytics-tasks-demo.sql'
 Apply-Sql 'scripts/environment/manager-personal-tasks-demo.sql'
 Apply-Sql 'scripts/environment/nexocode-demo-accounts.sql'
 Apply-Sql 'scripts/environment/manager-utility-demo.sql'
+Apply-Sql 'scripts/environment/seed-variantes-aprendizado-demo.sql'
+Apply-Sql 'scripts/environment/seed-sui405-demo.sql'
 
 $output = Join-Path $env:TEMP ('maestro-perfis-' + [guid]::NewGuid().ToString('N') + '.sql')
 try {
@@ -65,6 +67,10 @@ SELECT 'tarefas', count(*) FROM work_task_outcomes WHERE company_id = 'C01';
 SELECT 'perfis', count(*) FROM ai_usage_profile_snapshots
 WHERE company_id = 'C01' AND model_version = 'sui376-eixos-2.0.0';
 SELECT 'recomendacoes', count(*) FROM ai_recommendation_snapshots;
+SELECT 'alerta_risco', count(*) FROM ai_governance_alerts
+WHERE alert_id = '40500000-0000-4000-8000-000000000001';
+SELECT 'alerta_orcamento', count(*) FROM finops_alerts
+WHERE alert_id = 'sui405-orcamento-2026-07' AND alert_status = 'ATIVO';
 '@ | docker compose --env-file backend/.env exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
 Assert-Exit 'Verificacao final'
 Write-Host 'Demonstracao NexoCode aplicada. As tres contas usam a senha do AUTH_BOOTSTRAP_ADMIN_PASSWORD local.'
