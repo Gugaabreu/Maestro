@@ -49,7 +49,8 @@ public class AprendizadoJdbcRepository implements AprendizadoRepository {
         var publicadas = jdbc.sql("SELECT " + COLUNAS_LICAO + """
                 , t.target_roles FROM learning_lessons l
                 JOIN learning_techniques t ON t.technique_id = l.technique_id
-                WHERE t.active = TRUE AND t.lesson_type = 'PROMPTS' AND l.role = :papel
+                WHERE t.active = TRUE AND l.role = :papel
+                  AND (t.lesson_type = 'PROMPTS' OR :papel <> 'COLLABORATOR')
                   AND l.corpus_version = t.corpus_version
                 ORDER BY t.code, t.corpus_version DESC, CASE WHEN l.origin = 'GERADA' THEN 0 ELSE 1 END
                 """).param("papel", papel)

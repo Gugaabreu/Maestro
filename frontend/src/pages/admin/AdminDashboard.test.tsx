@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboards from '../../services/dashboards';
+import { efetivarOfertasContextuais } from '../../services/aprendizado';
 import * as people from '../../services/people';
 import * as ranking from '../../services/ranking';
 import * as departments from '../../services/departments';
@@ -18,10 +19,12 @@ vi.mock('../../services/dashboards');
 vi.mock('../../services/people');
 vi.mock('../../services/ranking');
 vi.mock('../../services/departments');
+vi.mock('../../services/aprendizado');
 
 describe('AdminDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(efetivarOfertasContextuais).mockResolvedValue({ ofertas: [], catalogo: [] });
     usePlatformCompanyStore.getState().clearCompany();
     useAnalysisFilters.getState().clear();
     vi.mocked(dashboards.getAdminDashboardFilterOptions).mockResolvedValue({ tools: [] });
@@ -52,6 +55,8 @@ describe('AdminDashboard', () => {
       { period: 'BIMONTHLY', companyId: 'COMP-2' }, expect.any(AbortSignal),
     );
     expect(dashboards.getAdminDashboard).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Aprender com o Maestro' })).not.toBeInTheDocument();
+    expect(efetivarOfertasContextuais).not.toHaveBeenCalled();
   });
 
   it('consulta o dashboard da própria empresa para o tenant admin', async () => {
@@ -75,6 +80,9 @@ describe('AdminDashboard', () => {
     render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
 
     expect(await screen.findByText('75%')).toBeInTheDocument();
+    expect(efetivarOfertasContextuais).toHaveBeenCalledWith({ tela: 'PAINEL_ADMIN' }, expect.any(AbortSignal));
+    fireEvent.click(screen.getByRole('button', { name: 'Aprender com o Maestro' }));
+    expect(screen.queryByRole('link', { name: 'Ver catálogo e histórico' })).not.toBeInTheDocument();
     expect(screen.getByText('Adoção de IA')).toBeInTheDocument();
     expect(screen.getByText(/· empresa inteira/)).toBeInTheDocument();
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();

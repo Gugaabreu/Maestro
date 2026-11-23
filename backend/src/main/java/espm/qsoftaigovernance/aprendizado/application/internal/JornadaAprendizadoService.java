@@ -12,7 +12,9 @@ import espm.qsoftaigovernance.aprendizado.application.spi.AprendizadoRepository.
 import espm.qsoftaigovernance.aprendizado.domain.Oferta;
 import espm.qsoftaigovernance.aprendizado.domain.Oferta.Estado;
 import espm.qsoftaigovernance.aprendizado.domain.Oferta.Passo;
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import espm.qsoftaigovernance.identidade.application.PapelAcesso;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,29 +60,40 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public Painel consultar(String empresaId) {
-        var pessoa = pessoa(empresaId);
-        return painel(pessoa, repositorio.catalogo(COLABORADOR), clock.instant());
+    public Painel consultar(String empresaId, Tela tela) {
+        var titular = titular(empresaId);
+        if (tela != null) {
+            exigirTelaDoPerfil(tela, titular.perfil());
+        }
+        return painel(titular.pessoa(), repositorio.catalogo(titular.perfil().name()), clock.instant());
     }
 
     @Override
     @Transactional
-    public Painel efetivarContexto(String empresaId, String usuarioAutenticado, String tela) {
-        var pessoa = pessoa(empresaId);
-        if (!"PAINEL_COLABORADOR".equals(tela)) {
+    public Painel efetivarContexto(String empresaId, String usuarioAutenticado, ContextoOferta contexto) {
+        var titular = titular(empresaId);
+        exigirTelaDoPerfil(contexto.tela(), titular.perfil());
+        var agora = clock.instant();
+        if (contexto.to() != null && contexto.to().isAfter(periodo(agora).atDay(1))) {
             throw new AprendizadoException(INVALIDO);
         }
-        var catalogo = repositorio.catalogo(COLABORADOR);
-        var agora = clock.instant();
+        var catalogo = repositorio.catalogo(titular.perfil().name());
         if (!catalogo.isEmpty()) {
-            // Todas as chamadas contextuais do colaborador usam a mesma linha de catálogo como trava.
+            // Chamadas contextuais do mesmo perfil usam a primeira técnica como trava da cota.
             repositorio.bloquearLicao(catalogo.getFirst().tecnicaId());
-            efetivarElegiveis(pessoa, usuarioAutenticado, catalogo, agora);
+            efetivarElegiveis(titular.pessoa(), usuarioAutenticado, catalogo, agora, contexto);
         }
-        return painel(pessoa, catalogo, agora);
+        return painel(titular.pessoa(), catalogo, agora);
     }
 
-    private void efetivarElegiveis(Pessoa pessoa, String usuario, List<Licao> catalogo, Instant agora) {
+    private static void exigirTelaDoPerfil(Tela tela, PapelAcesso perfil) {
+        if (tela.perfil() != perfil) {
+            throw new AcessoEmpresaNegadoException();
+        }
+    }
+
+    private void efetivarElegiveis(Pessoa pessoa, String usuario, List<Licao> catalogo, Instant agora,
+                                   ContextoOferta contexto) {
         var historico = repositorio.ofertas(pessoa);
         int vagas = LIMITE_SEMANAL - (int) historico.stream().map(Publicacao::oferta)
                 .filter(item -> item.regraId() != null && item.oferecidaEm().isAfter(agora.minus(7, ChronoUnit.DAYS)))
@@ -95,7 +108,7 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
         var inicioMes = inicio(periodo(agora));
         for (var regra : regras) {
             var candidata = catalogo.stream().filter(licao -> licao.tecnicaId().equals(regra.tecnicaId())).findFirst();
-            if (candidata.isPresent() && ofertarContextual(pessoa, usuario, candidata.get(), regra, inicioMes, agora)) {
+            if (candidata.isPresent() && ofertarContextual(pessoa, usuario, candidata.get(), regra, inicioMes, agora, contexto)) {
                 vagas--;
                 if (vagas == 0) {
                     break;
@@ -105,8 +118,8 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
     }
 
     private boolean ofertarContextual(Pessoa pessoa, String usuario, Licao licao, Regra regra,
-                                     Instant inicioMes, Instant agora) {
-        if (!sinais.dispara(regra, licao, pessoa.empresaId(), usuario, inicioMes, agora)) {
+                                     Instant inicioMes, Instant agora, ContextoOferta contexto) {
+        if (!sinais.dispara(regra, licao, pessoa.empresaId(), usuario, inicioMes, agora, contexto)) {
             return false;
         }
         repositorio.bloquearLicao(licao.tecnicaId());
@@ -128,7 +141,9 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
     @Override
     @Transactional
     public Resumo pedir(String empresaId, String codigoTecnica) {
-        var pessoa = pessoa(empresaId);
+        var titular = titular(empresaId);
+        exigirTelaDoPerfil(Tela.PAINEL_COLABORADOR, titular.perfil());
+        var pessoa = titular.pessoa();
         if (codigoTecnica == null || !CODIGO_TECNICA.matcher(codigoTecnica).matches()) {
             throw new AprendizadoException(INVALIDO);
         }
@@ -285,8 +300,15 @@ public class JornadaAprendizadoService implements AprendizadoUseCase {
     }
 
     private Pessoa pessoa(String empresaId) {
-        return new Pessoa(empresaId, escopo.exigirConsultaUsoPessoal(empresaId).funcionarioId());
+        return titular(empresaId).pessoa();
     }
+
+    private Titular titular(String empresaId) {
+        var identidade = escopo.exigirAprendizado(empresaId);
+        return new Titular(new Pessoa(empresaId, identidade.funcionarioId()), identidade.perfil());
+    }
+
+    private record Titular(Pessoa pessoa, PapelAcesso perfil) { }
 
     private Publicacao bloquear(Pessoa pessoa, UUID id) {
         if (!repositorio.bloquearOferta(pessoa, id)) {

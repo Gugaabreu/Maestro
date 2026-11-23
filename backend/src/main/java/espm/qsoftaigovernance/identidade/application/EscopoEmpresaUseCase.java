@@ -44,6 +44,11 @@ public interface EscopoEmpresaUseCase {
         throw new AcessoEmpresaNegadoException();
     }
 
+    /** Resolve a titularidade da jornada sem conceder acesso a métricas individuais. */
+    default ContextoAprendizado exigirAprendizado(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     /** Ranking só pode ser visto por gestão; colaboradores não recebem lista de colegas. */
     default ContextoMetricas exigirConsultaRanking(String empresaId, String departamentoSolicitado) {
         throw new AcessoEmpresaNegadoException();
@@ -72,6 +77,8 @@ public interface EscopoEmpresaUseCase {
     record ContextoAvaliacaoUtilidade(String empresaId, String colaboradorId) { }
 
     record ContextoUsoPessoal(String funcionarioId, String departamentoId) { }
+
+    record ContextoAprendizado(String funcionarioId, PapelAcesso perfil) { }
 
     record ContextoMetricas(
             String funcionarioId,

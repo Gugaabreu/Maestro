@@ -35,7 +35,7 @@ function renderizarMascote() {
   return render(
     <MemoryRouter>
       <h1>Painel do colaborador</h1>
-      <MaestroMicrolearning caminhoCatalogo={caminhoCatalogo} />
+      <MaestroMicrolearning tela="PAINEL_COLABORADOR" caminhoCatalogo={caminhoCatalogo} />
     </MemoryRouter>,
   );
 }
@@ -187,6 +187,64 @@ describe('Mascote do microlearning', () => {
 
     expect(await screen.findByRole('link', { name: 'Ver catálogo e histórico' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Entender' })).not.toBeInTheDocument();
+  });
+
+  it('reconsulta o contexto do gestor sem cancelar uma dispensa em andamento', async () => {
+    let confirmarDispensa!: () => void;
+    vi.mocked(aprendizado.dispensarOferta).mockImplementationOnce(() => new Promise(resolve => { confirmarDispensa = resolve; }));
+    vi.mocked(aprendizado.listarOfertas).mockResolvedValue(painel());
+    const primeiraJanela = { from: '2026-08-01', to: '2026-10-01' };
+    const novaJanela = { from: '2026-09-01', to: '2026-11-01' };
+    const { rerender } = render(<MaestroMicrolearning tela="PAINEL_GESTOR" {...primeiraJanela} />);
+    abrirBalao();
+    fireEvent.click(await screen.findByRole('button', { name: 'Agora não' }));
+
+    const [, sinal] = vi.mocked(aprendizado.dispensarOferta).mock.calls[0];
+    rerender(<MaestroMicrolearning tela="PAINEL_GESTOR" {...novaJanela} />);
+    await waitFor(() => expect(aprendizado.efetivarOfertasContextuais).toHaveBeenLastCalledWith(
+      { tela: 'PAINEL_GESTOR', ...novaJanela }, expect.any(AbortSignal),
+    ));
+    expect(sinal?.aborted).toBe(false);
+
+    await act(async () => confirmarDispensa());
+    await waitFor(() => expect(screen.queryByText('Lição disponível')).not.toBeInTheDocument());
+  });
+
+  it('usa a imagem do Batuta com texto alternativo e dimensões fixas', () => {
+    renderizarMascote();
+
+    const imagem = screen.getByRole('img', { name: 'Batuta, mascote do Maestro' });
+    expect(imagem).toHaveAttribute('src', '/maestro/batuta-microlearning.webp');
+    expect(imagem).toHaveAttribute('width', '48');
+    expect(imagem).toHaveAttribute('height', '48');
+  });
+
+  it('ocupa a largura do painel estreito sem estourar o conteúdo', async () => {
+    vi.mocked(aprendizado.efetivarOfertasContextuais).mockResolvedValue(painel());
+    renderizarMascote();
+
+    const secao = screen.getByRole('region', { name: 'Aprendizado com o Maestro' });
+    expect(secao).toHaveClass('w-full');
+    expect(secao).toHaveClass('sm:w-fit');
+
+    abrirBalao();
+    const vazio = await screen.findByText('Nenhuma sugestão para este painel agora.');
+    expect(vazio.parentElement).toHaveClass('w-full');
+    expect(vazio.parentElement).toHaveClass('min-w-0');
+  });
+
+  it('não grava lições nem preferências no armazenamento do navegador', async () => {
+    const gravar = vi.spyOn(Storage.prototype, 'setItem');
+    renderizarMascote();
+    abrirBalao();
+    fireEvent.click(await screen.findByRole('button', { name: 'Entender' }));
+    const modal = await screen.findByRole('dialog', { name: oferta.titulo });
+
+    fireEvent.keyDown(modal, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(gravar).not.toHaveBeenCalled();
+    gravar.mockRestore();
   });
 
   it('mantém a oferta disponível quando a dispensa falha', async () => {

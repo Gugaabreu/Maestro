@@ -75,6 +75,68 @@ test('encaminha somente a operação declarada, o contexto e o Bearer original',
   assert.equal(calls.length, 3);
 });
 
+test('encaminha a tela e somente os dados do contexto contratados para cada painel', async () => {
+  const { handler, calls } = setup(() => Response.json({ ofertas: [], catalogo: [] }));
+  const contexts = [
+    { tela: screen },
+    { tela: 'PAINEL_GESTOR', from: '2026-08-01', to: '2026-11-01' },
+    { tela: 'PAINEL_ADMIN' },
+  ];
+
+  for (const context of contexts) {
+    const authorization = bearer('C02');
+    const listing = await call(handler, '/ofertas?tela=' + context.tela, { authorization });
+    assert.equal(listing.status, 200);
+    assert.equal(calls.at(-1).url, upstreamBase.replace('/C01/', '/C02/') + '/ofertas?tela=' + context.tela);
+
+    const contextual = await call(handler, '/ofertas/contextuais', {
+      method: 'POST',
+      body: JSON.stringify(context),
+      authorization,
+    });
+    assert.equal(contextual.status, 200);
+    const { url, options } = calls.at(-1);
+    assert.equal(url, upstreamBase.replace('/C01/', '/C02/') + '/ofertas/contextuais');
+    assert.equal(options.headers.Authorization, authorization);
+    assert.deepEqual(JSON.parse(options.body), context);
+  }
+
+  assert.equal(calls.length, contexts.length * 2);
+});
+
+test('recusa janelas inadequadas e campos extras antes de encaminhar ofertas contextuais', async () => {
+  const { handler, calls } = setup(() => Response.json({}));
+  const manager = { tela: 'PAINEL_GESTOR', from: '2026-08-01', to: '2026-11-01' };
+  const invalidBodies = [
+    { tela: 'DESCONHECIDA' },
+    { tela: screen, from: manager.from, to: manager.to },
+    { tela: 'PAINEL_ADMIN', from: manager.from, to: manager.to },
+    { tela: 'PAINEL_GESTOR' },
+    { tela: 'PAINEL_GESTOR', from: manager.from },
+    { ...manager, from: '2026-08-01T00:00:00' },
+    { ...manager, from: '2026-02-30' },
+    { ...manager, from: manager.to, to: manager.from },
+    { ...manager, to: manager.from },
+    { ...manager, inconclusivo: true },
+    { tela: 'PAINEL_ADMIN', empresaId: 'C02' },
+    { tela: screen, tema: 'qualquer' },
+  ];
+
+  for (const body of invalidBodies) {
+    const result = await call(handler, '/ofertas/contextuais', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    assert.equal(result.status, 400, JSON.stringify(body));
+    assert.equal(result.body.code, 'INVALID_REQUEST');
+  }
+
+  const query = await call(handler, '/ofertas?tela=PAINEL_GESTOR&from=2026-08-01&to=2026-11-01');
+  assert.equal(query.status, 400);
+  assert.equal(query.body.code, 'INVALID_REQUEST');
+  assert.equal(calls.length, 0);
+});
+
 test('preserva a chave de idempotência em reenvios do desafio', async () => {
   const evaluation = {
     resultado: 'APROVADO',
