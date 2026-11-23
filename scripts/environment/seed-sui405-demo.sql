@@ -11,9 +11,18 @@ DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM companies WHERE company_id = 'C01')
        OR NOT EXISTS (SELECT 1 FROM departments WHERE company_id = 'C01' AND department_id = 'C01-D01')
-       OR NOT EXISTS (SELECT 1 FROM auth_users
-                      WHERE company_id = 'C01' AND user_id = 'C01-E0358' AND access_role = 'COLLABORATOR') THEN
-        RAISE EXCEPTION 'A carga SUI-405 exige C01, C01-D01 e o colaborador sintético C01-E0358.';
+       OR NOT EXISTS (SELECT 1
+                      FROM auth_users u
+                      JOIN employees e ON e.company_id = u.company_id AND e.employee_id = u.user_id
+                      WHERE u.company_id = 'C01' AND u.user_id = 'C01-E0205'
+                        AND u.access_role = 'COLLABORATOR' AND u.active AND e.active)
+       OR NOT EXISTS (SELECT 1
+                      FROM auth_users u
+                      JOIN department_managers dm ON dm.company_id = u.company_id AND dm.manager_id = u.user_id
+                      WHERE u.company_id = 'C01' AND u.user_id = 'C01-E0007'
+                        AND u.access_role = 'MANAGER' AND u.active
+                        AND dm.department_id = 'C01-D01') THEN
+        RAISE EXCEPTION 'A carga SUI-405 exige C01-D01, o colaborador demonstrativo C01-E0205 ativo e o gestor C01-E0007 responsável pelo departamento da cena de ranking.';
     END IF;
 END
 $$;
@@ -22,16 +31,26 @@ $$;
 INSERT INTO ai_governance_alerts (
     alert_id, company_id, user_id, department_id, occurred_at, category, severity, alert_status, rule_description
 )
-VALUES (
-    '40500000-0000-4000-8000-000000000001', 'C01', 'C01-E0358', 'C01-D01',
+SELECT
+    '40500000-0000-4000-8000-000000000001', e.company_id, e.employee_id, e.department_id,
     make_timestamptz(2026, 7, 31, 12, 0, 0, 'UTC'), 'RISCO_BLOQUEADO', 'CRITICA', 'ABERTO',
     'Ocorrência sintética da cena SUI-405; não representa um evento real.'
-)
+FROM employees e
+WHERE e.company_id = 'C01' AND e.employee_id = 'C01-E0205'
 ON CONFLICT (alert_id) DO UPDATE
-SET occurred_at = EXCLUDED.occurred_at,
+SET company_id = EXCLUDED.company_id,
+    user_id = EXCLUDED.user_id,
+    department_id = EXCLUDED.department_id,
+    occurred_at = EXCLUDED.occurred_at,
+    category = EXCLUDED.category,
     severity = EXCLUDED.severity,
     alert_status = EXCLUDED.alert_status,
-    rule_description = EXCLUDED.rule_description;
+    rule_description = EXCLUDED.rule_description,
+    acknowledged_at = NULL,
+    acknowledged_by = NULL,
+    resolved_at = NULL,
+    resolved_by = NULL,
+    resolution_note = NULL;
 
 -- Cena do administrador: alerta FinOps de orçamento ativo, com evidência sintética de 72%.
 INSERT INTO finops_alerts (

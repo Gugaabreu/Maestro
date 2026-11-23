@@ -27,6 +27,8 @@ Apply-Sql 'scripts/environment/nexocode-data-analytics-tasks-demo.sql'
 Apply-Sql 'scripts/environment/manager-personal-tasks-demo.sql'
 Apply-Sql 'scripts/environment/nexocode-demo-accounts.sql'
 Apply-Sql 'scripts/environment/manager-utility-demo.sql'
+Apply-Sql 'scripts/environment/seed-variantes-aprendizado-demo.sql'
+Apply-Sql 'scripts/environment/seed-sui405-demo.sql'
 
 $output = Join-Path $env:TEMP ('maestro-perfis-' + [guid]::NewGuid().ToString('N') + '.sql')
 try {
