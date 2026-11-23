@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   avaliarUtilidade, dispensarOferta, registrarPasso, submeterDesafio,
   type AvaliacaoDesafio, type LicaoAprendizado, type PassoLicao,
@@ -19,9 +19,15 @@ const secundario = botao + ' border border-slate-300 bg-white text-maestro-navy 
 interface LearningLessonProps {
   licao: LicaoAprendizado;
   aoVoltar: (dispensou?: boolean) => void;
+  aoConcluir?: () => void;
+  tituloDoDialogo?: string;
+  aoMudarOcupacao?: (ocupado: boolean) => void;
 }
 
-export function LearningLesson({ licao, aoVoltar }: LearningLessonProps) {
+export function LearningLesson({ licao, aoVoltar, aoConcluir, tituloDoDialogo, aoMudarOcupacao }: LearningLessonProps) {
+  const id = useId();
+  const titulo = tituloDoDialogo ?? id;
+  const VoltarIcone = tituloDoDialogo ? X : ArrowLeft;
   const [vistos, setVistos] = useState<PassoLicao[]>(licao.passosVistos);
   const [indice, setIndice] = useState(() => passos.reduce((ultimo, passo, posicao) =>
     licao.passosVistos.includes(passo.id) ? posicao + 1 : ultimo, 1));
@@ -47,13 +53,17 @@ export function LearningLesson({ licao, aoVoltar }: LearningLessonProps) {
     operacao.current = controller;
     setErro('');
     setOcupado(true);
+    aoMudarOcupacao?.(true);
     try {
       await acao(controller.signal);
     } catch {
       if (!controller.signal.aborted) setErro(falha);
     } finally {
       operacao.current = null;
-      if (!controller.signal.aborted) setOcupado(false);
+      if (!controller.signal.aborted) {
+        setOcupado(false);
+        aoMudarOcupacao?.(false);
+      }
     }
   }
 
@@ -83,7 +93,10 @@ export function LearningLesson({ licao, aoVoltar }: LearningLessonProps) {
       signal.throwIfAborted();
       setAvaliacao(resultado);
       setTentativas(resultado.tentativasRestantes);
-      if (passos.every(item => vistos.includes(item.id))) setConcluida(true);
+      if (!concluida && passos.every(item => vistos.includes(item.id))) {
+        setConcluida(true);
+        aoConcluir?.();
+      }
       setTexto('');
       chaveTentativa.current = null;
     });
@@ -108,17 +121,17 @@ export function LearningLesson({ licao, aoVoltar }: LearningLessonProps) {
   }
 
   return (
-    <article className="rounded-2xl bg-white p-5 text-maestro-navy shadow-sm sm:p-8" aria-labelledby="titulo-licao">
+    <article className="rounded-2xl bg-white p-5 text-maestro-navy shadow-sm sm:p-8" aria-labelledby={titulo}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 id="titulo-licao" className="font-poppins text-2xl font-semibold">{licao.titulo}</h2>
+          <h2 id={titulo} className="font-poppins text-2xl font-semibold">{licao.titulo}</h2>
           <p className="mt-1 text-sm text-slate-600">
             {licao.origem === 'CURADA' ? 'Conteúdo curado' : 'Variante gerada previamente'}
             {' · '}{Math.max(1, Math.round(licao.duracaoAlvoSegundos / 60))} min
           </p>
         </div>
         <button type="button" className={secundario} disabled={ocupado} onClick={() => aoVoltar()}>
-          <ArrowLeft size={16} aria-hidden="true" /> Voltar às lições
+          <VoltarIcone size={16} aria-hidden="true" /> {tituloDoDialogo ? 'Fechar lição' : 'Voltar às lições'}
         </button>
       </div>
 

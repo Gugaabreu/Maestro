@@ -212,6 +212,26 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
     }
 
     @Override
+    public ContextoAprendizado exigirAprendizado(String empresaId) {
+        var jwt = token();
+        var perfil = usuarioAtivoDaEmpresa(jwt, empresaId).perfil();
+        if (!possuiPapel(jwt.getClaimAsStringList("roles"), perfil)) {
+            throw negarMetricas(jwt, empresaId, new AcessoEmpresaNegadoException(), "learning-role-scope");
+        }
+        var funcionario = switch (perfil) {
+            case MANAGER -> gerencia.consultar(empresaId, jwt.getSubject())
+                    .map(item -> item.funcionario());
+            case COLLABORATOR, TENANT_ADMIN -> estrutura.consultarColaborador(empresaId, jwt.getSubject());
+            default -> java.util.Optional.<EstruturaOrganizacionalUseCase.Colaborador>empty();
+        };
+        var titular = funcionario.filter(EstruturaOrganizacionalUseCase.Colaborador::ativo)
+                .orElseThrow(() -> negarMetricas(
+                        jwt, empresaId, new AcessoEmpresaNegadoException(), "learning-owner-scope"
+                ));
+        return new ContextoAprendizado(titular.id(), perfil);
+    }
+
+    @Override
     public ContextoMetricas exigirConsultaRanking(String empresaId, String departamentoSolicitado) {
         var jwt = token();
         var papeis = jwt.getClaimAsStringList("roles");

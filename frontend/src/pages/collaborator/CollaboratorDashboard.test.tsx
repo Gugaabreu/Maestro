@@ -4,12 +4,14 @@ import { useAuthStore } from '../../store/authStore';
 import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import { ApiError } from '../../services/api';
 import type { DashboardData } from '../../services/dashboards';
+import { efetivarOfertasContextuais } from '../../services/aprendizado';
 import * as dashboardService from '../../services/dashboards';
 import { dashboardFixture } from '../../test/fixtures/dashboard';
 import { CollaboratorDashboard } from './CollaboratorDashboard';
 
 vi.mock('../../components/layout/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../services/dashboards');
+vi.mock('../../services/aprendizado');
 
 const indicadores = () => screen.findByRole('region', { name: 'Indicadores pessoais' }).then(within);
 
@@ -23,6 +25,7 @@ const dashboard: DashboardData = dashboardFixture({ metrics: dashboardFixture().
 describe('CollaboratorDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(efetivarOfertasContextuais).mockResolvedValue({ ofertas: [], catalogo: [] });
     useCollaboratorFilters.setState({ scope: 'COMP-1:USER-101', referenceMonth: '2026-10', months: 2 });
     vi.mocked(dashboardService.getCollaboratorDashboard).mockResolvedValue(dashboard);
     vi.mocked(dashboardService.getCollaboratorDashboardFilterOptions).mockResolvedValue({ tools: [] });
@@ -33,7 +36,11 @@ describe('CollaboratorDashboard', () => {
   it('monta o perfil somente com MET-01, MET-03 e MET-04 e sem avaliação pessoal', async () => {
     render(<CollaboratorDashboard />);
     expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Praticar com o Maestro' })).toHaveAttribute('href', '/colaborador/aprendizado');
+    const mascotes = screen.getAllByRole('button', { name: 'Aprender com o Maestro' });
+    expect(mascotes).toHaveLength(1);
+    expect(efetivarOfertasContextuais).toHaveBeenCalledWith({ tela: 'PAINEL_COLABORADOR' }, expect.any(AbortSignal));
+    fireEvent.click(mascotes[0]);
+    expect(screen.getByRole('link', { name: 'Ver catálogo e histórico' })).toHaveAttribute('href', '/colaborador/aprendizado');
     const painel = await indicadores();
     expect(painel.getByText('Chamadas de IA')).toBeInTheDocument();
     expect(painel.getByText('284')).toBeInTheDocument();

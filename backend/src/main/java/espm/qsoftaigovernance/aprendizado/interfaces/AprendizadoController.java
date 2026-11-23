@@ -2,6 +2,8 @@ package espm.qsoftaigovernance.aprendizado.interfaces;
 
 import espm.qsoftaigovernance.aprendizado.application.AprendizadoException;
 import espm.qsoftaigovernance.aprendizado.application.AprendizadoUseCase;
+import espm.qsoftaigovernance.aprendizado.application.AprendizadoUseCase.ContextoOferta;
+import espm.qsoftaigovernance.aprendizado.application.AprendizadoUseCase.Tela;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,7 +19,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-import java.util.List;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 import static espm.qsoftaigovernance.aprendizado.application.AprendizadoException.Tipo.INVALIDO;
@@ -25,6 +29,8 @@ import static espm.qsoftaigovernance.aprendizado.application.AprendizadoExceptio
 @RestController
 @RequestMapping("/api/v1/empresas/{empresaId}/aprendizado/ofertas")
 public class AprendizadoController {
+    private static final Pattern DATA = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
+
     private final AprendizadoUseCase aprendizado;
 
     public AprendizadoController(AprendizadoUseCase aprendizado) {
@@ -35,17 +41,54 @@ public class AprendizadoController {
     ResponseEntity<AprendizadoUseCase.Painel> consultar(
             @PathVariable String empresaId, @RequestParam MultiValueMap<String, String> filtros
     ) {
-        if (!filtros.isEmpty() && !(filtros.size() == 1 && List.of("PAINEL_COLABORADOR").equals(filtros.get("tela")))) {
+        if (filtros.isEmpty()) {
+            return resposta(aprendizado.consultar(empresaId, null));
+        }
+        var telas = filtros.get("tela");
+        if (filtros.size() != 1 || telas == null || telas.size() != 1) {
             throw new AprendizadoException(INVALIDO);
         }
-        return resposta(aprendizado.consultar(empresaId));
+        return resposta(aprendizado.consultar(empresaId, tela(telas.getFirst())));
     }
 
     @PostMapping("/contextuais")
     ResponseEntity<AprendizadoUseCase.Painel> contexto(
             @PathVariable String empresaId, @AuthenticationPrincipal Jwt token, @RequestBody JsonNode corpo
     ) {
-        return resposta(aprendizado.efetivarContexto(empresaId, token.getSubject(), texto(corpo, "tela")));
+        return resposta(aprendizado.efetivarContexto(empresaId, token.getSubject(), contexto(corpo)));
+    }
+
+    private static ContextoOferta contexto(JsonNode corpo) {
+        if (!corpo.isObject() || !corpo.path("tela").isString()) {
+            throw new AprendizadoException(INVALIDO);
+        }
+        var tela = tela(corpo.path("tela").asString());
+        if (tela == Tela.PAINEL_GESTOR && corpo.size() == 3) {
+            return new ContextoOferta(tela, data(corpo.path("from")), data(corpo.path("to")));
+        }
+        if (corpo.size() != 1) {
+            throw new AprendizadoException(INVALIDO);
+        }
+        return new ContextoOferta(tela, null, null);
+    }
+
+    private static Tela tela(String nome) {
+        try {
+            return Tela.valueOf(nome);
+        } catch (IllegalArgumentException erro) {
+            throw new AprendizadoException(INVALIDO);
+        }
+    }
+
+    private static LocalDate data(JsonNode campo) {
+        if (!campo.isString() || !DATA.matcher(campo.asString()).matches()) {
+            throw new AprendizadoException(INVALIDO);
+        }
+        try {
+            return LocalDate.parse(campo.asString());
+        } catch (DateTimeParseException erro) {
+            throw new AprendizadoException(INVALIDO);
+        }
     }
 
     @PostMapping("/pedidos")
