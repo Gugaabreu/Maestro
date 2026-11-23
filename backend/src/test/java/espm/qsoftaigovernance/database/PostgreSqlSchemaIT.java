@@ -190,7 +190,7 @@ class PostgreSqlSchemaIT {
                 SELECT t.code || ':' || r.trigger_type
                 FROM learning_trigger_rules r JOIN learning_techniques t ON t.technique_id = r.technique_id
                 WHERE t.corpus_version = ? AND r.active
-                """, String.class, versao)).containsExactly("ML-G01:TELA");
+                """, String.class, versao)).containsExactly("ML-G01:TELA", "ML-I01:TELA");
     }
 
     @Test

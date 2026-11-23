@@ -142,7 +142,7 @@ export function ManagerDashboard() {
   const failure = error ? dashboardFailure(error) : null;
   if (!user) return null;
   return <AppShell user={user}><main className="mx-auto max-w-[1120px] pb-10">
-    <header><p className="text-sm font-semibold text-maestro-teal">{user.department?.name ? `O departamento ${user.department.name} em perspectiva` : 'Seu departamento em perspectiva'}</p><h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Olá, {user.name.split(' ')[0]}</h1><p className="mt-2 text-sm text-slate-600">Os indicadores abaixo representam o departamento, incluindo seu uso. Seus dados individuais estão em <Link to="/gestor/meu-uso" className="font-semibold text-maestro-teal underline underline-offset-4 hover:text-maestro-navy">Meu uso</Link>.</p></header>
+    <header><p className="text-sm font-semibold text-maestro-teal">{user.department?.name ? `O departamento ${user.department.name} em perspectiva` : 'Seu departamento em perspectiva'}</p><h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Olá, Gestor</h1><p className="mt-2 text-sm text-slate-600">Os indicadores abaixo representam o departamento, incluindo seu uso. Seus dados individuais estão em <Link to="/gestor/meu-uso" className="font-semibold text-maestro-teal underline underline-offset-4 hover:text-maestro-navy">Meu uso</Link>.</p></header>
     {user.company?.id && dashboard && !failure && (
       <div className="mt-4" hidden={loading}>
         <MaestroMicrolearning key={user.company.id + ':' + user.id} tela="PAINEL_GESTOR"
