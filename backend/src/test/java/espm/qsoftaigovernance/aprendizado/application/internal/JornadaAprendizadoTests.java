@@ -14,6 +14,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import espm.qsoftaigovernance.aprendizado.application.AprendizadoException;
+import espm.qsoftaigovernance.aprendizado.application.AprendizadoUseCase.ContextoOferta;
+import espm.qsoftaigovernance.aprendizado.application.AprendizadoUseCase.Tela;
 import espm.qsoftaigovernance.aprendizado.application.spi.AprendizadoRepository;
 import espm.qsoftaigovernance.aprendizado.application.spi.AprendizadoRepository.Condicao;
 import espm.qsoftaigovernance.aprendizado.application.spi.AprendizadoRepository.Licao;
@@ -24,13 +26,17 @@ import espm.qsoftaigovernance.aprendizado.application.spi.AprendizadoRepository.
 import espm.qsoftaigovernance.aprendizado.domain.Oferta;
 import espm.qsoftaigovernance.aprendizado.domain.Oferta.Estado;
 import espm.qsoftaigovernance.gatewayia.application.AlertasFinOpsUseCase;
+import espm.qsoftaigovernance.governanca.application.ConsultarAlertasFinOpsUseCase;
+import espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
+import espm.qsoftaigovernance.identidade.application.PapelAcesso;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -45,7 +51,8 @@ class JornadaAprendizadoTests {
     private static final String EMPRESA = "C01";
     private static final String USUARIO = "usuario-sintetico";
     private static final String PERFIL = "COLLABORATOR";
-    private static final String TELA = "PAINEL_COLABORADOR";
+    private static final ContextoOferta CONTEXTO_COLABORADOR =
+            new ContextoOferta(Tela.PAINEL_COLABORADOR, null, null);
     private static final Pessoa PESSOA = new Pessoa(EMPRESA, "E01");
     private static final Instant AGORA = Instant.parse("2026-10-21T13:00:00Z");
     private static final Instant INICIO_MES = Instant.parse("2026-10-01T00:00:00Z");
@@ -53,6 +60,8 @@ class JornadaAprendizadoTests {
     private final AprendizadoRepository repositorio = mock(AprendizadoRepository.class);
     private final AlertasFinOpsUseCase alertas = mock(AlertasFinOpsUseCase.class);
     private final ConsultarMetricasMvpUseCase metricas = mock(ConsultarMetricasMvpUseCase.class);
+    private final ConsultarAlertasFinOpsUseCase alertasOrcamento = mock(ConsultarAlertasFinOpsUseCase.class);
+    private PapelAcesso perfil = PapelAcesso.COLLABORATOR;
     private final EscopoEmpresaUseCase escopo = new EscopoEmpresaUseCase() {
         @Override
         public void exigirAcesso(String empresaId) {
@@ -63,6 +72,12 @@ class JornadaAprendizadoTests {
         public ContextoUsoPessoal exigirConsultaUsoPessoal(String empresaId) {
             exigirAcesso(empresaId);
             return new ContextoUsoPessoal(PESSOA.funcionarioId(), "D01");
+        }
+
+        @Override
+        public ContextoAprendizado exigirAprendizado(String empresaId) {
+            exigirAcesso(empresaId);
+            return new ContextoAprendizado(PESSOA.funcionarioId(), perfil);
         }
     };
 
@@ -112,7 +127,7 @@ class JornadaAprendizadoTests {
         when(repositorio.ofertas(PESSOA)).thenReturn(List.of(item));
         var servico = servico(AGORA);
 
-        assertThat(servico.consultar(EMPRESA).ofertas()).isEmpty();
+        assertThat(servico.consultar(EMPRESA, null).ofertas()).isEmpty();
         rejeita(() -> servico.avaliar(EMPRESA, oferta.id(), "tentativa", "Texto sintético."),
                 SUBMISSAO_NAO_PERMITIDA);
         verify(repositorio, never()).registrarTentativa(any(), any());
@@ -206,7 +221,7 @@ class JornadaAprendizadoTests {
             ));
         });
 
-        servico(AGORA).efetivarContexto(EMPRESA, USUARIO, TELA);
+        servico(AGORA).efetivarContexto(EMPRESA, USUARIO, CONTEXTO_COLABORADOR);
 
         var ofertas = ArgumentCaptor.forClass(Oferta.class);
         verify(repositorio, times(2)).inserir(eq(PESSOA), ofertas.capture());
@@ -223,7 +238,7 @@ class JornadaAprendizadoTests {
                 publicacao(licao, Estado.CONCLUIDA, AGORA.minus(2, ChronoUnit.DAYS), UUID.randomUUID())
         ));
 
-        servico(AGORA).efetivarContexto(EMPRESA, USUARIO, TELA);
+        servico(AGORA).efetivarContexto(EMPRESA, USUARIO, CONTEXTO_COLABORADOR);
 
         verify(repositorio, never()).inserir(any(), any());
         verify(repositorio, never()).regras(EMPRESA);
@@ -248,7 +263,7 @@ class JornadaAprendizadoTests {
             ));
         });
 
-        servico(AGORA).efetivarContexto(EMPRESA, USUARIO, TELA);
+        servico(AGORA).efetivarContexto(EMPRESA, USUARIO, CONTEXTO_COLABORADOR);
 
         verify(repositorio, never()).inserir(any(), any());
     }
@@ -287,8 +302,43 @@ class JornadaAprendizadoTests {
         verify(repositorio, never()).registrarUtilidade(any(), eq(4), any());
     }
 
+    @Test
+    void telaPrecisaCorresponderAoPerfilDoTitular() {
+        when(repositorio.catalogo(PERFIL)).thenReturn(List.of());
+        var servico = servico(AGORA);
+
+        assertThat(servico.consultar(EMPRESA, Tela.PAINEL_COLABORADOR).ofertas()).isEmpty();
+        assertThatThrownBy(() -> servico.consultar(EMPRESA, Tela.PAINEL_GESTOR))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+        assertThatThrownBy(() -> servico.consultar(EMPRESA, Tela.PAINEL_ADMIN))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+        assertThatThrownBy(() -> servico.efetivarContexto(EMPRESA, USUARIO, contextoGestor(
+                LocalDate.of(2026, 8, 1), LocalDate.of(2026, 10, 1))))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+        verifyNoInteractions(alertas, metricas, alertasOrcamento);
+    }
+
+    @Test
+    void gestorAceitaJanelaDoPainelEPosteriorAoPeriodoAtualERejeitada() {
+        perfil = PapelAcesso.MANAGER;
+        when(repositorio.catalogo("MANAGER")).thenReturn(List.of());
+        var servico = servico(AGORA);
+
+        var painel = servico.efetivarContexto(EMPRESA, USUARIO, contextoGestor(
+                LocalDate.of(2026, 8, 1), LocalDate.of(2026, 10, 1)));
+        assertThat(painel.ofertas()).isEmpty();
+
+        rejeita(() -> servico.efetivarContexto(EMPRESA, USUARIO, contextoGestor(
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 11, 1))), INVALIDO);
+        verifyNoInteractions(alertas, metricas, alertasOrcamento);
+    }
+
+    private static ContextoOferta contextoGestor(LocalDate from, LocalDate to) {
+        return new ContextoOferta(Tela.PAINEL_GESTOR, from, to);
+    }
+
     private JornadaAprendizadoService servico(Instant agora) {
-        var sinais = new SinaisAprendizado(alertas, metricas);
+        var sinais = new SinaisAprendizado(alertas, metricas, alertasOrcamento);
         return new JornadaAprendizadoService(repositorio, escopo, sinais, Clock.fixed(agora, ZoneOffset.UTC));
     }
 

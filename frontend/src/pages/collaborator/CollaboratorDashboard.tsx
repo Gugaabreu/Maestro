@@ -1,6 +1,7 @@
-import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CalendarRange, CheckCircle2, Download, Info, Layers3, RefreshCw } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, CheckCircle2, Download, Info, Layers3, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
+import { MaestroMicrolearning } from '../../components/learning/MaestroMicrolearning';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getCollaboratorDashboard, type DashboardFilters, type DashboardData, type MetricSnapshot } from '../../services/dashboards';
 import { downloadDashboardCsv } from '../../services/dashboardCsv';
@@ -63,13 +64,20 @@ export function CollaboratorDashboard() {
   if (!user) return null;
 
   return <AppShell user={user}><main className="mx-auto max-w-[1400px] pb-10">
-    <header className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+    <header className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
       <div><p className="text-sm font-semibold text-maestro-teal">Seu espaço pessoal</p><h1 className="mt-1 font-poppins text-3xl font-semibold tracking-tight text-maestro-navy sm:text-4xl">Olá, {firstName}</h1></div>
-      <div className="flex flex-1 items-center justify-end gap-3">{insideRanking && <p role="status" className="max-w-60 rounded-xl bg-white px-4 py-3 text-sm font-medium text-maestro-navy shadow-sm">Você está entre as pessoas do ranking neste período. Parabéns!</p>}<div className="relative flex h-24 w-28 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true"><div className="absolute h-20 w-20 rounded-full bg-[#dce9bd] sm:h-24 sm:w-24"/><img src={insideRanking ? '/mascote-batuta-trophy.png' : '/mascote-batuta-joy.png'} alt="" className="relative z-10 h-28 w-28 -scale-x-100 object-contain sm:h-32 sm:w-32"/></div></div>
+      <div className="flex flex-col items-start gap-2 lg:items-end">
+        {user.company?.id && (
+          <MaestroMicrolearning key={user.company.id + ':' + user.id}
+            tela="PAINEL_COLABORADOR" caminhoCatalogo="/colaborador/aprendizado" />
+        )}
+        {insideRanking && (
+          <p role="status" className="max-w-60 rounded-xl bg-white px-4 py-3 text-sm font-medium text-maestro-navy shadow-sm">
+            Você está entre as pessoas do ranking neste período. Parabéns!
+          </p>
+        )}
+      </div>
     </header>
-    <a href="/colaborador/aprendizado" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#003b37] px-4 py-2 text-sm font-semibold text-white hover:bg-maestro-teal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maestro-navy">
-      <BookOpen size={17} aria-hidden="true" /> Praticar com o Maestro
-    </a>
     <section aria-label="Filtros" className="mt-5 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-xs text-slate-500"><CalendarRange size={16} className="text-maestro-teal" aria-hidden="true"/><span>{dashboard?.currentPeriod.label ?? 'Período selecionado'} · comparação automática com o período anterior</span></div>
     </section>

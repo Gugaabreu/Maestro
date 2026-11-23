@@ -200,6 +200,61 @@ class EscopoEmpresaJwtServiceTests {
     }
 
     @Test
+    void aprendizadoResolveTitularPorPerfil() {
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        when(estrutura.consultarColaborador(EMPRESA, USUARIO)).thenReturn(Optional.of(colaborador(USUARIO, true)));
+        assertThat(service.exigirAprendizado(EMPRESA))
+                .extracting("funcionarioId", "perfil")
+                .containsExactly(USUARIO, PapelAcesso.COLLABORATOR);
+
+        autenticar(EMPRESA, PapelAcesso.TENANT_ADMIN.name());
+        usuarioAtivo(PapelAcesso.TENANT_ADMIN);
+        assertThat(service.exigirAprendizado(EMPRESA))
+                .extracting("funcionarioId", "perfil")
+                .containsExactly(USUARIO, PapelAcesso.TENANT_ADMIN);
+
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.of(gerenteAtivo()));
+        assertThat(service.exigirAprendizado(EMPRESA))
+                .extracting("funcionarioId", "perfil")
+                .containsExactly(USUARIO, PapelAcesso.MANAGER);
+    }
+
+    @Test
+    void aprendizadoNegaPerfilSemVinculoAtivoOuPapelDivergente() {
+        autenticar(EMPRESA, PapelAcesso.PLATFORM_ADMIN.name());
+        usuarioAtivo(PapelAcesso.PLATFORM_ADMIN);
+        assertThatThrownBy(() -> service.exigirAprendizado(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
+        usuarioAtivo(PapelAcesso.COLLABORATOR);
+        when(estrutura.consultarColaborador(EMPRESA, USUARIO)).thenReturn(Optional.of(colaborador(USUARIO, false)));
+        assertThatThrownBy(() -> service.exigirAprendizado(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        when(estrutura.consultarColaborador(EMPRESA, USUARIO)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.exigirAprendizado(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+
+        usuarioAtivo(PapelAcesso.MANAGER);
+        assertThatThrownBy(() -> service.exigirAprendizado(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
+    void aprendizadoNegaGestorSemVinculo() {
+        autenticar(EMPRESA, PapelAcesso.MANAGER.name());
+        usuarioAtivo(PapelAcesso.MANAGER);
+        when(gerencia.consultar(EMPRESA, USUARIO)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.exigirAprendizado(EMPRESA))
+                .isInstanceOf(AcessoEmpresaNegadoException.class);
+    }
+
+    @Test
     void consultaMetricasNegaColaboradorSemVinculoAtivo() {
         autenticar(EMPRESA, PapelAcesso.COLLABORATOR.name());
         usuarioAtivo(PapelAcesso.COLLABORATOR);

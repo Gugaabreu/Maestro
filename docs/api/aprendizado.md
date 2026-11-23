@@ -1,15 +1,28 @@
 # API de aprendizado do Maestro
 
-A jornada individual permite ao colaborador consultar lições publicadas, receber ofertas contextuais ou solicitar uma técnica do catálogo. O percurso registra teoria, conceito, prática e desafio. A avaliação do desafio usa os critérios determinísticos da rubrica curada e devolve quais foram atendidos. [OpenAPI](../../backend/src/main/resources/static/openapi/aprendizado-v1.yaml)
+A jornada individual permite ao titular autenticado consultar lições publicadas do seu perfil, receber ofertas contextuais ou solicitar uma técnica do catálogo. O percurso registra teoria, conceito, prática e desafio. A avaliação do desafio usa os critérios determinísticos da rubrica curada e devolve quais foram atendidos. [OpenAPI](../../backend/src/main/resources/static/openapi/aprendizado-v1.yaml)
+
+## Perfis e telas
+
+O mesmo componente do Maestro atende o painel do colaborador, o painel do gestor e o painel do administrador da empresa. A tela enviada precisa corresponder ao papel do titular:
+
+| Papel | Tela | Catálogo | Contexto |
+| --- | --- | --- | --- |
+| `COLLABORATOR` | `PAINEL_COLABORADOR` | Técnicas do colaborador | Somente `tela` |
+| `MANAGER` | `PAINEL_GESTOR` | Técnicas de gestor | `tela`, `from` e `to` |
+| `TENANT_ADMIN` | `PAINEL_ADMIN` | Técnicas de administrador | Somente `tela` |
+
+`PLATFORM_ADMIN` não acessa a jornada. A tela divergente do papel devolve `403` com `ACESSO_NEGADO`. A tela desconhecida devolve `400` com `APRENDIZADO_INVALIDO`.
 
 ## Operações
 
-O prefixo do backend é `/api/v1/empresas/{empresaId}/aprendizado`. O frontend usa `/api/bff/aprendizado` com os mesmos caminhos abaixo. O BFF aceita somente os métodos e caminhos da tabela, resolve a empresa a partir da sessão e encaminha o Bearer JWT. O backend confere o papel `COLLABORATOR`, a empresa e o vínculo ativo da própria pessoa. Respostas de sucesso usam `Cache-Control: no-store`.
+O prefixo do backend é `/api/v1/empresas/{empresaId}/aprendizado`. O frontend usa `/api/bff/aprendizado` com os mesmos caminhos abaixo. O BFF aceita somente os métodos e caminhos da tabela, resolve a empresa a partir da sessão, valida o contexto de cada painel e encaminha o Bearer JWT. O backend confere o papel do titular, a empresa e o vínculo ativo da própria pessoa. Respostas de sucesso usam `Cache-Control: no-store`.
 
 | Método e caminho | Entrada | Sucesso |
 | --- | --- | --- |
-| `GET /ofertas` | Parâmetro opcional `tela=PAINEL_COLABORADOR` | `200` com `ofertas` e `catalogo` |
-| `POST /ofertas/contextuais` | `{"tela":"PAINEL_COLABORADOR"}` | `200` com `ofertas` e `catalogo` |
+| `GET /ofertas` | Parâmetro opcional `tela` conforme o perfil | `200` com `ofertas` e `catalogo` |
+| `POST /ofertas/contextuais` | `{"tela":"PAINEL_COLABORADOR"}` ou `{"tela":"PAINEL_ADMIN"}` | `200` com `ofertas` e `catalogo` |
+| `POST /ofertas/contextuais` | `{"tela":"PAINEL_GESTOR","from":"2026-08-01","to":"2026-10-01"}` | `200` com `ofertas` e `catalogo` |
 | `POST /ofertas/pedidos` | `{"codigoTecnica":"ML-P02"}` | `200` com o resumo da oferta para a técnica |
 | `GET /ofertas/{ofertaId}` | UUID retornado na lista ou no pedido | `200` com a lição e o progresso |
 | `POST /ofertas/{ofertaId}/passos/{passo}` | `TEORIA`, `CONCEITO`, `PRATICA` ou `DESAFIO` | `204` |
@@ -17,7 +30,13 @@ O prefixo do backend é `/api/v1/empresas/{empresaId}/aprendizado`. O frontend u
 | `POST /ofertas/{ofertaId}/desafio` | Cabeçalho `Idempotency-Key` e corpo `{"texto":"…"}` | `200` com o resultado da avaliação |
 | `POST /ofertas/{ofertaId}/utilidade` | `{"nota":4}`, inteiro de 1 a 5 | `204` |
 
-As consultas são somente leitura. O comando contextual verifica sinais autorizados e as regras de oferta do backend. O pedido explícito escolhe uma técnica publicada para o perfil. Abrir o detalhe permite ler a lição. Registrar o passo `TEORIA` inicia a oferta.
+As consultas são somente leitura. O comando contextual verifica sinais autorizados e as regras de oferta do backend. O pedido explícito escolhe uma técnica publicada para o colaborador. Abrir o detalhe permite ler a lição. Registrar o passo `TEORIA` inicia a oferta.
+
+### Janela do painel de gestor
+
+O painel de gestor exibe um período e envia a mesma janela ao backend. `from` e `to` são o primeiro dia de um mês, `to` é o primeiro dia do mês seguinte ao fim do período, a duração fica entre 1 e 6 meses e o fim não pode estar no futuro. Valores fora dessas regras devolvem `400`. A janela alimenta o gatilho `TELA` do gestor; sem ela, o backend não efetiva ofertas de gestor.
+
+Os gatilhos automáticos por tela são `ML-G01` (`TELA`) no painel de gestor e `ML-I02` (`OCORRENCIA`) no painel do administrador da empresa. O painel do colaborador continua usando `ML-P01` para riscos de segurança elegíveis.
 
 ## Respostas e privacidade
 
@@ -29,7 +48,7 @@ A avaliação devolve `resultado` (`APROVADO` ou `NAO_APROVADO`), `criteriosAten
 
 ## Persistência
 
-O Flyway cria o catálogo e o corpus na V38 e as lições, ofertas, passos, avaliações e notas na V39. A V40 garante uma única versão ativa por código de técnica e uma única oferta aberta por empresa, colaborador, lição e competência mensal em UTC. Ofertas encerradas ficam no histórico, inclusive quando a regra autoriza um novo ciclo no mesmo mês. Ofertas explícitas por pedido têm `rule_id` nulo. A tabela de gatilhos guarda regras de oferta automática. Cada publicação aponta para uma versão da técnica e sua rubrica. Ao publicar uma nova versão da técnica, a carga desativa a versão anterior no catálogo e preserva suas lições e ofertas para leitura e avaliação. `CURADA` identifica a lição revisada. `GERADA` requer modelo, identificador de rastreabilidade e instante de geração.
+O Flyway cria o catálogo e o corpus na V38 e as lições, ofertas, passos, avaliações e notas na V39. A V40 garante uma única versão ativa por código de técnica e uma única oferta aberta por empresa, colaborador, lição e competência mensal em UTC. A V47 ativa os gatilhos globais `ML-G01` (`TELA`) e `ML-I02` (`OCORRENCIA`) dos painéis de gestor e de administrador, sem duplicar regras já existentes. Ofertas encerradas ficam no histórico, inclusive quando a regra autoriza um novo ciclo no mesmo mês. Ofertas explícitas por pedido têm `rule_id` nulo. A tabela de gatilhos guarda regras de oferta automática. Cada publicação aponta para uma versão da técnica e sua rubrica. Ao publicar uma nova versão da técnica, a carga desativa a versão anterior no catálogo e preserva suas lições e ofertas para leitura e avaliação. `CURADA` identifica a lição revisada. `GERADA` requer modelo, identificador de rastreabilidade e instante de geração.
 
 Se a base V39 tiver duas versões ativas do mesmo código, ofertas abertas duplicadas ou regras de gatilho `PEDIDO`, o Flyway interrompe a aplicação da V40. Revise os registros conflitantes antes da migração.
 
@@ -39,7 +58,7 @@ Se a base V39 tiver duas versões ativas do mesmo código, ofertas abertas dupli
 | --- | --- |
 | `400` | `APRENDIZADO_INVALIDO` para dados da operação inválidos |
 | `401` | Bearer ausente ou inválido |
-| `403` | Papel ou empresa fora do escopo. A aplicação usa `ACESSO_NEGADO` para a negativa de escopo |
+| `403` | Papel, tela ou empresa fora do escopo. A aplicação usa `ACESSO_NEGADO` para a negativa de escopo |
 | `404` | `RECURSO_NAO_ENCONTRADO` para recurso indisponível no escopo autenticado, inclusive oferta de outro colaborador |
 | `409` | `SUBMISSAO_NAO_PERMITIDA` quando a ação é incompatível com o estado da oferta |
 | `500` | `ERRO_INTERNO` para falha de gravação inesperada. A transação preserva a tentativa para reenvio. |

@@ -72,6 +72,8 @@ class AprendizadoHttpTests {
     private static final String OUTRA_EMPRESA = "MICRO-B";
     private static final String COLABORADOR = "MICRO-PESSOA";
     private static final String COLEGA = "MICRO-COLEGA";
+    private static final String GESTOR = "MICRO-GESTOR";
+    private static final String ADMIN_EMPRESA = "MICRO-ADMIN";
     private static final String PESSOA_OUTRA_EMPRESA = "MICRO-OUTRA";
     private static final String PEDIDO = "{\"codigoTecnica\":\"ML-P02\"}";
     private static final String MARCADOR = "[EXEMPLO_FICTICIO]";
@@ -95,6 +97,12 @@ class AprendizadoHttpTests {
         cadastrarEmpresa(OUTRA_EMPRESA);
         cadastrarColaborador(EMPRESA, COLABORADOR);
         cadastrarColaborador(EMPRESA, COLEGA);
+        cadastrarColaborador(EMPRESA, GESTOR);
+        cadastrarColaborador(EMPRESA, ADMIN_EMPRESA);
+        jdbc.update("UPDATE auth_users SET access_role = 'MANAGER' WHERE user_id = ?", GESTOR);
+        jdbc.update("UPDATE auth_users SET access_role = 'TENANT_ADMIN' WHERE user_id = ?", ADMIN_EMPRESA);
+        jdbc.update("INSERT INTO department_managers (manager_id, company_id, department_id) VALUES (?, ?, ?)",
+                GESTOR, EMPRESA, departamento(EMPRESA));
         cadastrarColaborador(OUTRA_EMPRESA, PESSOA_OUTRA_EMPRESA);
     }
 
@@ -108,6 +116,7 @@ class AprendizadoHttpTests {
     @AfterTransaction
     void limparIdentidades() {
         jdbc.update("DELETE FROM authentication_login_events WHERE company_id IN (?, ?)", EMPRESA, OUTRA_EMPRESA);
+        jdbc.update("DELETE FROM department_managers WHERE company_id IN (?, ?)", EMPRESA, OUTRA_EMPRESA);
         jdbc.update("DELETE FROM auth_users WHERE company_id IN (?, ?)", EMPRESA, OUTRA_EMPRESA);
         jdbc.update("DELETE FROM employees WHERE company_id IN (?, ?)", EMPRESA, OUTRA_EMPRESA);
         jdbc.update("DELETE FROM job_roles WHERE company_id IN (?, ?)", EMPRESA, OUTRA_EMPRESA);
@@ -217,6 +226,46 @@ class AprendizadoHttpTests {
         assertThat(jdbc.queryForObject("SELECT offer_id FROM learning_offers", UUID.class))
                 .isEqualTo(UUID.fromString(ofertaId));
         assertThat(jdbc.queryForObject("SELECT employee_id FROM learning_offers", String.class)).isEqualTo(COLABORADOR);
+    }
+
+    @Test
+    void telasDeGestorEAdminRespeitamOPerfilDoTitular() throws Exception {
+        var admin = bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN");
+        http.perform(get(base(EMPRESA)).queryParam("tela", "PAINEL_ADMIN").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.catalogo").isEmpty());
+        http.perform(post(base(EMPRESA) + "/contextuais").header("Authorization", admin)
+                        .contentType(APPLICATION_JSON).content("{\"tela\":\"PAINEL_ADMIN\"}"))
+                .andExpect(status().isOk());
+
+        var gestor = bearer(EMPRESA, GESTOR, "MANAGER");
+        http.perform(get(base(EMPRESA)).queryParam("tela", "PAINEL_GESTOR").header("Authorization", gestor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.catalogo").isEmpty());
+        http.perform(post(base(EMPRESA) + "/contextuais").header("Authorization", gestor)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"tela\":\"PAINEL_GESTOR\",\"from\":\"2026-08-01\",\"to\":\"2026-10-01\"}"))
+                .andExpect(status().isOk());
+
+        http.perform(get(base(EMPRESA)).queryParam("tela", "PAINEL_GESTOR").header("Authorization", autorizacao))
+                .andExpect(problemaComTrace(403, "ACESSO_NEGADO"));
+        http.perform(post(base(EMPRESA) + "/contextuais").header("Authorization", autorizacao)
+                        .contentType(APPLICATION_JSON).content("{\"tela\":\"PAINEL_ADMIN\"}"))
+                .andExpect(problemaComTrace(403, "ACESSO_NEGADO"));
+    }
+
+    @Test
+    void contextoDeGestorRejeitaJanelaForaDoContratoAntesDoEscopo() throws Exception {
+        var gestor = bearer(EMPRESA, GESTOR, "MANAGER");
+        for (var corpo : List.of(
+                "{\"tela\":\"PAINEL_GESTOR\"}",
+                "{\"tela\":\"PAINEL_GESTOR\",\"from\":\"2026-08-02\",\"to\":\"2026-10-01\"}",
+                "{\"tela\":\"PAINEL_GESTOR\",\"from\":\"2026-02-01\",\"to\":\"2026-10-01\"}",
+                "{\"tela\":\"PAINEL_GESTOR\",\"from\":\"2026-08-01\",\"to\":\"2026-12-01\"}",
+                "{\"tela\":\"PAINEL_GESTOR\",\"from\":\"2026-08-01\",\"to\":\"2026-10-01\",\"extra\":true}")) {
+            http.perform(post(base(EMPRESA) + "/contextuais").header("Authorization", gestor)
+                            .contentType(APPLICATION_JSON).content(corpo))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM learning_offers", Integer.class)).isZero();
     }
 
     @Test

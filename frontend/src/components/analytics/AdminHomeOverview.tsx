@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronDown, Gauge, ShieldAlert, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
@@ -20,7 +20,7 @@ function value(data: DashboardData, id: string) {
     ? `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(item.valor)}%` : 'Inconclusivo';
 }
 
-export function AdminHomeOverview({ companyId }: { companyId: string }) {
+export function AdminHomeOverview({ companyId, aprendizado }: { companyId: string; aprendizado?: ReactNode }) {
   const referenceMonth = useAnalysisFilters(state => state.referenceMonth);
   const months = useAnalysisFilters(state => state.months);
   const departmentId = useAnalysisFilters(state => state.departmentId);
@@ -62,6 +62,7 @@ export function AdminHomeOverview({ companyId }: { companyId: string }) {
   return <section className="mx-auto max-w-[1120px] pb-10">
     <header><p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-maestro-teal">Visão da empresa</p><h1 className="mt-3 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Seu próximo passo.</h1></header>
 
+    {aprendizado && <div className="mt-4">{aprendizado}</div>}
     <div className="mt-6 grid min-h-40 grid-cols-[76px_1fr] items-center gap-4 rounded-2xl bg-[#dce9bd] p-5 text-maestro-navy sm:grid-cols-[112px_1fr] sm:p-6"><img src="/maestro-mascote.png" alt="" aria-hidden="true" className="h-24 w-[76px] object-contain sm:h-28 sm:w-28"/><div><p className="text-[11px] font-semibold uppercase tracking-widest text-maestro-teal">Tarefas recorrentes</p><h2 className="mt-2 font-poppins text-xl font-semibold tracking-tight">Veja o que sua equipe faz repetidamente com IA.</h2><p className="mt-1 text-sm text-maestro-navy/75">O agente identifica padrões nas chamadas e apresenta oportunidades de padronização para sua avaliação.</p><Link className="mt-4 inline-flex items-center gap-2 rounded-lg bg-maestro-navy px-4 py-2.5 text-xs font-semibold text-white" to="/admin/oportunidades-processos">Ver oportunidades <ArrowRight size={15}/></Link></div></div>
 
     <h2 className="mt-8 font-poppins text-sm font-semibold text-maestro-navy">A empresa em três números</h2><div className="mt-3 rounded-2xl bg-maestro-navy p-5 text-white sm:p-6">{loading ? <p role="status">Carregando indicadores…</p> : failure ? <div role="alert"><p>{failure.message}</p>{failure.retry && <button type="button" onClick={() => void retry()} className="mt-2 underline">Tentar novamente</button>}</div> : dashboard ? <><p className="text-xs text-emerald-100">{dashboard.currentPeriod.label} · {departmentId ? (departmentNames[departmentId] ?? 'departamento selecionado') : 'empresa inteira'}</p>{noUsage ? <p role="status" className="mt-5 text-lg">Sem registros de uso neste período. Escolha outro mês para analisar.</p> : <div className="mt-5 grid gap-6 md:grid-cols-3">{indicators.map((item) => <article key={item.id} data-metric-id={item.id} className="border-b border-white/20 pb-4 last:border-0 last:pb-0 md:border-b-0 md:border-r md:pb-0 md:pr-5 md:last:border-r-0"><h3 className="flex items-center gap-2 text-xs text-emerald-100"><item.icon size={17} className="shrink-0 text-maestro-yellow" aria-hidden="true" />{item.title}</h3><p className="mt-1 font-poppins text-4xl font-semibold tracking-tight">{value(item.id === 'MET-07' ? (companyQuery.dashboard ?? dashboard) : dashboard, item.id)}</p><p className="mt-2 text-xs leading-5 text-emerald-100/80">{item.note}</p></article>)}</div>}</> : null}</div>

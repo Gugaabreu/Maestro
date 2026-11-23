@@ -4,6 +4,7 @@ import { ScopedDashboard } from '../../components/analytics/ScopedDashboard';
 import { AiUsageProfilePanel } from '../../components/analytics/AiUsageProfilePanel';
 import { AdminHomeOverview } from '../../components/analytics/AdminHomeOverview';
 import { AppShell } from '../../components/layout/AppShell';
+import { MaestroMicrolearning } from '../../components/learning/MaestroMicrolearning';
 import { dashboardFailure } from '../../hooks/useDashboardQuery';
 import { ApiError } from '../../services/api';
 import {
@@ -159,7 +160,9 @@ export function AdminDashboard() {
 
   return (
     <AppShell user={user}>
-      <AdminHomeOverview companyId={user.company?.id ?? ''} />
+      <AdminHomeOverview companyId={user.company?.id ?? ''} aprendizado={user.accessRole === 'TENANT_ADMIN' && user.company?.id
+        ? <MaestroMicrolearning key={user.company.id + ':' + user.id} tela="PAINEL_ADMIN" />
+        : undefined} />
     </AppShell>
   );
 }

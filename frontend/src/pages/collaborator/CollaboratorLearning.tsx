@@ -2,13 +2,14 @@ import { ArrowLeft, ArrowRight, BookOpen, Clock3 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppShell } from '../../components/layout/AppShell';
+import { abrirOferta } from '../../components/learning/abrirOferta';
+import { LearningLesson } from '../../components/learning/LearningLesson';
 import { ApiError } from '../../services/api';
 import {
-  consultarLicao, efetivarOfertasContextuais, listarOfertas, pedirLicao, registrarPasso,
+  efetivarOfertasContextuais, listarOfertas, pedirLicao,
   type LicaoAprendizado, type OfertasAprendizado,
 } from '../../services/aprendizado';
 import { useAuthStore } from '../../store/authStore';
-import { LearningLesson } from './LearningLesson';
 
 const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#003b37] px-4 py-2 text-sm font-semibold text-white hover:bg-maestro-teal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maestro-navy disabled:opacity-60';
 const lessonCardClass = 'flex flex-col items-start gap-3 rounded-xl border border-slate-200 p-3';
@@ -30,7 +31,7 @@ export function CollaboratorLearning() {
     setOcupado(true);
     setErro('');
     try {
-      const dados = await (contextual ? efetivarOfertasContextuais(controller.signal) : listarOfertas(controller.signal));
+      const dados = await (contextual ? efetivarOfertasContextuais({ tela: 'PAINEL_COLABORADOR' }, controller.signal) : listarOfertas(controller.signal));
       if (!controller.signal.aborted) setLista(dados);
     } catch {
       if (!controller.signal.aborted) setErro('Não foi possível carregar as lições.');
@@ -55,14 +56,9 @@ export function CollaboratorLearning() {
     try {
       const id = await ofertaId(controller.signal);
       controller.signal.throwIfAborted();
-      const detalhe = await consultarLicao(id, controller.signal);
-      if (detalhe.estado === 'OFERECIDA') {
-        await registrarPasso(id, 'TEORIA', controller.signal);
-        controller.signal.throwIfAborted();
-        setLicao({ ...detalhe, estado: 'INICIADA', passosVistos: ['TEORIA'] });
-      } else if (!controller.signal.aborted) {
-        setLicao(detalhe);
-      }
+      const detalhe = await abrirOferta(id, controller.signal);
+      controller.signal.throwIfAborted();
+      setLicao(detalhe);
     } catch (falha) {
       if (!controller.signal.aborted) {
         setErro(falha instanceof ApiError && falha.status === 409

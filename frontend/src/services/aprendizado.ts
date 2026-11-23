@@ -2,6 +2,10 @@ import { apiRequest } from './api';
 
 const base = '/api/bff/aprendizado/ofertas';
 
+export type ContextoAprendizado =
+  | { tela: 'PAINEL_COLABORADOR' | 'PAINEL_ADMIN'; from?: never; to?: never }
+  | { tela: 'PAINEL_GESTOR'; from: string; to: string };
+
 export type PassoLicao = 'TEORIA' | 'CONCEITO' | 'PRATICA' | 'DESAFIO';
 
 type EstadoOferta = 'OFERECIDA' | 'INICIADA' | 'CONCLUIDA' | 'DISPENSADA' | 'EXPIRADA';
@@ -49,10 +53,10 @@ export function listarOfertas(signal?: AbortSignal) {
   return apiRequest<OfertasAprendizado>(base, { signal, cache: 'no-store' });
 }
 
-export function efetivarOfertasContextuais(signal?: AbortSignal) {
+export function efetivarOfertasContextuais(contexto: ContextoAprendizado, signal?: AbortSignal) {
   return apiRequest<OfertasAprendizado>(base + '/contextuais', {
     method: 'POST',
-    body: JSON.stringify({ tela: 'PAINEL_COLABORADOR' }),
+    body: JSON.stringify(contexto),
     signal,
   });
 }
