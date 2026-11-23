@@ -9,10 +9,32 @@ function count(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-function summary({ contextoId, titulo, chamadas }) {
+function evidence(value) {
+  requireValid(count(value?.registrosConsolidados) && typeof value.ferramentaPredominante === 'string'
+    && typeof value.modeloPredominante === 'string' && typeof value.departamentos === 'string'
+    && ['DISPONIVEL', 'GRUPO_PEQUENO_SUPRIMIDO'].includes(value.pessoas?.estado)
+    && (value.pessoas.quantidade === null || count(value.pessoas.quantidade))
+    && (value.pessoas.estado === 'DISPONIVEL') === Number.isSafeInteger(value.pessoas.quantidade)
+    && typeof value.tokensEntradaMediosPorChamada === 'number' && value.tokensEntradaMediosPorChamada >= 0
+    && typeof value.tokensSaidaMediosPorChamada === 'number' && value.tokensSaidaMediosPorChamada >= 0);
+  return { registrosConsolidados: value.registrosConsolidados, ferramentaPredominante: value.ferramentaPredominante,
+    modeloPredominante: value.modeloPredominante, departamentos: value.departamentos,
+    pessoas: { quantidade: value.pessoas.quantidade, estado: value.pessoas.estado },
+    tokensEntradaMediosPorChamada: value.tokensEntradaMediosPorChamada,
+    tokensSaidaMediosPorChamada: value.tokensSaidaMediosPorChamada };
+}
+
+function cost(value) {
+  requireValid(['DISPONIVEL', 'PRECOS_OU_TOKENS_INCOMPLETOS'].includes(value?.estadoEconomico)
+    && (value.valorUsd === null || (typeof value.valorUsd === 'number' && value.valorUsd >= 0))
+    && (value.estadoEconomico === 'DISPONIVEL') === (typeof value.valorUsd === 'number'));
+  return { valorUsd: value.valorUsd, estadoEconomico: value.estadoEconomico };
+}
+
+function summary({ contextoId, titulo, chamadas, evidencias, custoEstimado }) {
   requireValid(typeof contextoId === 'string' && CONTEXT_ID.test(contextoId)
     && typeof titulo === 'string' && titulo.length > 0 && count(chamadas));
-  return { contextoId, titulo, chamadas };
+  return { contextoId, titulo, chamadas, evidencias: evidence(evidencias), custoEstimado: cost(custoEstimado) };
 }
 
 export function projectRecurrenceOpportunities(body, companyId, period, contextId) {
@@ -48,8 +70,8 @@ export function projectRecurrenceOpportunities(body, companyId, period, contextI
 
   const oportunidade = body.oportunidade;
   const item = summary(oportunidade);
-  const { evidencias, proposta, justificativa, limitacoes } = oportunidade;
-  requireValid(item.contextoId === contextId && count(evidencias?.registrosConsolidados)
+  const { proposta, justificativa, limitacoes } = oportunidade;
+  requireValid(item.contextoId === contextId
     && proposta?.tipo === 'SKILL_CORPORATIVA' && typeof proposta.acao === 'string'
     && typeof justificativa === 'string' && Array.isArray(limitacoes)
     && limitacoes.every((value) => typeof value === 'string'));
@@ -57,7 +79,7 @@ export function projectRecurrenceOpportunities(body, companyId, period, contextI
     ...scope,
     oportunidade: {
       ...item,
-      evidencias: { registrosConsolidados: evidencias.registrosConsolidados },
+      evidencias: item.evidencias, custoEstimado: item.custoEstimado,
       proposta: { tipo: proposta.tipo, acao: proposta.acao },
       justificativa,
       limitacoes,
