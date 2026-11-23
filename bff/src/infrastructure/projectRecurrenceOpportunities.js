@@ -17,8 +17,9 @@ function summary({ contextoId, titulo, chamadas }) {
 
 export function projectRecurrenceOpportunities(body, companyId, period, contextId) {
   requireValid(body?.empresaId === companyId && body.fonte === 'AI_USAGE_LOGS'
-    && typeof body.versaoRegra === 'string' && count(body.minimoChamadas) && body.minimoChamadas > 0);
-  const { periodo, fonte, versaoRegra, minimoChamadas, cobertura } = body;
+    && typeof body.versaoRegra === 'string' && count(body.minimoChamadas) && body.minimoChamadas > 0
+    && (body.origemLimiar === 'PADRAO' || body.origemLimiar === 'CONFIGURADO'));
+  const { periodo, fonte, versaoRegra, minimoChamadas, origemLimiar, cobertura } = body;
   const start = periodo?.inicioInclusivo;
   const end = periodo?.fimExclusivo;
   requireValid(typeof start === 'string' && typeof end === 'string' && start.endsWith('Z') && end.endsWith('Z')
@@ -32,6 +33,7 @@ export function projectRecurrenceOpportunities(body, companyId, period, contextI
     fonte,
     versaoRegra,
     minimoChamadas,
+    origemLimiar,
     cobertura: {
       chamadasElegiveis: cobertura.chamadasElegiveis,
       chamadasContextualizadas: cobertura.chamadasContextualizadas,

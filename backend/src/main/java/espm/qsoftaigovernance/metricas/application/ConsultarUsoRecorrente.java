@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.metricas.application;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -8,7 +9,8 @@ public interface ConsultarUsoRecorrente {
 
     List<Grupo> consultar(String empresaId, LocalDateTime inicioInclusivo, LocalDateTime fimExclusivo);
 
-    record Grupo(String projetoId, String aplicacao, long chamadas, long registros) {
+    record Grupo(String projetoId, String aplicacao, long chamadas, long registros,
+                 BigDecimal custoEstimadoUsd, long registrosSemPreco) {
 
         public boolean possuiContexto() {
             return projetoId != null && aplicacao != null;

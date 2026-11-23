@@ -54,3 +54,46 @@ export function createRankingWeights(metricsApi) {
     return metricsApi.saveRankingWeights({ authorization, weights: body });
   };
 }
+
+export function createRecurrenceSettings(metricsApi) {
+  return async function recurrenceSettings({ method, authorization, body }) {
+    authorizedRequest(authorization);
+    if (method === 'GET') return metricsApi.getRecurrenceSettings({ authorization });
+    if (method !== 'PUT') throw new RankingRequestError('Método não permitido.', 405);
+    const validKeys = ['minimoChamadas', 'custoCriacaoSolucaoUsd', 'reducaoEsperadaPercentual'];
+    if (!body || typeof body !== 'object' || Array.isArray(body)
+      || Object.keys(body).some((key) => !validKeys.includes(key))
+      || !Number.isInteger(body.minimoChamadas) || body.minimoChamadas < 1 || body.minimoChamadas > 100000
+      || !(body.custoCriacaoSolucaoUsd == null || (typeof body.custoCriacaoSolucaoUsd === 'number' && Number.isFinite(body.custoCriacaoSolucaoUsd) && body.custoCriacaoSolucaoUsd >= 0))
+      || !(body.reducaoEsperadaPercentual == null || (typeof body.reducaoEsperadaPercentual === 'number' && Number.isFinite(body.reducaoEsperadaPercentual) && body.reducaoEsperadaPercentual > 0 && body.reducaoEsperadaPercentual <= 100))) {
+      throw new RankingRequestError('Revise o limite e as premissas econômicas informadas.');
+    }
+    return metricsApi.saveRecurrenceSettings({ authorization, settings: body });
+  };
+}
+
+export function createRecurrenceSimulation(metricsApi) {
+  return async function recurrenceSimulation({ method, authorization, searchParams, body }) {
+    authorizedRequest(authorization);
+    if (method !== 'POST') throw new RankingRequestError('Método não permitido.', 405);
+    const period = single(searchParams, 'period');
+    if (searchParams.size !== 1 || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(period ?? '')) {
+      throw new RankingRequestError('Informe um mês de referência válido.');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)
+      || Object.keys(body).some((key) => !['minimoChamadas', 'custoCriacaoSolucaoUsd', 'reducaoEsperadaPercentual'].includes(key))
+      || !Number.isInteger(body.minimoChamadas) || body.minimoChamadas < 1 || body.minimoChamadas > 100000) {
+      throw new RankingRequestError('Informe um limite entre 1 e 1.000.000 de chamadas.');
+    }
+    if (!(body.custoCriacaoSolucaoUsd == null || (typeof body.custoCriacaoSolucaoUsd === 'number'
+      && Number.isFinite(body.custoCriacaoSolucaoUsd) && body.custoCriacaoSolucaoUsd >= 0))
+      || !(body.reducaoEsperadaPercentual == null || (typeof body.reducaoEsperadaPercentual === 'number'
+        && Number.isFinite(body.reducaoEsperadaPercentual) && body.reducaoEsperadaPercentual > 0
+        && body.reducaoEsperadaPercentual <= 100))) {
+      throw new RankingRequestError('Revise as premissas econômicas informadas.');
+    }
+    return metricsApi.simulateRecurrence({ authorization, period, minimoChamadas: body.minimoChamadas,
+      custoCriacaoSolucaoUsd: body.custoCriacaoSolucaoUsd ?? null,
+      reducaoEsperadaPercentual: body.reducaoEsperadaPercentual ?? null });
+  };
+}

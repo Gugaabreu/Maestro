@@ -59,6 +59,11 @@ public interface EscopoEmpresaUseCase {
         throw new AcessoEmpresaNegadoException();
     }
 
+    /** Configurações que mudam o limiar corporativo pertencem ao administrador do tenant. */
+    default String exigirAdministracaoRecorrencia(String empresaId) {
+        throw new AcessoEmpresaNegadoException();
+    }
+
     /** Identidade derivada do JWT para avaliar exclusivamente o próprio registro de uso. */
     default ContextoAvaliacaoUtilidade exigirAvaliacaoUtilidade() {
         throw new AcessoEmpresaNegadoException();

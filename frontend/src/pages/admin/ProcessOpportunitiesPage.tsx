@@ -59,7 +59,7 @@ function Recommendations() {
   const lead = opportunities.reduce<(typeof opportunities)[number] | null>((best, item) => !best || item.chamadas > best.chamadas ? item : best, null);
   return <>
     <header className="mb-6 flex flex-wrap items-end justify-between gap-5">
-      <div><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Análises / Recomendações do agente</p><h1 className="mt-2 font-poppins text-3xl font-semibold text-maestro-navy">Oportunidades de uso de IA</h1><p className="mt-2 text-sm text-slate-600">Veja onde a IA é usada com frequência e o que vale conversar com a equipe.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-maestro-teal">Análises / Recomendações do agente</p><h1 className="mt-2 font-poppins text-3xl font-semibold text-maestro-navy">Oportunidades de uso de IA</h1><p className="mt-2 text-sm text-slate-600">O Maestro aponta grupos de pedidos frequentes para você revisar com a equipe.</p></div>
       <button
         type="button"
         aria-controls="diagnostico-processos"
@@ -73,11 +73,16 @@ function Recommendations() {
     <div id="diagnostico-processos" hidden={!showDiagnostic} className="mb-8">
       {diagnosticView !== 'unopened' && <ProcessOpportunitiesDiagnostic />}
     </div>
-    <p className="mb-5 text-xs text-slate-500">Análise de toda a empresa no mês final selecionado. O filtro de departamento não se aplica a esta análise.</p>
+    <p className="mb-5 text-xs text-slate-500">Análise de toda a empresa no mês final selecionado. O filtro de departamento não se aplica a esta análise.{list && <> Limiar: {number(list.minimoChamadas)} chamadas ({list.origemLimiar === 'CONFIGURADO' ? 'definido pelo administrador' : 'padrão do sistema'}).</>}</p>
+    <section aria-labelledby="agent-how-title" className="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
+      <h2 id="agent-how-title" className="font-semibold text-maestro-navy">Como o agente encontra uma repetição</h2>
+      <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-600">Ele junta os pedidos concluídos pela IA e permitidos pelas regras da empresa quando estão ligados ao mesmo projeto e ao mesmo aplicativo, no mesmo mês. Esse conjunto é um <strong>grupo</strong>. Quando ele chega ao limite configurado, aparece abaixo; clique no grupo para ver os números e a sugestão.</p>
+      <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-600"><strong>Exemplo:</strong> imagine 10 pedidos feitos pelo Copilot, associados ao mesmo projeto no mesmo mês. Se o limite for 10, esse grupo aparece. Isso não confirma que os 10 pedidos eram a mesma tarefa: o Maestro não lê as conversas. Confira com a equipe antes de decidir se vale criar uma solução padrão.</p>
+    </section>
     {loading && <p role="status" className="rounded-2xl bg-white p-8">Carregando oportunidades…</p>}
     {!loading && listError && <State icon={<TriangleAlert />} title="Não conseguimos carregar as oportunidades" description="Tente novamente para consultar este mês." retry={() => setAttempt(value => value + 1)} />}
     {!loading && list?.estado === 'DADOS_INSUFICIENTES' && <State icon={<FileSearch />} title="Nesse mês não encontramos nada" description={`${number(list.cobertura.chamadasContextualizadas)} de ${number(list.cobertura.chamadasElegiveis)} pedidos concluídos dentro das regras têm projeto e aplicativo identificados. A análise precisa de pelo menos ${list.minimoChamadas} pedidos para o mesmo projeto e aplicativo.`} />}
-    {!loading && list?.estado === 'NENHUMA_OPORTUNIDADE' && <State icon={<Sparkles />} title="Nenhuma oportunidade neste mês" description="Nenhum par de projeto e aplicativo atingiu o mínimo de pedidos neste mês. Use o filtro de mês para consultar o histórico." />}
+    {!loading && list?.estado === 'NENHUMA_OPORTUNIDADE' && <State icon={<Sparkles />} title="Nenhum grupo chegou ao limite neste mês" description="Os pedidos foram separados por projeto e aplicativo, mas nenhum grupo alcançou o número mínimo configurado. Escolha outro mês para consultar o histórico." />}
     {!loading && lead && list && <>
       <section className="grid gap-6 overflow-hidden rounded-3xl bg-[#003b37] p-7 text-white lg:grid-cols-[1fr_270px]" aria-label="Síntese das oportunidades">
         <div><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#dce9bd]"><Sparkles size={15} /> Síntese do agente Maestro</p><h2 className="mt-6 font-poppins text-3xl font-semibold">{opportunities.length} {opportunities.length === 1 ? 'contexto recorrente' : 'contextos recorrentes'} neste mês</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#d1e4df]">O histórico agrupa pedidos concluídos dentro das regras por projeto e aplicativo. Confira com a equipe quais tarefas foram feitas e se há algo a melhorar.</p><a href="#oportunidades" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[#dce9bd] px-5 py-3 text-sm font-semibold text-maestro-navy">Examinar oportunidades <ArrowRight size={16} /></a></div>

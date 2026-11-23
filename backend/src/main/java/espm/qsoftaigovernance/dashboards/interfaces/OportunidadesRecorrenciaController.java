@@ -14,11 +14,18 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.YearMonth;
+import java.math.BigDecimal;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 
 @RestController
 @RequestMapping("/api/v1/empresas/{empresaId}/oportunidades-recorrencia")
@@ -35,6 +42,15 @@ public class OportunidadesRecorrenciaController {
                                         @RequestParam MultiValueMap<String, String> parametros) {
         var mes = validarConsulta(empresaId, parametros);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(consulta.listar(empresaId, mes));
+    }
+
+    @PostMapping("/simulacao")
+    public ResponseEntity<ConsultarOportunidadesRecorrencia.Simulacao> simular(@PathVariable String empresaId,
+            @RequestParam MultiValueMap<String, String> parametros, @Valid @RequestBody PedidoSimulacao pedido) {
+        var mes = validarConsulta(empresaId, parametros);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(consulta.simular(empresaId, mes, pedido.minimoChamadas(),
+                        pedido.custoCriacaoSolucaoUsd(), pedido.reducaoEsperadaPercentual()));
     }
 
     @GetMapping("/{contextoId}")
@@ -97,4 +113,9 @@ public class OportunidadesRecorrenciaController {
         return PerfisIaController.problema(HttpStatus.SERVICE_UNAVAILABLE, "ERRO_INTERNO",
                 "Não foi possível concluir a operação.");
     }
+
+    public record PedidoSimulacao(@NotNull @Min(1) @Max(100_000) Integer minimoChamadas,
+                                  @jakarta.validation.constraints.DecimalMin("0.00") BigDecimal custoCriacaoSolucaoUsd,
+                                  @jakarta.validation.constraints.DecimalMin("0.01")
+                                  @jakarta.validation.constraints.DecimalMax("100.00") BigDecimal reducaoEsperadaPercentual) {}
 }
