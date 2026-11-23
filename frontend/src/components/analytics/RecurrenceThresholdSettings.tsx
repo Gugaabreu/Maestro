@@ -12,8 +12,8 @@ import { useAnalysisFilters } from '../../store/analysisFilters';
 
 const LIMIAR_MINIMO = 1;
 const LIMIAR_MAXIMO = 100000;
-const REDUCAO_MINIMA = 0.01;
-const REDUCAO_MAXIMA = 100;
+const REDUCAO_MINIMA = 1;
+const REDUCAO_MAXIMA = 99;
 
 const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const dolar = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -68,12 +68,12 @@ export function RecurrenceThresholdSettings() {
     if (!Number.isInteger(limiarNumero) || limiarNumero < LIMIAR_MINIMO || limiarNumero > LIMIAR_MAXIMO) {
       return `O limiar deve ser um número inteiro de ${inteiro.format(LIMIAR_MINIMO)} a ${inteiro.format(LIMIAR_MAXIMO)} pedidos.`;
     }
-    if (custoNumero !== null && (Number.isNaN(custoNumero) || custoNumero < 0)) {
-      return 'O custo de criação da solução não pode ser negativo, ou pode ficar em branco.';
+    if (custoNumero !== null && (Number.isNaN(custoNumero) || custoNumero <= 0)) {
+      return 'O custo de criação da solução deve ser maior que zero, ou pode ficar em branco.';
     }
     if (reducaoNumero !== null
-      && (Number.isNaN(reducaoNumero) || reducaoNumero < REDUCAO_MINIMA || reducaoNumero > REDUCAO_MAXIMA)) {
-      return `A redução esperada deve estar entre ${REDUCAO_MINIMA.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}% e ${REDUCAO_MAXIMA}%, ou ficar em branco.`;
+      && (!Number.isInteger(reducaoNumero) || reducaoNumero < REDUCAO_MINIMA || reducaoNumero > REDUCAO_MAXIMA)) {
+      return `A redução esperada deve ser um número inteiro de ${REDUCAO_MINIMA}% a ${REDUCAO_MAXIMA}%, ou ficar em branco.`;
     }
     return '';
   }, [limiarNumero, custoNumero, reducaoNumero]);
@@ -174,14 +174,14 @@ export function RecurrenceThresholdSettings() {
               className="mt-5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 font-normal" />
           </label>
           <label className="rounded-xl bg-[#f2f2f1] p-5 text-sm font-semibold text-maestro-navy">Custo de criar a solução (US$)
-            <span className="mt-2 block text-xs font-normal text-slate-500">Premissa da sua equipe. Pode ser zero ou ficar em branco.</span>
+            <span className="mt-2 block text-xs font-normal text-slate-500">Premissa da sua equipe. Pode ficar em branco.</span>
             <input type="number" inputMode="decimal" min={0} step="0.01" value={custo}
               onChange={(evento) => setCusto(evento.target.value)} disabled={salvando || falhaNaCarga}
               className="mt-5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 font-normal" />
           </label>
           <label className="rounded-xl bg-[#f2f2f1] p-5 text-sm font-semibold text-maestro-navy">Redução esperada por pedido (%)
-            <span className="mt-2 block text-xs font-normal text-slate-500">De 0,01% a 100%. Pode ficar em branco.</span>
-            <input type="number" inputMode="decimal" min={REDUCAO_MINIMA} max={REDUCAO_MAXIMA} step="0.01" value={reducao}
+            <span className="mt-2 block text-xs font-normal text-slate-500">De 1% a 99%. Pode ficar em branco.</span>
+            <input type="number" inputMode="numeric" min={REDUCAO_MINIMA} max={REDUCAO_MAXIMA} step={1} value={reducao}
               onChange={(evento) => setReducao(evento.target.value)} disabled={salvando || falhaNaCarga}
               className="mt-5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 font-normal" />
           </label>

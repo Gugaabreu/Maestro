@@ -89,22 +89,26 @@ it('bloqueia o salvamento e nao simula quando o limiar esta fora da faixa', asyn
   expect(ranking.simulateRecurrence).not.toHaveBeenCalled();
 });
 
-it('recusa reducao esperada fora da faixa e aceita os limites do contrato', async () => {
+it('recusa custo zero e redução fora da faixa ou fracionária', async () => {
   render(<RecurrenceThresholdSettings />);
   await screen.findByText('10 pedidos');
 
   fireEvent.change(screen.getByLabelText(/Redução esperada por pedido/), { target: { value: '0' } });
-  expect(await screen.findByText(/A redução esperada deve estar entre 0,01% e 100%/)).toBeInTheDocument();
+  expect(await screen.findByText(/A redução esperada deve ser um número inteiro de 1% a 99%/)).toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText(/Redução esperada por pedido/), { target: { value: '100' } });
-  await waitFor(() => expect(screen.queryByText(/A redução esperada deve ser/)).not.toBeInTheDocument());
-  expect(screen.getByRole('button', { name: /Salvar configuração/ })).toBeEnabled();
+  expect(await screen.findByText(/A redução esperada deve ser um número inteiro de 1% a 99%/)).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText(/Redução esperada por pedido/), { target: { value: '1.5' } });
+  expect(await screen.findByText(/A redução esperada deve ser um número inteiro de 1% a 99%/)).toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText(/Custo de criar a solução/), { target: { value: '0' } });
-  expect(screen.getByRole('button', { name: /Salvar configuração/ })).toBeEnabled();
+  expect(await screen.findByText(/O custo de criação da solução deve ser maior que zero/)).toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText(/Redução esperada por pedido/), { target: { value: '' } });
-  await waitFor(() => expect(screen.queryByText(/A redução esperada deve estar entre/)).not.toBeInTheDocument());
+  fireEvent.change(screen.getByLabelText(/Custo de criar a solução/), { target: { value: '1' } });
+  await waitFor(() => expect(screen.queryByText(/O custo de criação da solução deve ser maior que zero/)).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: /Salvar configuração/ })).toBeEnabled();
 });
 
 it('salva o limiar digitado e avisa que as recomendacoes passam a usar o novo valor', async () => {

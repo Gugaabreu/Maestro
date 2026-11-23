@@ -29,7 +29,7 @@ selecionado nas análises e não grava nenhuma mudança.
 - `RecurrenceThresholdSettings.test.tsx`: sete cenários de carregamento, erro, validação, simulação e gravação.
 - `e2e/sui398-limiar.spec.ts`: altera o limiar da C01 em julho/2026, verifica a lista de oportunidades e restaura o padrão com Bearer da sessão.
 - A simulação não calcula a fórmula no navegador; usa o contrato do backend.
-- Em 23/11/2026, o `PUT` da configuração foi executado no ambiente local com o administrador real da C01, limiar `10` e premissas econômicas ausentes. A resposta foi `200`, retornou as premissas como ausentes e o estado anterior foi restaurado após a verificação.
+- Em 23/11/2026, o `PUT` da configuração foi executado no ambiente local com o administrador real da C01, limiar `25` e premissas econômicas ausentes. A resposta foi `200`; o `GET` subsequente retornou `minimoChamadas: 25`, `configurado: true` e as duas premissas como ausentes, confirmando a persistência do limiar nesse caminho.
 
 ## Aceite humano
 
