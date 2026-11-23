@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, BookOpen, Clock3 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../layout/AppShell';
 import { abrirOferta } from './abrirOferta';
 import { LearningLesson } from './LearningLesson';
@@ -15,6 +15,7 @@ type LearningCatalogProps = { contexto: ContextoAprendizado; returnTo: string; t
 
 export function LearningCatalog({ contexto, returnTo, title, description }: LearningCatalogProps) {
   const user = useAuthStore(state => state.user);
+  const [search, setSearch] = useSearchParams();
   const context = useMemo<ContextoAprendizado>(() => contexto, [contexto]);
   const [lista, setLista] = useState<OfertasAprendizado>();
   const [licao, setLicao] = useState<LicaoAprendizado>();
@@ -23,6 +24,7 @@ export function LearningCatalog({ contexto, returnTo, title, description }: Lear
   const [aviso, setAviso] = useState('');
   const titulo = useRef<HTMLHeadingElement>(null);
   const requisicao = useRef<AbortController | null>(null);
+  const deepLinkHandled = useRef(false);
 
   const carregar = useCallback(async (contextual: boolean) => {
     requisicao.current?.abort();
@@ -40,6 +42,17 @@ export function LearningCatalog({ contexto, returnTo, title, description }: Lear
   }, [context]);
 
   useEffect(() => { titulo.current?.focus(); void carregar(true); return () => requisicao.current?.abort(); }, [carregar]);
+
+  useEffect(() => {
+    const codigo = search.get('licao');
+    if (!codigo || !lista || deepLinkHandled.current || licao || ocupado) return;
+    const disponivel = lista.catalogo.some(item => item.codigoTecnica === codigo);
+    if (!disponivel) return;
+    deepLinkHandled.current = true;
+    const existente = lista.ofertas.find(item => item.codigoTecnica === codigo && item.estado !== 'DISPENSADA');
+    void abrirLicao(async signal => existente?.ofertaId ?? (await pedirLicao(codigo, signal)).ofertaId);
+    setSearch(previous => { const next = new URLSearchParams(previous); next.delete('licao'); return next; }, { replace: true });
+  }, [lista, search, licao, ocupado, setSearch]);
 
   async function abrirLicao(ofertaId: (signal: AbortSignal) => Promise<string>) {
     requisicao.current?.abort();
