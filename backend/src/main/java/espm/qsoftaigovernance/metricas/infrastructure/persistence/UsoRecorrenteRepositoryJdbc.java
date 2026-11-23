@@ -13,7 +13,7 @@ import java.util.List;
 public class UsoRecorrenteRepositoryJdbc implements ConsultarUsoRecorrente {
 
     private static final String CONSULTA = """
-            SELECT u.project_id, LOWER(BTRIM(REPLACE(u.application, CHAR(9), ' '))) AS application, SUM(u.request_count) AS chamadas, COUNT(*) AS registros,
+            SELECT u.project_id, LOWER(BTRIM(REPLACE(u.application, CHR(9), ' '))) AS application, SUM(u.request_count) AS chamadas, COUNT(*) AS registros,
                    CASE WHEN demo.company_id IS NOT NULL AND LEFT(p.project_name, 12) = 'DEMO-SUI399:'
                         THEN BTRIM(SUBSTRING(p.project_name FROM 13)) ELSE NULL END AS rotulo_demonstracao,
                    (ARRAY_AGG(t.tool_name ORDER BY u.request_count DESC, t.tool_name, m.model_name))[1] AS ferramenta_predominante,
@@ -42,7 +42,7 @@ public class UsoRecorrenteRepositoryJdbc implements ConsultarUsoRecorrente {
               AND u.request_count > 0
               AND %s
               AND (%s) = 'PERMITIDO'
-            GROUP BY u.project_id, LOWER(BTRIM(REPLACE(u.application, CHAR(9), ' '))), p.project_name, demo.company_id
+            GROUP BY u.project_id, LOWER(BTRIM(REPLACE(u.application, CHR(9), ' '))), p.project_name, demo.company_id
             """.formatted(RegrasMetricasUsoSql.STATUS_SUCESSO, RegrasMetricasUsoSql.REGRA_POLITICA);
 
     private final JdbcClient jdbc;
