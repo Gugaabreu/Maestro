@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AiRecommendationsPanel } from '../../components/analytics/AiRecommendationsPanel';
+import { ProfileLearningGuide } from '../../components/analytics/ProfileLearningGuide';
 import { AppShell } from '../../components/layout/AppShell';
 import { getAiUsageProfile, isAxesProfile, type AiUsageInference } from '../../services/aiProfiles';
 import { getCollaboratorHourlyTokens } from '../../services/collaboratorHourlyTokens';
@@ -191,9 +191,7 @@ function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: stri
           ? <ProfileStage firstName={firstName} profile={profile} instrument={instrument} hours={data.hours}
             lastDay={lastDayOf(data)} tools={data.tools ? summarizeTools(data.tools) : null} />
           : <TuningStage firstName={firstName} reason={unavailableReason(companyId, data)} />}
-        {companyId === 'C01' && !data.profileFailed && <div className="maestro-recommendations">
-          <AiRecommendationsPanel key={key} mode="collaborator" companyId={companyId} month={data.month} tone="dark" />
-        </div>}
+        {!data.profileFailed && <ProfileLearningGuide key={key} companyId={companyId} month={data.month} />}
         <WindowIndicators data={data} />
         <details className="dossier-disclosure">
           <summary>Entender esta classificação</summary>

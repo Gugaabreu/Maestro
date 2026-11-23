@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.modulith.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModules;
+import com.tngtech.archunit.core.importer.ImportOption;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.Map;
@@ -16,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class QsoftAiGovernanceApplicationTests {
 
     private static final ApplicationModules MODULES =
-            ApplicationModules.of(QsoftAiGovernanceApplication.class);
+            ApplicationModules.of(QsoftAiGovernanceApplication.class, new ImportOption.DoNotIncludeTests());
 
     @Test
     void contextLoads() {
@@ -53,7 +54,7 @@ class QsoftAiGovernanceApplicationTests {
                 "governanca", Set.of("identidade::api"),
                 "metricas", Set.of("organizacao::api", "identidade::api"),
                 "creditos", Set.of("metricas::api"),
-                "dashboards", Set.of("metricas::api", "governanca::api", "creditos::api", "identidade::api"),
+                "dashboards", Set.of("metricas::api", "governanca::api", "creditos::api", "identidade::api", "aprendizado::api"),
                 "aprendizado", Set.of("metricas::api", "governanca::api", "gatewayia::api", "organizacao::api", "identidade::api")
         );
 

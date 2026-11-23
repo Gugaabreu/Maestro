@@ -53,7 +53,11 @@ it('alinha os dados ao mês publicado e mostra o palco de afinação quando falt
           : eixos('BL', 'pedidos mais curtos; uso concentrado em menos dias', 505, 21),
       };
     }
-    if (url.pathname.endsWith('/ai-recommendations')) return { period, estado_ml: 'SEM_ACAO_ELEGIVEL', acoes: [] };
+    if (url.pathname.endsWith('/perfil-uso/guia')) return {
+      period, profile_status: 'PUBLICADO', profile_id: 'BL', profile_name: 'pedidos mais curtos; uso concentrado em menos dias',
+      model_version: 'sui376-eixos-2.0.0',
+      previous_profile_id: null, comparison_status: 'SEM_COMPARACAO', suggestions: [],
+    };
     if (url.pathname.endsWith('/metricas/meu-uso')) {
       return { metricas: [{ metricId: 'MET-04', status: 'CONCLUSIVO', valor: 96.1, cobertura: { completa: true } }] };
     }
@@ -89,7 +93,7 @@ it('alinha os dados ao mês publicado e mostra o palco de afinação quando falt
     expect.anything(),
   );
   await waitFor(() => expect(request).toHaveBeenCalledWith(
-    '/api/bff/dashboards/collaborator/ai-recommendations?period=2026-06-01',
+    '/api/v1/empresas/C01/perfil-uso/guia?period=2026-06-01',
     expect.anything(),
   ));
 });
@@ -101,7 +105,11 @@ it('apresenta o instrumento, os dois eixos, o ritmo, a orquestra e os vizinhos d
     if (url.pathname.endsWith('/ai-profiles')) {
       return { period, resultado: eixos('BR', 'pedidos mais curtos; uso distribuído em mais dias', 470, 63, { tokens: 600, days: 40 }) };
     }
-    if (url.pathname.endsWith('/ai-recommendations')) return { period, estado_ml: 'SEM_ACAO_ELEGIVEL', acoes: [] };
+    if (url.pathname.endsWith('/perfil-uso/guia')) return {
+      period, profile_status: 'PUBLICADO', profile_id: 'BR', profile_name: 'pedidos mais curtos; uso distribuído em mais dias',
+      model_version: 'sui376-eixos-2.0.0',
+      previous_profile_id: 'BL', comparison_status: 'PERFIL_ALTERADO', suggestions: [],
+    };
     if (url.pathname.endsWith('/metricas/meu-uso')) return { metricas: [] };
     if (url.pathname.endsWith('/api/v1/me')) return { nomeCompleto: 'Colaborador de teste', empresaId: 'C01', empresaNome: 'Empresa teste' };
     if (url.pathname.endsWith('/meu-uso/ferramentas-modelos')) {
