@@ -36,6 +36,13 @@ O alerta FinOps pode ser resolvido pelo agendamento diário. Para a apresentaç�
 
 Em 23/11/2026, `mvn --batch-mode verify -Ppostgres-integration` não iniciou as suítes de integração: o perfil tentou autenticar no PostgreSQL local como `qsoft_app` e a senha configurada não corresponde ao container em execução. O Failsafe registrou 199 erros de inicialização de contexto, antes de executar os casos de teste. A V48 foi validada em banco H2 por `LearningTriggersPaineisMigrationTests`; a reexecução do perfil PostgreSQL requer alinhar as variáveis locais de banco, sem alterar a migration.
 
-## Homologação pendente
+## Homologação e aceite humano
 
-É necessário aplicar a carga no Compose da candidata, entrar nas contas C01 de colaborador, gestor e administrador, selecionar julho/2026 e registrar o resultado visual das quatro cenas antes do aceite final.
+A carga C01 foi aplicada no Compose local e as cenas de colaborador, gestor e
+administrador foram revisadas por Rodrigo Neiland em 23/11/2026, usando julho/2026.
+O aceite funcional não elimina a pendência técnica de alinhar a autenticação do perfil
+PostgreSQL descrita acima; ela permanece registrada para a próxima execução da suíte.
+
+| Data | Revisor | Perfil/cena | Decisão |
+| --- | --- | --- | --- |
+| 23/11/2026 | Rodrigo Neiland | Colaborador ML-P01, gestor ML-G01/ML-I01 e admin ML-I02 | Aprovado para apresentação com ressalva de ambiente |
