@@ -8,6 +8,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Login } from '../pages/Login';
 import { Profile } from '../pages/Profile';
 import { AdminDashboard } from '../pages/admin/AdminDashboard';
+import { AdminLearning } from '../pages/admin/AdminLearning';
 import { JobRolesPage } from '../pages/admin/JobRolesPage';
 import { RankingWeightsPage } from '../pages/admin/RankingWeightsPage';
 import { AdminMetricsPage } from '../pages/admin/AdminMetricsPage';
@@ -22,6 +23,7 @@ import { CollaboratorLearning } from '../pages/collaborator/CollaboratorLearning
 import { CollaboratorUsageDetails } from '../pages/collaborator/CollaboratorUsageDetails';
 import { CollaboratorUsageProfile } from '../pages/collaborator/CollaboratorUsageProfile';
 import { ManagerDashboard } from '../pages/manager/ManagerDashboard';
+import { ManagerLearning } from '../pages/manager/ManagerLearning';
 import { ManagerUsageDetails } from '../pages/manager/ManagerUsageDetails';
 import { ManagerMyUsage } from '../pages/manager/ManagerMyUsage';
 import { useAuthStore } from '../store/authStore';
@@ -48,6 +50,7 @@ export function AppRoutes() {
         element={<RoleRoute allowedRoles={['ADMIN']}><AdminDashboard /></RoleRoute>}
       />
       <Route path="/admin/metricas" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><AdminMetricsPage /></RoleRoute>} />
+      <Route path="/admin/aprendizado" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><AdminLearning /></RoleRoute>} />
       <Route path="/admin/dashboard" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><AdminAnalyticsDashboard /></RoleRoute>} />
       <Route path="/admin/oportunidades-processos" element={<RoleRoute allowedRoles={['ADMIN']} allowedAccessRoles={['TENANT_ADMIN']}><ProcessOpportunitiesPage /></RoleRoute>} />
       <Route
@@ -70,6 +73,7 @@ export function AppRoutes() {
         path="/gestor/dashboard"
         element={<RoleRoute allowedRoles={['MANAGER']}><ManagerDashboard /></RoleRoute>}
       />
+      <Route path="/gestor/aprendizado" element={<RoleRoute allowedRoles={['MANAGER']}><ManagerLearning /></RoleRoute>} />
         <Route
           path="/gestor/detalhes-de-uso"
           element={<RoleRoute allowedRoles={['MANAGER']}><ManagerUsageDetails /></RoleRoute>}
