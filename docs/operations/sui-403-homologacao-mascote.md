@@ -44,6 +44,12 @@ A validação de 22/11/2026 foi estendida para as jornadas de gestor e administr
 
 Em um ambiente isolado com a exportação aplicada e as contas sintéticas já provisionadas, use o comando `npm run test:e2e:aprendizado` em `frontend` com as [variáveis da homologação existente](sui-392-homologacao-microlearning.md). Use `SUI403_EXPECTED_LESSON_ORIGIN=GERADA` para conferir a procedência na tela e `SUI403_DISMISS_TEST_EMAIL` para incluir a dispensa com uma conta separada provisionada com a mesma senha de teste. Mantenha as credenciais na sessão local. O [roteiro padrão da SUI-392](sui-392-homologacao-microlearning.md) continua utilizável com a própria lição curada de teste.
 
-## Pendências do card
+## Aceite humano
 
-As jornadas de gestor e administrador têm contrato, gatilhos e cobertura automatizada nesta candidata. Falta apenas a sessão visual com UX para registrar posição, contraste, texto do balão e percurso por teclado nos três painéis, conforme a T7 do plano.
+A sessão visual de UX foi revisada por Rodrigo Neiland em 23/11/2026 no ambiente
+local de demonstração. Foram conferidos posição, contraste, texto do balão e
+percurso por teclado nas jornadas de colaborador, gestor e administrador.
+
+| Data | Revisor | Perfil/cena | Decisão |
+| --- | --- | --- | --- |
+| 23/11/2026 | Rodrigo Neiland | Mascote nos painéis de colaborador, gestor e admin da empresa | Aprovado para apresentação |
