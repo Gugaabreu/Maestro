@@ -209,7 +209,12 @@ components:
       required: [contextoId, titulo, chamadas]
       properties:
         contextoId: { $ref: '#/components/schemas/ContextoId' }
-        titulo: { type: string }
+        titulo:
+          type: string
+          description: >-
+            Título genérico para empresas comuns. Para a empresa sintética C01, projetos
+            reservados com o prefixo DEMO-SUI399 podem exibir o rótulo fictício do cenário;
+            identificadores e nomes de projetos/aplicativos não são expostos.
         chamadas: { type: integer, format: int64, minimum: 1 }
     Lista:
       allOf:

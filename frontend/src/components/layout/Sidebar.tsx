@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { listDepartments, type DepartmentRecord } from '../../services/departments';
-import { lastCompleteMonth, useAnalysisFilters } from '../../store/analysisFilters';
+import { currentMonth, lastCompleteMonth, useAnalysisFilters } from '../../store/analysisFilters';
 import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import { useManagerFilters, type ManagerMonths } from '../../store/managerFilters';
 import type { NavigationItem } from './navigation';
@@ -134,7 +134,7 @@ function AnalysisFilterControls({ companyId }: { companyId: string }) {
   return <div className="max-h-[48vh] shrink-0 overflow-y-auto border-t border-white/10 px-5 py-4 text-white">
     <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-[#dce9bd]">Filtros das análises</p>
     <div className="grid gap-3">
-      <label className="text-xs text-white/70">Até o mês<input aria-label="Até o mês das análises" type="month" max={lastCompleteMonth} value={referenceMonth} onChange={event => { if (event.target.value) setReferenceMonth(event.target.value); }} className={field}/></label>
+      <label className="text-xs text-white/70">Até o mês<input aria-label="Até o mês das análises" type="month" max={currentMonth} value={referenceMonth} onChange={event => { if (event.target.value && event.target.value <= currentMonth) setReferenceMonth(event.target.value); }} className={field}/><span className="mt-1 block text-[11px] leading-4 text-white/60">No mês atual, os dados vão até hoje.</span></label>
       <label className="text-xs text-white/70">Período<select aria-label="Período das análises" value={months} onChange={event => setMonths(Number(event.target.value))} className={field}><option className="text-maestro-navy" value={1}>1 mês</option><option className="text-maestro-navy" value={2}>2 meses</option><option className="text-maestro-navy" value={3}>3 meses</option><option className="text-maestro-navy" value={6}>6 meses</option></select></label>
       <label className="text-xs text-white/70">Departamento<select aria-label="Departamento das análises" value={departmentId} onChange={event => setDepartmentId(event.target.value)} className={field}><option className="text-maestro-navy" value="">Toda a empresa</option>{departments.map(item => <option className="text-maestro-navy" key={item.id} value={item.id}>{item.nome}</option>)}</select></label>
     </div>{error && <p className="mt-2 text-xs text-amber-200">Não foi possível carregar os departamentos.</p>}
