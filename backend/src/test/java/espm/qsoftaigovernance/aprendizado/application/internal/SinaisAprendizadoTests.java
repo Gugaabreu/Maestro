@@ -12,7 +12,11 @@ import espm.qsoftaigovernance.governanca.application.ConsultarAlertasFinOpsUseCa
 import espm.qsoftaigovernance.governanca.application.PaginaAlertasFinOps;
 import espm.qsoftaigovernance.metricas.application.ConsultaMetricasSeguranca;
 import espm.qsoftaigovernance.metricas.application.ConsultarMetricasMvpUseCase;
+import espm.qsoftaigovernance.metricas.application.ConsultaRanking;
+import espm.qsoftaigovernance.metricas.application.PesosRanking;
+import espm.qsoftaigovernance.metricas.application.RankingMetricasUseCase;
 import espm.qsoftaigovernance.metricas.application.ResultadoMetricasMvp;
+import espm.qsoftaigovernance.metricas.application.ResultadoRanking;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -54,7 +58,8 @@ class SinaisAprendizadoTests {
     private final AlertasFinOpsUseCase alertas = mock(AlertasFinOpsUseCase.class);
     private final ConsultarMetricasMvpUseCase metricas = mock(ConsultarMetricasMvpUseCase.class);
     private final ConsultarAlertasFinOpsUseCase alertasOrcamento = mock(ConsultarAlertasFinOpsUseCase.class);
-    private final SinaisAprendizado sinais = new SinaisAprendizado(alertas, metricas, alertasOrcamento);
+    private final RankingMetricasUseCase ranking = mock(RankingMetricasUseCase.class);
+    private final SinaisAprendizado sinais = new SinaisAprendizado(alertas, metricas, alertasOrcamento, ranking);
 
     @Test
     void ocorrenciaConsideraSomenteOUsuarioEJanelaDefinidos() {
@@ -153,6 +158,30 @@ class SinaisAprendizadoTests {
         assertThat(sinais.dispara(regraTela, licao("ML-G02"), "C01", "pessoa-a", INICIO, AGORA, GESTOR)).isFalse();
         assertThat(sinais.dispara(regraOcorrencia, licao("ML-I02"), "C01", "pessoa-a", INICIO, AGORA, GESTOR)).isFalse();
         assertThat(sinais.dispara(regraIndicador, licao("ML-P03"), "C01", "pessoa-a", INICIO, AGORA, GESTOR)).isFalse();
+        verifyNoInteractions(metricas, alertas, alertasOrcamento, ranking);
+    }
+
+    @Test
+    void insightDeRankingExigeAoMenosUmColaboradorElegivelNoDepartamentoDoGestor() {
+        var regra = new Regra(UUID.randomUUID(), TECNICA, "TELA", true, 1, null, List.of());
+        var consulta = new ConsultaRanking(GESTOR.from().atStartOfDay(), GESTOR.to().atStartOfDay(), null);
+        when(ranking.consultarRanking("C01", consulta)).thenReturn(rankingCom(ResultadoRanking.EstadoDados.ELEGIVEL));
+
+        assertThat(sinais.dispara(regra, licao("ML-I01"), "C01", "gestor", INICIO, AGORA, GESTOR)).isTrue();
+        verify(ranking).consultarRanking("C01", consulta);
+        verifyNoInteractions(metricas, alertas, alertasOrcamento);
+    }
+
+    @Test
+    void insightDeRankingNaoDisparaSemDadosElegiveisOuForaDoPainelDoGestor() {
+        var regra = new Regra(UUID.randomUUID(), TECNICA, "TELA", true, 1, null, List.of());
+        var consulta = new ConsultaRanking(GESTOR.from().atStartOfDay(), GESTOR.to().atStartOfDay(), null);
+        when(ranking.consultarRanking("C01", consulta)).thenReturn(
+                rankingCom(ResultadoRanking.EstadoDados.INELEGIVEL_DADOS_INSUFICIENTES));
+
+        assertThat(sinais.dispara(regra, licao("ML-I01"), "C01", "gestor", INICIO, AGORA, GESTOR)).isFalse();
+        assertThat(sinais.dispara(regra, licao("ML-I01"), "C01", "admin", INICIO, AGORA, ADMIN)).isFalse();
+        verify(ranking).consultarRanking("C01", consulta);
         verifyNoInteractions(metricas, alertas, alertasOrcamento);
     }
 
@@ -203,5 +232,12 @@ class SinaisAprendizadoTests {
     private static Licao licao(String codigo) {
         return new Licao(UUID.randomUUID(), TECNICA, codigo, codigo, 210, "Teoria", "Conceito",
                 "Prática", "Desafio", "CURADA", null);
+    }
+
+    private static ResultadoRanking rankingCom(ResultadoRanking.EstadoDados estado) {
+        return new ResultadoRanking("ranking-v2-zscore-1", GESTOR.from().atStartOfDay(),
+                GESTOR.to().atStartOfDay(), PesosRanking.PADRAO, estado == ResultadoRanking.EstadoDados.ELEGIVEL ? 1 : 0,
+                List.of(new ResultadoRanking.Colaborador("E01", "Pessoa sintética", estado == ResultadoRanking.EstadoDados.ELEGIVEL ? 1 : null,
+                        estado == ResultadoRanking.EstadoDados.ELEGIVEL, null, estado, List.of())));
     }
 }

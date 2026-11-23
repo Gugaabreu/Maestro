@@ -36,7 +36,7 @@ As consultas são somente leitura. O comando contextual verifica sinais autoriza
 
 O painel de gestor exibe um período e envia a mesma janela ao backend. `from` e `to` são o primeiro dia de um mês, `to` é o primeiro dia do mês seguinte ao fim do período, a duração fica entre 1 e 6 meses e o fim não pode estar no futuro. Valores fora dessas regras devolvem `400`. A janela alimenta o gatilho `TELA` do gestor; sem ela, o backend não efetiva ofertas de gestor.
 
-Os gatilhos automáticos por tela são `ML-G01` (`TELA`) no painel de gestor e `ML-I02` (`OCORRENCIA`) no painel do administrador da empresa. O painel do colaborador continua usando `ML-P01` para riscos de segurança elegíveis.
+Os gatilhos automáticos por tela são `ML-G01` e `ML-I01` (`TELA`) no painel de gestor e `ML-I02` (`OCORRENCIA`) no painel do administrador da empresa. A `ML-I01` só é ofertada quando o ranking autorizado do departamento tem ao menos um colaborador elegível; ela não expõe posições, nomes ou pontuações na oferta. O painel do colaborador continua usando `ML-P01` para riscos de segurança elegíveis.
 
 ## Respostas e privacidade
 
@@ -48,7 +48,7 @@ A avaliação devolve `resultado` (`APROVADO` ou `NAO_APROVADO`), `criteriosAten
 
 ## Persistência
 
-O Flyway cria o catálogo e o corpus na V38 e as lições, ofertas, passos, avaliações e notas na V39. A V40 garante uma única versão ativa por código de técnica e uma única oferta aberta por empresa, colaborador, lição e competência mensal em UTC. A V47 ativa os gatilhos globais `ML-G01` (`TELA`) e `ML-I02` (`OCORRENCIA`) dos painéis de gestor e de administrador, sem duplicar regras já existentes. Ofertas encerradas ficam no histórico, inclusive quando a regra autoriza um novo ciclo no mesmo mês. Ofertas explícitas por pedido têm `rule_id` nulo. A tabela de gatilhos guarda regras de oferta automática. Cada publicação aponta para uma versão da técnica e sua rubrica. Ao publicar uma nova versão da técnica, a carga desativa a versão anterior no catálogo e preserva suas lições e ofertas para leitura e avaliação. `CURADA` identifica a lição revisada. `GERADA` requer modelo, identificador de rastreabilidade e instante de geração.
+O Flyway cria o catálogo e o corpus na V38 e as lições, ofertas, passos, avaliações e notas na V39. A V40 garante uma única versão ativa por código de técnica e uma única oferta aberta por empresa, colaborador, lição e competência mensal em UTC. A V47 ativa os gatilhos globais `ML-G01` (`TELA`) e `ML-I02` (`OCORRENCIA`); a V48 ativa `ML-I01` (`TELA`) no painel de gestor. Todas evitam duplicar regras já existentes. Ofertas encerradas ficam no histórico, inclusive quando a regra autoriza um novo ciclo no mesmo mês. Ofertas explícitas por pedido têm `rule_id` nulo. A tabela de gatilhos guarda regras de oferta automática. Cada publicação aponta para uma versão da técnica e sua rubrica. Ao publicar uma nova versão da técnica, a carga desativa a versão anterior no catálogo e preserva suas lições e ofertas para leitura e avaliação. `CURADA` identifica a lição revisada. `GERADA` requer modelo, identificador de rastreabilidade e instante de geração.
 
 Se a base V39 tiver duas versões ativas do mesmo código, ofertas abertas duplicadas ou regras de gatilho `PEDIDO`, o Flyway interrompe a aplicação da V40. Revise os registros conflitantes antes da migração.
 
