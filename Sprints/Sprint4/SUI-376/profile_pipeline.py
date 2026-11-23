@@ -685,6 +685,90 @@ def score_axes_bundle(model_dir: Path, source_zip: Path, table_name: str,
     output_csv.parent.mkdir(parents=True, exist_ok=True)
     score_population_axes(bundle, source, cuts).to_csv(output_csv, index=False)
 
+
+def _load_axes_artifact(model_dir: Path) -> tuple[dict, dict]:
+    """Carrega somente o artefato cuja integridade está registrada no manifesto."""
+    manifest = json.loads((model_dir / "axes_artifact_manifest.json").read_text(encoding="utf-8"))
+    model_path = model_dir / "model_axes.joblib"
+    if sha256(model_path.read_bytes()) != manifest.get("model_sha256"):
+        raise ValueError("Hash do modelo de eixos não corresponde ao manifesto.")
+    bundle = joblib.load(model_path)
+    if (bundle.get("version") != manifest.get("model_version")
+            or list(bundle.get("features", ())) != manifest.get("features")
+            or manifest.get("model_version") != AXES_MODEL_VERSION
+            or manifest.get("source_type") != "SYNTHETIC"):
+        raise ValueError("Modelo, manifesto e contrato de demonstração sintética divergentes.")
+    return bundle, manifest
+
+
+def score_axes_refresh_panel(model_dir: Path, panel_csv: Path, provenance_json: Path,
+                             output_dir: Path) -> None:
+    """Pontua um painel sintético novo e gera cortes e manifesto reproduzíveis.
+
+    O painel precisa vir de uma janela trimestral completa explicitamente
+    identificada. Este caminho não substitui a inferência auditada da SUI-374.
+    """
+    panel_bytes = panel_csv.read_bytes()
+    provenance = json.loads(provenance_json.read_text(encoding="utf-8"))
+    if provenance.get("source_type") != "SYNTHETIC" or provenance.get("company_id") != "C01":
+        raise ValueError("A atualização aceita somente dados sintéticos do tenant C01.")
+    if provenance.get("complete_window") is not True:
+        raise ValueError("Janela incompleta: não é seguro publicar uma classificação trimestral.")
+    if sha256(panel_bytes) != provenance.get("panel_sha256"):
+        raise ValueError("Hash do painel não corresponde ao manifesto de procedência.")
+
+    panel = pd.read_csv(io.BytesIO(panel_bytes), dtype={key: "string" for key in KEY})
+    validate_population(panel)
+    required = {"department_id", "usage_evidence_band", *AXES_FEATURES}
+    if not required.issubset(panel.columns):
+        raise ValueError(f"Colunas ausentes do painel: {sorted(required - set(panel.columns))}.")
+    if panel.empty or set(panel.company_id) != {"C01"}:
+        raise ValueError("O painel precisa conter colaboradores de C01 e não pode estar vazio.")
+    if panel.period.nunique() != 1 or panel.period.iloc[0] != provenance.get("period"):
+        raise ValueError("O período do painel deve ser único e corresponder ao manifesto.")
+    period = pd.Timestamp(panel.period.iloc[0])
+    expected_start = (period - pd.DateOffset(months=2)).replace(day=1).date().isoformat()
+    expected_end = (period + pd.offsets.MonthEnd(0)).date().isoformat()
+    if (provenance.get("window_start") != expected_start
+            or provenance.get("window_end") != expected_end):
+        raise ValueError("As datas da janela precisam cobrir os três meses completos do período.")
+    if panel.department_id.isna().any() or panel.department_id.astype("string").str.strip().eq("").any():
+        raise ValueError("Todo colaborador precisa ter departamento para publicação.")
+    if panel.usage_evidence_band.isna().any() or not set(panel.usage_evidence_band).issubset(
+            {"NO_REQUESTS", "ONE_REQUEST", "LOW_VOLUME_2_TO_4_REQUESTS", "FIVE_OR_MORE_REQUESTS"}):
+        raise ValueError("Faixa de evidência fora do contrato da SUI-374.")
+
+    bundle, model_manifest = _load_axes_artifact(model_dir)
+    cuts = axes_cuts(bundle, panel)
+    scored = score_population_axes(bundle, panel, cuts)
+    scored.insert(3, "department_id", panel.set_index(list(KEY)).loc[
+        pd.MultiIndex.from_frame(scored[list(KEY)]), "department_id"].to_numpy())
+    if not scored.loc[scored.profile_status.eq("ELIGIBLE"), "profile_id"].notna().all():
+        raise ValueError("Há colaborador elegível sem classificação; publicação cancelada.")
+
+    output_dir.mkdir(parents=True, exist_ok=False)
+    assignments_path = output_dir / "axes_assignments.csv"
+    cuts_path = output_dir / "axes_cuts.csv"
+    scored.to_csv(assignments_path, index=False)
+    cuts.to_csv(cuts_path, index=False)
+    write_json(output_dir / "refresh_manifest.json", {
+        "source_type": "SYNTHETIC",
+        "company_id": "C01",
+        "period": str(period.date()),
+        "window_start": expected_start,
+        "window_end": expected_end,
+        "complete_window": True,
+        "source_description": provenance.get("source_description", "").strip(),
+        "model_version": bundle["version"],
+        "model_sha256": model_manifest["model_sha256"],
+        "panel_sha256": sha256(panel_bytes),
+        "assignments_sha256": sha256(assignments_path.read_bytes()),
+        "cuts_sha256": sha256(cuts_path.read_bytes()),
+        "rows": int(len(scored)),
+        "eligible_rows": int(scored.profile_status.eq("ELIGIBLE").sum()),
+        "profile_changes_are_period_snapshots": True,
+    })
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -711,6 +795,14 @@ def main() -> None:
                                                         "development_population_snapshot.csv",
                                                         "evaluation_population_snapshot.csv"), required=True)
     axes_scoring.add_argument("--output-csv", type=Path, required=True)
+    refresh = commands.add_parser(
+        "score-axes-refresh",
+        help="Pontua uma nova janela trimestral sintética C01, sem alterar o fluxo auditado da SUI-374.",
+    )
+    refresh.add_argument("--model-dir", type=Path, required=True)
+    refresh.add_argument("--panel-csv", type=Path, required=True)
+    refresh.add_argument("--provenance-json", type=Path, required=True)
+    refresh.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "train":
         train(args.source_zip, args.output_dir, args.feature_set, args.clusters, args.analyze_only)
@@ -718,6 +810,8 @@ def main() -> None:
         train_axes(args.source_zip, args.output_dir)
     elif args.command == "score-axes":
         score_axes_bundle(args.model_dir, args.source_zip, args.table_name, args.output_csv)
+    elif args.command == "score-axes-refresh":
+        score_axes_refresh_panel(args.model_dir, args.panel_csv, args.provenance_json, args.output_dir)
     else:
         score_bundle(args.model_dir, args.source_zip, args.table_name, args.output_csv)
 
