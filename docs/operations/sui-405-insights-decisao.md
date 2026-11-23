@@ -1,0 +1,39 @@
+# SUI-405 — Insights de decisão para gestor e administrador
+
+## Escopo
+
+- `ML-I01` é disponibilizada no painel do gestor quando o ranking autorizado do seu departamento tem ao menos um colaborador elegível.
+- O sinal é categórico: não há limiar de pontuação, posição, produtividade ou confiança.
+- `ML-G01` continua dependente de uma métrica inconclusiva apresentada no painel do gestor.
+- `ML-I02` continua dependente de alerta FinOps ativo de orçamento. As severidades e os limiares de 70% (aviso) e 90% (crítico) pertencem ao FinOps, não à SUI-405.
+
+## Limites e proteção de dados
+
+O sinal de `ML-I01` consulta o caso de uso de ranking sob o contexto autenticado. O ranking aplica o departamento permitido ao gestor. A oferta apenas informa a existência da oportunidade: não devolve nomes, posições, pontuações, nem métricas individuais.
+
+O administrador de plataforma não pode executar o comando contextual de gestor. Colaborador e administrador da empresa também não podem declarar a tela de gestor.
+
+## Carga de demonstração C01
+
+Use [`seed-sui405-demo.sql`](../../scripts/environment/seed-sui405-demo.sql) somente depois de importar a base sintética C01. A carga exige `C01`, `C01-D01` e `C01-E0358`; ela cria ou atualiza dois alertas sintéticos para a competência `2026-07`:
+
+- risco bloqueado para a cena da `ML-P01`;
+- orçamento em 72% para a cena da `ML-I02`.
+
+O ranking do gestor não recebe dados fabricados: a base C01 local verificada em 23/11/2026 já possuía 3.427 usos de 96 colaboradores no departamento autorizado em julho/2026.
+
+## Evidências técnicas
+
+- SHA de partida: `b513f437`.
+- Migração: `V48__learning_insight_ranking_gestor.sql`.
+- Teste focado: `mvn --batch-mode test -Dtest=SinaisAprendizadoTests,JornadaAprendizadoTests,LearningTriggersPaineisMigrationTests,AprendizadoHttpTests`.
+- Resultado: 43 testes aprovados em 23/11/2026.
+- `mvn --batch-mode clean verify`: 1.105 testes aprovados; JaCoCo com 93,59% de linhas e 90,90% de branches; complexidade máxima por método igual a 10.
+
+## Pendência de ambiente PostgreSQL
+
+Em 23/11/2026, `mvn --batch-mode verify -Ppostgres-integration` não iniciou as suítes de integração: o perfil tentou autenticar no PostgreSQL local como `qsoft_app` e a senha configurada não corresponde ao container em execução. O Failsafe registrou 199 erros de inicialização de contexto, antes de executar os casos de teste. A V48 foi validada em banco H2 por `LearningTriggersPaineisMigrationTests`; a reexecução do perfil PostgreSQL requer alinhar as variáveis locais de banco, sem alterar a migration.
+
+## Homologação pendente
+
+É necessário aplicar a carga no Compose da candidata, entrar nas contas C01 de colaborador, gestor e administrador, selecionar julho/2026 e registrar o resultado visual das quatro cenas antes do aceite final.

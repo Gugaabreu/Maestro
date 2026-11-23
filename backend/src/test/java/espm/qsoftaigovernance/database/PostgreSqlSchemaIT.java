@@ -123,19 +123,20 @@ class PostgreSqlSchemaIT {
     @Test
     void ativaGatilhosDosPaineisDeGestorEAdministrador() {
         assertThat(jdbcTemplate.queryForObject("""
-                SELECT COUNT(*) FROM flyway_schema_history WHERE version = '47' AND success = TRUE
+                SELECT COUNT(*) FROM flyway_schema_history WHERE version = '48' AND success = TRUE
                 """, Integer.class)).isOne();
         assertThat(jdbcTemplate.queryForList("""
                 SELECT t.code || ':' || r.trigger_type
                 FROM learning_trigger_rules r JOIN learning_techniques t ON t.technique_id = r.technique_id
                 WHERE r.active AND r.company_id IS NULL AND t.active
                 """, String.class)).containsExactlyInAnyOrder(
-                "ML-P01:OCORRENCIA", "ML-G01:TELA", "ML-I02:OCORRENCIA");
+                "ML-P01:OCORRENCIA", "ML-G01:TELA", "ML-I01:TELA", "ML-I02:OCORRENCIA");
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM learning_trigger_rules
                 WHERE rule_id = CAST('1f76a3de-3020-417e-bb35-6c3b908e8770' AS UUID)
                    OR rule_id = CAST('0f5ae3e0-6f3b-4494-9acd-b9af8e7772a1' AS UUID)
-                """, Integer.class)).isEqualTo(2);
+                   OR rule_id = CAST('2958472b-6218-48e4-a7a8-1d512672e8f2' AS UUID)
+                """, Integer.class)).isEqualTo(3);
     }
 
     @Test
