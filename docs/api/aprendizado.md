@@ -23,20 +23,20 @@ O prefixo do backend é `/api/v1/empresas/{empresaId}/aprendizado`. O frontend u
 | `GET /ofertas` | Parâmetro opcional `tela` conforme o perfil | `200` com `ofertas` e `catalogo` |
 | `POST /ofertas/contextuais` | `{"tela":"PAINEL_COLABORADOR"}` ou `{"tela":"PAINEL_ADMIN"}` | `200` com `ofertas` e `catalogo` |
 | `POST /ofertas/contextuais` | `{"tela":"PAINEL_GESTOR","from":"2026-08-01","to":"2026-10-01"}` | `200` com `ofertas` e `catalogo` |
-| `POST /ofertas/pedidos` | `{"codigoTecnica":"ML-P02"}` | `200` com o resumo da oferta para a técnica |
+| `POST /ofertas/pedidos` | `{"codigoTecnica":"ML-P02"}` | `200` com o resumo da oferta para a técnica disponível ao perfil |
 | `GET /ofertas/{ofertaId}` | UUID retornado na lista ou no pedido | `200` com a lição e o progresso |
 | `POST /ofertas/{ofertaId}/passos/{passo}` | `TEORIA`, `CONCEITO`, `PRATICA` ou `DESAFIO` | `204` |
 | `POST /ofertas/{ofertaId}/dispensa` | Sem corpo | `204` |
 | `POST /ofertas/{ofertaId}/desafio` | Cabeçalho `Idempotency-Key` e corpo `{"texto":"…"}` | `200` com o resultado da avaliação |
 | `POST /ofertas/{ofertaId}/utilidade` | `{"nota":4}`, inteiro de 1 a 5 | `204` |
 
-As consultas são somente leitura. O comando contextual verifica sinais autorizados e as regras de oferta do backend. O pedido explícito escolhe uma técnica publicada para o colaborador. Abrir o detalhe permite ler a lição. Registrar o passo `TEORIA` inicia a oferta.
+As consultas são somente leitura. O comando contextual verifica sinais autorizados e as regras de oferta do backend. O pedido explícito escolhe uma técnica publicada para o perfil autenticado (`COLLABORATOR`, `MANAGER` ou `TENANT_ADMIN`); não aceita código fora do catálogo do próprio titular. Abrir o detalhe permite ler a lição. Registrar o passo `TEORIA` inicia a oferta.
 
 ### Janela do painel de gestor
 
 O painel de gestor exibe um período e envia a mesma janela ao backend. `from` e `to` são o primeiro dia de um mês, `to` é o primeiro dia do mês seguinte ao fim do período, a duração fica entre 1 e 6 meses e o fim não pode estar no futuro. Valores fora dessas regras devolvem `400`. A janela alimenta o gatilho `TELA` do gestor; sem ela, o backend não efetiva ofertas de gestor.
 
-Os gatilhos automáticos por tela são `ML-G01` e `ML-I01` (`TELA`) no painel de gestor e `ML-I02` (`OCORRENCIA`) no painel do administrador da empresa. A `ML-I01` só é ofertada quando o ranking autorizado do departamento tem ao menos um colaborador elegível; ela não expõe posições, nomes ou pontuações na oferta. O painel do colaborador continua usando `ML-P01` para riscos de segurança elegíveis.
+Os gatilhos automáticos por tela são `ML-G01` e `ML-I01` (`TELA`) no painel de gestor e `ML-I02` (`OCORRENCIA`) no painel do administrador da empresa. A `ML-I01` só é ofertada quando o ranking autorizado do departamento tem ao menos um colaborador elegível; ela não expõe posições, nomes ou pontuações na oferta. O painel do colaborador continua usando `ML-P01` para riscos de segurança elegíveis. As lições de interpretação de gráficos já publicadas podem ser solicitadas nos catálogos compatíveis de colaborador, gestor e administrador; veja o [mapa de gráficos](../product/graficos-microlearning.md).
 
 ## Respostas e privacidade
 

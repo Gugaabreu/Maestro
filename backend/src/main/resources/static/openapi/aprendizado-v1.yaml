@@ -72,6 +72,9 @@ paths:
     post:
       operationId: pedirLicao
       summary: Efetiva o pedido explícito de uma técnica disponível no catálogo
+      description: >-
+        Disponível para colaborador, gestor e administrador da empresa. O backend
+        usa exclusivamente o catálogo do perfil autenticado e da empresa do titular.
       requestBody:
         required: true
         content:
