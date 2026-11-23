@@ -147,6 +147,7 @@ export function createRequestHandler({
   }
 
   dashboardQueries.set(recurrencePath, queryRecurrence);
+  const recurrenceSettingsPath = '/api/bff/dashboards/company-admin/recurrence-threshold';
   const dashboardFilterQueries = new Map(DASHBOARD_PATHS.map((path) => [`${path}/filters`, createGetDashboardFilterOptions(apiClient, {
     allowCompanySelection: path === '/api/bff/dashboards/platform-admin',
   })]));
@@ -290,6 +291,31 @@ export function createRequestHandler({
     }
 
     const rankingQuery = rankingQueries.get(requestUrl.pathname);
+    if (requestUrl.pathname === recurrenceSettingsPath || requestUrl.pathname === `${recurrenceSettingsPath}/simulation`) {
+      try {
+        const authorization = request.headers.authorization;
+        if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) throw new DashboardRequestError('Autenticação obrigatória.', 401);
+        const simulation = requestUrl.pathname.endsWith('/simulation');
+        if (simulation) {
+          if (request.method !== 'GET' || requestUrl.searchParams.size !== 2) throw new DashboardRequestError('Filtro não permitido.', 400);
+          const period = requestUrl.searchParams.get('period'); const minimumCalls = Number(requestUrl.searchParams.get('minimoChamadas'));
+          if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(period ?? '') || !Number.isInteger(minimumCalls) || minimumCalls < 1 || minimumCalls > 100000) throw new DashboardRequestError('Filtro não permitido.', 400);
+          sendJson(response, 200, await apiClient.simulateRecurrenceThreshold({ authorization, period, minimumCalls }));
+        } else {
+          if (requestUrl.search || !['GET', 'PUT'].includes(request.method)) throw new DashboardRequestError('Operação não permitida.', 405);
+          const body = request.method === 'PUT' ? await readJsonBody(request) : undefined;
+          sendJson(response, 200, await apiClient.manageRecurrenceThreshold({ method: request.method, authorization, body }));
+        }
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 500;
+        sendJson(response, status, { code: status === 401 ? 'UNAUTHORIZED' : status === 403 ? 'FORBIDDEN'
+          : status === 400 ? 'INVALID_REQUEST' : status === 405 ? 'METHOD_NOT_ALLOWED'
+            : status === 503 ? 'UPSTREAM_UNAVAILABLE' : 'DASHBOARD_ERROR',
+        message: error instanceof DashboardRequestError || error instanceof MetricsApiResponseError || error instanceof RequestBodyError
+          ? error.message : 'Não foi possível configurar o limiar de recorrência.' });
+      }
+      return;
+    }
     const isRankingWeightsRoute = requestUrl.pathname === '/api/bff/ranking/company-admin/weights';
     if (rankingQuery || isRankingWeightsRoute) {
       try {
