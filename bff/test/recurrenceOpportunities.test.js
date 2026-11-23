@@ -9,7 +9,7 @@ const period = '2026-07-01';
 const base = '/api/bff/dashboards/company-admin/recurrence-opportunities';
 const scope = {
   empresaId: 'C01', periodo: { inicioInclusivo: '2026-07-01T00:00:00Z', fimExclusivo: '2026-08-01T00:00:00Z' },
-  fonte: 'AI_USAGE_LOGS', versaoRegra: 'recorrencia-contexto-v1', minimoChamadas: 10,
+  fonte: 'AI_USAGE_LOGS', versaoRegra: 'recorrencia-contexto-v2', minimoChamadas: 10, origemLimiar: 'PADRAO',
   cobertura: { chamadasElegiveis: 12, chamadasContextualizadas: 10 },
 };
 const summary = { contextoId: id, titulo: 'Contexto recorrente de uso de IA', chamadas: 10 };
@@ -69,4 +69,23 @@ test('rejeita parâmetros extras, contexto malformado e ausência de autenticaç
   assert.equal((await call(handler, `${base}?empresaId=C02`)).status, 400);
   assert.equal((await call(handler, `${base}?period=${period}&period=${period}`)).status, 400);
   assert.equal((await call(handler, `${base}/contexto-invalido`)).status, 400);
+});
+
+test('encaminha configuração e simulação de limiar com o bearer da sessão', async () => {
+  const api = client(async (url, options) => {
+    assert.equal(options.headers.Authorization, auth);
+    if (url.pathname.endsWith('/configuracao')) {
+      assert.equal(options.method, 'PUT');
+      assert.deepEqual(JSON.parse(options.body), { minimoChamadas: 12, custoCriacaoUsd: 20, reducaoEsperadaPercentual: 25 });
+      return Response.json({ minimoChamadas: 12, custoCriacaoUsd: 20, reducaoEsperadaPercentual: 25, origem: 'CONFIGURADO' });
+    }
+    assert.equal(url.pathname.endsWith('/simulacao'), true);
+    assert.equal(url.search, '?period=2026-07-01&minimoChamadas=12');
+    return Response.json({ periodo: scope.periodo, minimoChamadas: 12, contextosAtivados: 1,
+      chamadasEnvolvidas: 12, custoEstimado: { estado: 'INCONCLUSIVO', valorUsd: null } });
+  });
+  assert.deepEqual(await api.manageRecurrenceThreshold({ method: 'PUT', authorization: auth,
+    body: { minimoChamadas: 12, custoCriacaoUsd: 20, reducaoEsperadaPercentual: 25 } }),
+  { minimoChamadas: 12, custoCriacaoUsd: 20, reducaoEsperadaPercentual: 25, origem: 'CONFIGURADO' });
+  assert.equal((await api.simulateRecurrenceThreshold({ authorization: auth, period, minimumCalls: 12 })).contextosAtivados, 1);
 });

@@ -254,6 +254,12 @@ public class EscopoEmpresaJwtService implements EscopoEmpresaUseCase {
         }
     }
 
+    @Override
+    public String exigirAdministracaoRecorrencia(String empresaId) {
+        exigirAdministracaoRanking(empresaId);
+        return token().getSubject();
+    }
+
     private ContextoMetricas contextoAdministradorEmpresa(
             org.springframework.security.oauth2.jwt.Jwt jwt, java.util.List<String> papeis, String empresaId
     ) {

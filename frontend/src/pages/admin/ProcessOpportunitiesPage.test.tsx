@@ -13,7 +13,7 @@ vi.mock('../../services/recurrenceOpportunities', () => ({ getRecurrenceOpportun
 vi.mock('../../services/processOpportunities', () => ({ getProcessDiagnostic: vi.fn() }));
 
 const contextId = 'a'.repeat(64);
-const scope = { empresaId: 'C01', periodo: { inicioInclusivo: '2026-01-01T00:00:00Z', fimExclusivo: '2026-02-01T00:00:00Z' }, fonte: 'AI_USAGE_LOGS' as const, versaoRegra: 'recorrencia-contexto-v1', minimoChamadas: 10, cobertura: { chamadasElegiveis: 30, chamadasContextualizadas: 20 } };
+const scope = { empresaId: 'C01', periodo: { inicioInclusivo: '2026-01-01T00:00:00Z', fimExclusivo: '2026-02-01T00:00:00Z' }, fonte: 'AI_USAGE_LOGS' as const, versaoRegra: 'recorrencia-contexto-v2', minimoChamadas: 10, origemLimiar: 'PADRAO' as const, cobertura: { chamadasElegiveis: 30, chamadasContextualizadas: 20 } };
 const list: RecurrenceList = { ...scope, estado: 'OPORTUNIDADE_DISPONIVEL', oportunidades: [{ contextoId: contextId, titulo: 'Contexto recorrente de uso de IA', chamadas: 20 }] };
 const nextStep = 'Se os pedidos forem diferentes, reúna exemplos e acompanhe o uso.';
 const detail: RecurrenceDetail = { ...scope, oportunidade: { ...list.oportunidades[0], evidencias: { registrosConsolidados: 4 }, proposta: { tipo: 'SKILL_CORPORATIVA', acao: nextStep }, justificativa: 'O contexto reuniu 20 chamadas.', limitacoes: ['A atividade exige confirmação pela equipe.'] } };
@@ -47,7 +47,7 @@ it('mostra contextos reais e carrega evidências do item escolhido', async () =>
   expect(await screen.findByText(nextStep)).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Próximo passo' })).toBeInTheDocument();
   expect(screen.getByText(/a equipe precisa confirmar se os pedidos eram para a mesma tarefa/i)).toBeInTheDocument();
-  expect(screen.getByText(/Regra: recorrencia-contexto-v1/)).toBeInTheDocument();
+  expect(screen.getByText(/Regra: recorrencia-contexto-v2/)).toBeInTheDocument();
   expect(screen.queryByText(/skill corporativa/i)).not.toBeInTheDocument();
   expect(getRecurrenceDetail).toHaveBeenCalledWith(contextId, expect.any(String), expect.any(AbortSignal));
 });

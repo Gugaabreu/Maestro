@@ -51,9 +51,9 @@ da entrega ou economia efetivamente realizada.
 | Tokens de entrada e saída por chamada | Medidos a cada mês | `ai_usage_logs.input_tokens` e `output_tokens` | Medido |
 | Modelo e preço por mil tokens | Catálogo vigente; pode ser ausente | `ai_models` | Medido/cadastrado |
 | Custo médio por chamada | Inconclusivo sem ambos os preços | Fórmula acima | Derivado |
-| Custo de criar a solução reutilizável | Sem padrão financeiro aprovado | Deve ser informado pela empresa ao configurar | Premissa humana |
-| Percentual esperado de redução | Sem padrão de eficácia aprovado | Deve ser informado pela empresa ao configurar | Premissa humana |
-| Piso operacional atual | 10 chamadas | Implementação atual de `recorrencia-contexto-v1` | Configuração legada |
+| Custo de criar a solução reutilizável | Obrigatório ao configurar, acima de US$ 0,00 até US$ 1.000.000,00 | Configuração do administrador da empresa | Premissa humana |
+| Percentual esperado de redução | Obrigatório ao configurar, entre 1% e 99% | Configuração do administrador da empresa | Premissa humana |
+| Piso operacional atual | 10 chamadas sem configuração; teto de 100.000 | `recorrencia-contexto-v2` | Padrão documentado |
 
 Não há dado no projeto que justifique inventar o custo de criação ou o percentual de
 redução. Por isso, ambos ficam explicitamente sem valor financeiro padrão até que a

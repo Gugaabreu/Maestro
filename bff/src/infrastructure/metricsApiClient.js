@@ -62,6 +62,22 @@ function rankingTarget(baseUrl, authorization, requestedCompanyId, suffix) {
   return companyTarget(baseUrl, authorization, requestedCompanyId, `/ranking${suffix}`);
 }
 
+function recurrenceTarget(baseUrl, authorization, requestedCompanyId, suffix) {
+  return companyTarget(baseUrl, authorization, requestedCompanyId, `/oportunidades-recorrencia${suffix}`);
+}
+
+function validateRecurrenceSettings(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || !Number.isInteger(body.minimoChamadas) || body.minimoChamadas < 1 || body.minimoChamadas > 100000
+    || !['PADRAO', 'CONFIGURADO'].includes(body.origem)
+    || !Number.isInteger(body.reducaoEsperadaPercentual)
+    || !(body.custoCriacaoUsd === null || (typeof body.custoCriacaoUsd === 'number' && body.custoCriacaoUsd > 0))) {
+    throw new MetricsApiResponseError('A API retornou uma configuração de limiar incompatível.');
+  }
+  return { minimoChamadas: body.minimoChamadas, custoCriacaoUsd: body.custoCriacaoUsd,
+    reducaoEsperadaPercentual: body.reducaoEsperadaPercentual, origem: body.origem };
+}
+
 function catalogTarget(baseUrl, authorization, requestedCompanyId) {
   if (!baseUrl) throw new MetricsApiConfigurationError('Configure METRICS_API_BASE_URL para conectar à API.');
   let base;
@@ -407,6 +423,29 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
         : `/oportunidades-recorrencia/${encodeURIComponent(contextId)}`;
       return getScopedDashboardSnapshot({ ...consulta, preserveNotFound: contextId !== undefined, preserveUnavailable: true },
         path, (body, _employee, company, period) => projectRecurrenceOpportunities(body, company, period, contextId));
+    },
+    async manageRecurrenceThreshold({ method, authorization, body }) {
+      const target = recurrenceTarget(baseUrl, authorization, undefined, '/configuracao');
+      let response;
+      try {
+        response = await fetchImplementation(target, { method, headers: { Accept: 'application/json', Authorization: authorization,
+          ...(method === 'PUT' ? { 'Content-Type': 'application/json' } : {}) },
+          ...(method === 'PUT' ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(timeoutMs) });
+      } catch { throw new MetricsApiResponseError('A API de métricas está indisponível.', 503); }
+      if ([400, 401, 403].includes(response.status)) throw new MetricsApiResponseError('A API de métricas recusou a operação.', response.status);
+      if (!response.ok) throw new MetricsApiResponseError('Não foi possível configurar o limiar de recorrência.');
+      try { return validateRecurrenceSettings(await response.json()); }
+      catch (error) { if (error instanceof MetricsApiResponseError) throw error; throw new MetricsApiResponseError('A API retornou um formato incompatível.'); }
+    },
+    async simulateRecurrenceThreshold({ authorization, period, minimumCalls }) {
+      const target = recurrenceTarget(baseUrl, authorization, undefined, '/simulacao');
+      target.searchParams.set('period', period); target.searchParams.set('minimoChamadas', String(minimumCalls));
+      let response;
+      try { response = await fetchImplementation(target, { headers: { Accept: 'application/json', Authorization: authorization }, signal: AbortSignal.timeout(timeoutMs) }); }
+      catch { throw new MetricsApiResponseError('A API de métricas está indisponível.', 503); }
+      if ([400, 401, 403].includes(response.status)) throw new MetricsApiResponseError('A API de métricas recusou a operação.', response.status);
+      if (!response.ok) throw new MetricsApiResponseError('Não foi possível simular o limiar de recorrência.');
+      try { return await response.json(); } catch { throw new MetricsApiResponseError('A API retornou um formato incompatível.'); }
     },
     async getDashboardFilterOptions({ authorization, companyId: requestedCompanyId }) {
       const target = catalogTarget(baseUrl, authorization, requestedCompanyId);
