@@ -12,6 +12,7 @@ interface RecurrenceScope {
   fonte: 'AI_USAGE_LOGS';
   versaoRegra: string;
   minimoChamadas: number;
+  origemLimiar: 'PADRAO' | 'CONFIGURADO';
   cobertura: { chamadasElegiveis: number; chamadasContextualizadas: number };
 }
 

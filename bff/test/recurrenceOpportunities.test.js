@@ -9,7 +9,7 @@ const period = '2026-07-01';
 const base = '/api/bff/dashboards/company-admin/recurrence-opportunities';
 const scope = {
   empresaId: 'C01', periodo: { inicioInclusivo: '2026-07-01T00:00:00Z', fimExclusivo: '2026-08-01T00:00:00Z' },
-  fonte: 'AI_USAGE_LOGS', versaoRegra: 'recorrencia-contexto-v1', minimoChamadas: 10,
+  fonte: 'AI_USAGE_LOGS', versaoRegra: 'recorrencia-contexto-v2', minimoChamadas: 10, origemLimiar: 'PADRAO',
   cobertura: { chamadasElegiveis: 12, chamadasContextualizadas: 10 },
 };
 const summary = { contextoId: id, titulo: 'Contexto recorrente de uso de IA', chamadas: 10 };
@@ -69,4 +69,32 @@ test('rejeita parâmetros extras, contexto malformado e ausência de autenticaç
   assert.equal((await call(handler, `${base}?empresaId=C02`)).status, 400);
   assert.equal((await call(handler, `${base}?period=${period}&period=${period}`)).status, 400);
   assert.equal((await call(handler, `${base}/contexto-invalido`)).status, 400);
+});
+
+test('encaminha configuração e simulação do limiar pela API única de oportunidades', async () => {
+  const api = client(async (url, options) => {
+    assert.equal(options.headers.Authorization, auth);
+    if (url.pathname.endsWith('/ranking/recurrence-settings')) {
+      if (options.method === 'GET') return Response.json({ minimoChamadas: 10,
+        custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null, configurado: false });
+      assert.equal(options.method, 'PUT');
+      assert.deepEqual(JSON.parse(options.body), { minimoChamadas: 12,
+        custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null });
+      return Response.json({ minimoChamadas: 12, custoCriacaoSolucaoUsd: null,
+        reducaoEsperadaPercentual: null, configurado: true });
+    }
+    assert.equal(url.pathname.endsWith('/simulacao'), true);
+    assert.equal(url.search, '?period=2026-07-01');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), { minimoChamadas: 12,
+      custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null });
+    return Response.json({ periodo: scope.periodo, minimoChamadas: 12, contextosAtivados: 1,
+      chamadasNosContextos: 12, custoAtualEstimadoUsd: null, reducaoPotencialUsd: null,
+      custoCriacaoTotalUsd: null, saldoEstimadoUsd: null, estadoEconomico: 'PREMISSAS_INCOMPLETAS' });
+  });
+  assert.equal((await api.getRecurrenceSettings({ authorization: auth })).configurado, false);
+  assert.equal((await api.saveRecurrenceSettings({ authorization: auth, settings: { minimoChamadas: 12,
+    custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null } })).minimoChamadas, 12);
+  assert.equal((await api.simulateRecurrence({ authorization: auth, period, minimoChamadas: 12,
+    custoCriacaoSolucaoUsd: null, reducaoEsperadaPercentual: null })).contextosAtivados, 1);
 });

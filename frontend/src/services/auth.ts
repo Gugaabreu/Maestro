@@ -65,5 +65,8 @@ export function login(request: LoginRequest) {
     method: 'POST',
     body: JSON.stringify(request),
     authenticated: false,
+    // Não deixa o botão de login permanecer carregando indefinidamente se
+    // o proxy ou o backend não concluir a requisição.
+    signal: AbortSignal.timeout(20000),
   });
 }

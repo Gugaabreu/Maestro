@@ -5,7 +5,7 @@ import { createGetDashboard, DashboardRequestError } from './application/getDash
 import { createGetAiProfiles } from './application/getAiProfiles.js';
 import { createDashboardClock } from './domain/dashboardPeriod.js';
 import { createGetDashboardFilterOptions } from './application/getDashboardFilterOptions.js';
-import { createGetRanking, createRankingWeights, RankingRequestError } from './application/getRanking.js';
+import { createGetRanking, createRankingWeights, createRecurrenceSettings, createRecurrenceSimulation, RankingRequestError } from './application/getRanking.js';
 import { createManageCompanies, CompanyRequestError } from './application/manageCompanies.js';
 import {
   AdminOrganizationRequestError,
@@ -155,6 +155,8 @@ export function createRequestHandler({
     ['/api/bff/ranking/company-admin', createGetRanking(apiClient, { now, allowDepartment: true })],
   ]);
   const rankingWeights = createRankingWeights(apiClient);
+  const recurrenceSettings = createRecurrenceSettings(apiClient);
+  const recurrenceSimulation = createRecurrenceSimulation(apiClient);
   const organizationApi = organizationApiOverride ?? createOrganizationApiClient({
     baseUrl: process.env.BACKEND_API_BASE_URL ?? 'http://localhost:8080',
   });
@@ -291,17 +293,29 @@ export function createRequestHandler({
 
     const rankingQuery = rankingQueries.get(requestUrl.pathname);
     const isRankingWeightsRoute = requestUrl.pathname === '/api/bff/ranking/company-admin/weights';
-    if (rankingQuery || isRankingWeightsRoute) {
+    const isRecurrenceSettingsRoute = requestUrl.pathname === '/api/bff/ranking/company-admin/recurrence-settings';
+    const isRecurrenceSimulationRoute = requestUrl.pathname === '/api/bff/ranking/company-admin/recurrence-simulation';
+    if (rankingQuery || isRankingWeightsRoute || isRecurrenceSettingsRoute || isRecurrenceSimulationRoute) {
       try {
         let result;
         if (rankingQuery) {
           if (request.method !== 'GET') throw new RankingRequestError('Método não permitido.', 405);
           result = await rankingQuery({ searchParams: requestUrl.searchParams, authorization: request.headers.authorization });
-        } else {
+        } else if (isRankingWeightsRoute) {
           if (requestUrl.search) throw new RankingRequestError('Esta operação não aceita filtros por URL.');
           if (!['GET', 'PUT'].includes(request.method)) throw new RankingRequestError('Método não permitido.', 405);
           const body = request.method === 'PUT' ? await readJsonBody(request) : undefined;
           result = await rankingWeights({ method: request.method, authorization: request.headers.authorization, body });
+        } else if (isRecurrenceSettingsRoute) {
+          if (requestUrl.search) throw new RankingRequestError('Esta operação não aceita filtros por URL.');
+          if (!['GET', 'PUT'].includes(request.method)) throw new RankingRequestError('Método não permitido.', 405);
+          const body = request.method === 'PUT' ? await readJsonBody(request) : undefined;
+          result = await recurrenceSettings({ method: request.method, authorization: request.headers.authorization, body });
+        } else {
+          if (!['POST'].includes(request.method)) throw new RankingRequestError('Método não permitido.', 405);
+          const body = await readJsonBody(request);
+          result = await recurrenceSimulation({ method: request.method, authorization: request.headers.authorization,
+            searchParams: requestUrl.searchParams, body });
         }
         sendJson(response, 200, result);
       } catch (error) {

@@ -504,6 +504,35 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
     async saveRankingWeights({ authorization, companyId: requestedCompanyId, weights }) {
       return requestRankingWeights('PUT', weights, authorization, requestedCompanyId);
     },
+    async getRecurrenceSettings({ authorization, companyId: requestedCompanyId }) {
+      return requestRecurrenceSettings('GET', undefined, authorization, requestedCompanyId);
+    },
+    async saveRecurrenceSettings({ authorization, companyId: requestedCompanyId, settings }) {
+      return requestRecurrenceSettings('PUT', settings, authorization, requestedCompanyId);
+    },
+    async simulateRecurrence({ authorization, period, minimoChamadas, custoCriacaoSolucaoUsd, reducaoEsperadaPercentual }) {
+      const target = companyTarget(baseUrl, authorization, undefined, '/oportunidades-recorrencia/simulacao');
+      target.searchParams.set('period', period);
+      let response;
+      try {
+        response = await fetchImplementation(target, {
+          method: 'POST', headers: { Accept: 'application/json', Authorization: authorization,
+            'Content-Type': 'application/json' }, body: JSON.stringify({ minimoChamadas,
+            custoCriacaoSolucaoUsd, reducaoEsperadaPercentual }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch { throw new MetricsApiResponseError('A API de oportunidades está indisponível.', 503); }
+      if (response.status === 401 || response.status === 403) throw new MetricsApiResponseError('A API recusou a simulação.', response.status);
+      if (response.status === 400 || response.status === 422) throw new MetricsApiResponseError('A API recusou os dados da simulação.', 400);
+      if (!response.ok) throw new MetricsApiResponseError('Não foi possível simular o limiar.', 502);
+      let body;
+      try { body = await response.json(); } catch { throw new MetricsApiResponseError('A API retornou uma simulação inválida.'); }
+      if (!Number.isInteger(body?.minimoChamadas) || !Number.isInteger(body?.contextosAtivados)
+        || !Number.isInteger(body?.chamadasNosContextos) || typeof body?.estadoEconomico !== 'string') {
+        throw new MetricsApiResponseError('A API retornou uma simulação incompatível.');
+      }
+      return body;
+    },
   };
 
   async function requestRankingWeights(method, weights, authorization, requestedCompanyId) {
@@ -523,5 +552,27 @@ export function createMetricsApiClient({ baseUrl, fetchImplementation = fetch, t
     let body;
     try { body = await response.json(); } catch { throw new MetricsApiResponseError('A API de ranking retornou uma resposta inválida.'); }
     return validateWeights(body);
+  }
+
+  async function requestRecurrenceSettings(method, settings, authorization, requestedCompanyId) {
+    const target = companyTarget(baseUrl, authorization, requestedCompanyId, '/ranking/recurrence-settings');
+    let response;
+    try {
+      response = await fetchImplementation(target, {
+        method, headers: { Accept: 'application/json', Authorization: authorization, ...(settings ? { 'Content-Type': 'application/json' } : {}) },
+        ...(settings ? { body: JSON.stringify(settings) } : {}), signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch { throw new MetricsApiResponseError('A API do agente está indisponível.', 503); }
+    if (response.status === 401 || response.status === 403) throw new MetricsApiResponseError('A API recusou a operação do agente.', response.status);
+    if (response.status === 400 || response.status === 422) throw new MetricsApiResponseError('A API recusou os parâmetros do agente.', 400);
+    if (!response.ok) throw new MetricsApiResponseError('Não foi possível consultar ou salvar a configuração do agente.', 502);
+    let body;
+    try { body = await response.json(); } catch { throw new MetricsApiResponseError('A API do agente retornou uma resposta inválida.'); }
+    if (!Number.isInteger(body?.minimoChamadas) || typeof body?.configurado !== 'boolean'
+      || !(body.custoCriacaoSolucaoUsd === null || Number.isFinite(body.custoCriacaoSolucaoUsd))
+      || !(body.reducaoEsperadaPercentual === null || Number.isFinite(body.reducaoEsperadaPercentual))) {
+      throw new MetricsApiResponseError('A API do agente retornou uma configuração incompatível.');
+    }
+    return body;
   }
 }

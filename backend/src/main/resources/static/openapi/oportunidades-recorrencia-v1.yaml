@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Maestro — Oportunidades por recorrência de uso de IA
-  version: 1.0.0
+  version: 2.0.0
   description: >
     Sugestões para revisão humana, baseadas no histórico consolidado de uma empresa.
     O BFF projeta as mesmas respostas em /api/bff/dashboards/company-admin/recurrence-opportunities
     e /api/bff/dashboards/company-admin/recurrence-opportunities/{contextoId}.
+    O limite pode ser configurado pelo administrador em /api/v1/empresas/{empresaId}/ranking/recurrence-settings.
 security:
   - bearerAuth: []
 paths:
@@ -62,6 +63,75 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/empresas/{empresaId}/oportunidades-recorrencia/simulacao:
+    parameters:
+      - $ref: '#/components/parameters/Empresa'
+      - $ref: '#/components/parameters/Periodo'
+    post:
+      operationId: simularLimiarRecorrencia
+      summary: Simula o impacto de um limiar candidato sem salvá-lo
+      description: Exclusivo ao administrador da empresa. A estimativa financeira só é retornada com premissas e preços/tokens completos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [minimoChamadas]
+              properties:
+                minimoChamadas: { type: integer, minimum: 1, maximum: 100000 }
+                custoCriacaoSolucaoUsd: { type: [number, 'null'], minimum: 0 }
+                reducaoEsperadaPercentual: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 100 }
+      responses:
+        '200':
+          description: Contagem de contextos e chamadas que atingiriam o limiar candidato.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Simulacao' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/v1/empresas/{empresaId}/ranking/recurrence-settings:
+    parameters:
+      - $ref: '#/components/parameters/Empresa'
+    get:
+      operationId: consultarConfiguracaoRecorrencia
+      summary: Consulta o limiar de ativação do agente na empresa
+      description: Exclusivo ao administrador da empresa indicada no JWT. O padrão é 10 chamadas até a primeira gravação.
+      responses:
+        '200':
+          description: Configuração atual.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfiguracaoRecorrencia' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: salvarConfiguracaoRecorrencia
+      summary: Atualiza o limiar e as premissas econômicas do agente
+      description: Exclusivo ao administrador da empresa indicada no JWT. Valores econômicos são opcionais e não são inferidos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfiguracaoRecorrenciaEntrada' }
+      responses:
+        '200':
+          description: Configuração salva e auditada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfiguracaoRecorrencia' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -113,7 +183,7 @@ components:
       minimum: 0
     Escopo:
       type: object
-      required: [empresaId, periodo, fonte, versaoRegra, minimoChamadas, cobertura]
+      required: [empresaId, periodo, fonte, versaoRegra, minimoChamadas, origemLimiar, cobertura]
       properties:
         empresaId: { type: string }
         periodo:
@@ -124,8 +194,9 @@ components:
             inicioInclusivo: { type: string, format: date-time }
             fimExclusivo: { type: string, format: date-time }
         fonte: { type: string, const: AI_USAGE_LOGS }
-        versaoRegra: { type: string, const: recorrencia-contexto-v1 }
-        minimoChamadas: { type: integer, const: 10 }
+        versaoRegra: { type: string, const: recorrencia-contexto-v2 }
+        minimoChamadas: { type: integer, minimum: 1, maximum: 100000 }
+        origemLimiar: { type: string, enum: [PADRAO, CONFIGURADO] }
         cobertura:
           type: object
           additionalProperties: false
@@ -139,7 +210,7 @@ components:
       properties:
         contextoId: { $ref: '#/components/schemas/ContextoId' }
         titulo: { type: string }
-        chamadas: { type: integer, format: int64, minimum: 10 }
+        chamadas: { type: integer, format: int64, minimum: 1 }
     Lista:
       allOf:
         - $ref: '#/components/schemas/Escopo'
@@ -197,3 +268,34 @@ components:
         instance: { type: string }
         codigo: { type: string }
         traceId: { type: string }
+    ConfiguracaoRecorrencia:
+      type: object
+      additionalProperties: false
+      required: [minimoChamadas, custoCriacaoSolucaoUsd, reducaoEsperadaPercentual, configurado]
+      properties:
+        minimoChamadas: { type: integer, minimum: 1, maximum: 100000 }
+        custoCriacaoSolucaoUsd: { type: [number, 'null'], minimum: 0 }
+        reducaoEsperadaPercentual: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 100 }
+        configurado: { type: boolean }
+    ConfiguracaoRecorrenciaEntrada:
+      type: object
+      additionalProperties: false
+      required: [minimoChamadas]
+      properties:
+        minimoChamadas: { type: integer, minimum: 1, maximum: 100000 }
+        custoCriacaoSolucaoUsd: { type: [number, 'null'], minimum: 0 }
+        reducaoEsperadaPercentual: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 100 }
+    Simulacao:
+      type: object
+      additionalProperties: false
+      required: [periodo, minimoChamadas, contextosAtivados, chamadasNosContextos, custoAtualEstimadoUsd, reducaoPotencialUsd, custoCriacaoTotalUsd, saldoEstimadoUsd, estadoEconomico]
+      properties:
+        periodo: { type: object, required: [inicioInclusivo, fimExclusivo], properties: { inicioInclusivo: { type: string, format: date-time }, fimExclusivo: { type: string, format: date-time } } }
+        minimoChamadas: { type: integer, minimum: 1, maximum: 100000 }
+        contextosAtivados: { type: integer, minimum: 0 }
+        chamadasNosContextos: { type: integer, minimum: 0 }
+        custoAtualEstimadoUsd: { type: [number, 'null'], minimum: 0 }
+        reducaoPotencialUsd: { type: [number, 'null'], minimum: 0 }
+        custoCriacaoTotalUsd: { type: [number, 'null'], minimum: 0 }
+        saldoEstimadoUsd: { type: [number, 'null'] }
+        estadoEconomico: { type: string, enum: [DISPONIVEL, SEM_CONTEXTOS_ATIVADOS, PREMISSAS_INCOMPLETAS, PRECOS_OU_TOKENS_INCOMPLETOS] }

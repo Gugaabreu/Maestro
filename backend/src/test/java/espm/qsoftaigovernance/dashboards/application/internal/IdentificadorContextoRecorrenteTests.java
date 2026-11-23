@@ -39,8 +39,10 @@ class IdentificadorContextoRecorrenteTests {
         when(escopo.exigirConsultaMetricas("C01"))
                 .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
         var historico = mock(ConsultarUsoRecorrente.class);
+        var configuracao = mock(ConfiguracaoRecorrencia.class);
+        when(configuracao.consultar("C01")).thenReturn(new ConfiguracaoRecorrencia.Configuracao(10, null, null, false));
         var consulta = new ConsultarOportunidadesRecorrencia(escopo, historico,
-                new IdentificadorContextoRecorrente(""), Clock.systemUTC());
+                new IdentificadorContextoRecorrente(""), configuracao, Clock.systemUTC());
         var http = MockMvcBuilders.standaloneSetup(new OportunidadesRecorrenciaController(consulta)).build();
 
         http.perform(get("/api/v1/empresas/C01/oportunidades-recorrencia"))

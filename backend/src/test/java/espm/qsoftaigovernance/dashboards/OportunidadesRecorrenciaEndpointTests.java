@@ -102,7 +102,7 @@ class OportunidadesRecorrenciaEndpointTests {
         assertThat(lista).isEqualTo(json.readTree("""
                 {
                   "empresaId":"%s", "periodo":{"inicioInclusivo":"2025-06-01T00:00:00Z","fimExclusivo":"2025-07-01T00:00:00Z"},
-                  "fonte":"AI_USAGE_LOGS", "versaoRegra":"recorrencia-contexto-v1", "minimoChamadas":10,
+                  "fonte":"AI_USAGE_LOGS", "versaoRegra":"recorrencia-contexto-v2", "minimoChamadas":10, "origemLimiar":"PADRAO",
                   "estado":"OPORTUNIDADE_DISPONIVEL", "cobertura":{"chamadasElegiveis":42,"chamadasContextualizadas":10},
                   "oportunidades":[{"contextoId":"%s","titulo":"Uso frequente de IA","chamadas":10}]
                 }
