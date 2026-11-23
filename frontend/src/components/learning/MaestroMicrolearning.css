@@ -1,0 +1,76 @@
+.maestro-learning-organic { align-items: flex-end; }
+.maestro-learning-trigger { cursor: pointer; }
+.maestro-learning-trigger-organic {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.2rem;
+  border: 0;
+  border-radius: 1.4rem;
+  background: transparent;
+}
+.maestro-learning-speech {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 3.35rem;
+  max-width: 11.5rem;
+  flex-direction: column;
+  justify-content: center;
+  border: 1px solid #d9e5d3;
+  border-radius: 1.2rem 1.2rem 0.35rem 1.2rem;
+  background: #fff;
+  padding: 0.75rem 1rem;
+  box-shadow: 0 5px 18px rgb(4 47 46 / 8%);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+.maestro-learning-speech::after {
+  position: absolute;
+  right: -0.42rem;
+  bottom: 0.55rem;
+  width: 0.72rem;
+  height: 0.72rem;
+  border-right: 1px solid #d9e5d3;
+  border-bottom: 1px solid #d9e5d3;
+  background: #fff;
+  content: '';
+  transform: rotate(-35deg) skew(10deg);
+}
+.maestro-learning-mascot {
+  position: relative;
+  display: block;
+  width: clamp(6.5rem, 11vw, 8.4rem);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #dce9bd;
+}
+.maestro-learning-mascot-idle,
+.maestro-learning-frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.maestro-learning-mascot-idle { animation: maestro-learning-sway 3.8s ease-in-out infinite; }
+.maestro-learning-frame { object-fit: contain; mix-blend-mode: multiply; transition: opacity 180ms ease; }
+.maestro-learning-frame-rest { opacity: 1; }
+.maestro-learning-frame-hover { opacity: 0; }
+.maestro-learning-trigger-organic:hover .maestro-learning-frame-rest,
+.maestro-learning-trigger-organic:focus-visible .maestro-learning-frame-rest { opacity: 0; }
+.maestro-learning-trigger-organic:hover .maestro-learning-frame-hover,
+.maestro-learning-trigger-organic:focus-visible .maestro-learning-frame-hover { opacity: 1; }
+.maestro-learning-trigger-organic:hover .maestro-learning-mascot-idle,
+.maestro-learning-trigger-organic:focus-visible .maestro-learning-mascot-idle { animation: maestro-learning-perk 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.maestro-learning-trigger-organic:hover .maestro-learning-speech,
+.maestro-learning-trigger-organic:focus-visible .maestro-learning-speech { transform: translateY(-2px); box-shadow: 0 8px 24px rgb(4 47 46 / 13%); }
+@keyframes maestro-learning-sway {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-4px) rotate(1deg); }
+}
+@keyframes maestro-learning-perk {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.04, 0.95); }
+  65% { transform: scale(0.98, 1.045) translateY(-4px); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .maestro-learning-mascot-idle { animation: none; }
+  .maestro-learning-frame, .maestro-learning-speech { transition: none; }
+}

@@ -7,14 +7,18 @@ import {
 } from '../../services/aprendizado';
 import { abrirOferta } from './abrirOferta';
 import { LearningLesson } from './LearningLesson';
+import './MaestroMicrolearning.css';
 
 type Consulta = 'carregando' | 'pronta' | 'erroContexto' | 'erroLista';
 
 const foco = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maestro-navy';
 
-type MaestroMicrolearningProps = ContextoAprendizado & { caminhoCatalogo?: string };
+type MaestroMicrolearningProps = ContextoAprendizado & {
+  caminhoCatalogo?: string;
+  apresentacao?: 'padrao' | 'organica';
+};
 
-export function MaestroMicrolearning({ tela, from, to, caminhoCatalogo }: MaestroMicrolearningProps) {
+export function MaestroMicrolearning({ tela, from, to, caminhoCatalogo, apresentacao = 'padrao' }: MaestroMicrolearningProps) {
   const [ofertas, setOfertas] = useState<OfertaAprendizado[]>([]);
   const [consulta, setConsulta] = useState<Consulta>('carregando');
   const [balaoAberto, setBalaoAberto] = useState(false);
@@ -123,7 +127,7 @@ export function MaestroMicrolearning({ tela, from, to, caminhoCatalogo }: Maestr
   }
 
   return (
-    <section aria-label="Aprendizado com o Maestro" className="flex w-full flex-col gap-2 sm:w-fit sm:max-w-sm"
+    <section aria-label="Aprendizado com o Maestro" className={`flex w-full flex-col gap-2 ${apresentacao === 'organica' ? 'maestro-learning-organic sm:w-fit' : 'sm:w-fit sm:max-w-sm'}`}
       onKeyDown={evento => {
         if (balaoAberto && evento.key === 'Escape') {
           evento.preventDefault();
@@ -134,19 +138,31 @@ export function MaestroMicrolearning({ tela, from, to, caminhoCatalogo }: Maestr
       <button ref={botao} type="button" aria-label="Aprender com o Maestro" aria-expanded={balaoAberto}
         aria-controls={balaoId} aria-describedby={ativas.length ? sinalId : undefined}
         onClick={() => balaoAberto ? fecharBalao() : setBalaoAberto(true)}
-        className={'inline-flex w-fit items-center gap-3 rounded-xl border border-[#bfd5c6] bg-white py-1 pl-1 pr-3 text-left text-maestro-navy hover:bg-[#f2f7ee] ' + foco}>
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-[#dce9bd]">
-          <img src="/maestro/batuta-microlearning.webp"
-            alt="Batuta, mascote do Maestro" width={48} height={48} className="h-12 w-12 object-contain" />
-        </span>
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="text-sm font-semibold">Aprender com o Maestro</span>
-          {ativas.length > 0 && (
-            <span id={sinalId} className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#dce9bd] px-2 py-0.5 text-xs font-semibold text-[#003b37]">
+        className={`maestro-learning-trigger ${apresentacao === 'organica' ? 'maestro-learning-trigger-organic' : 'inline-flex w-fit items-center gap-3 rounded-xl border border-[#bfd5c6] bg-white py-1 pl-1 pr-3 hover:bg-[#f2f7ee]'} text-left text-maestro-navy ${foco}`}>
+        {apresentacao === 'organica' ? <>
+          <span className="maestro-learning-speech">
+            <span className="text-sm font-semibold">Aprender com o Maestro</span>
+            {ativas.length > 0 && <span id={sinalId} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-[#dce9bd] px-2 py-0.5 text-xs font-semibold text-[#003b37]">
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-maestro-teal" /> Lição disponível
+            </span>}
+          </span>
+          <span className="maestro-learning-mascot" aria-hidden="true">
+            <span className="maestro-learning-mascot-idle">
+              <img src="/maestro/maestro-decisao.png" alt="" width={168} height={168} className="maestro-learning-frame maestro-learning-frame-rest" />
+              <img src="/maestro/maestro-decisao-hover.png" alt="" width={168} height={168} className="maestro-learning-frame maestro-learning-frame-hover" />
             </span>
-          )}
-        </span>
+          </span>
+        </> : <>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-[#dce9bd]">
+            <img src="/maestro/batuta-microlearning.webp" alt="Batuta, mascote do Maestro" width={48} height={48} className="h-12 w-12 object-contain" />
+          </span>
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="text-sm font-semibold">Aprender com o Maestro</span>
+            {ativas.length > 0 && <span id={sinalId} className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#dce9bd] px-2 py-0.5 text-xs font-semibold text-[#003b37]">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-maestro-teal" /> Lição disponível
+            </span>}
+          </span>
+        </>}
       </button>
 
       <div id={balaoId} hidden={!balaoAberto} className="w-full min-w-0 rounded-xl border border-[#bfd5c6] bg-white p-4 text-sm text-maestro-navy shadow-sm">
