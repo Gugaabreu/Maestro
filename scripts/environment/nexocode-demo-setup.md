@@ -33,7 +33,9 @@ Nao executa `docker compose down --volumes` e nao altera as chamadas originais.
 
 O alerta FinOps da cena administrativa é sintético. Aplique ou reaplique a carga após
 a execução diária do motor FinOps (00:10 UTC) e confirme, no ensaio do dia, que ele
-continua `ATIVO` antes de abrir a conta administrativa.
+continua `ATIVO` antes de abrir a conta administrativa. O Compose local deixa esse
+agendamento desabilitado por padrão; use `FINOPS_ALERTS_SCHEDULING_ENABLED=true` no
+`backend/.env` somente quando quiser testar explicitamente o motor agendado.
 
 Para reproduzir **alteracoes feitas depois pela interface do admin** em outro
 computador, transforme-as em uma nova carga versionada e revisada. Se a equipe

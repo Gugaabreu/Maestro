@@ -10,7 +10,6 @@ BEGIN;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM companies WHERE company_id = 'C01')
-       OR NOT EXISTS (SELECT 1 FROM departments WHERE company_id = 'C01' AND department_id = 'C01-D01')
        OR NOT EXISTS (SELECT 1
                       FROM auth_users u
                       JOIN employees e ON e.company_id = u.company_id AND e.employee_id = u.user_id
@@ -19,10 +18,11 @@ BEGIN
        OR NOT EXISTS (SELECT 1
                       FROM auth_users u
                       JOIN department_managers dm ON dm.company_id = u.company_id AND dm.manager_id = u.user_id
+                      JOIN employees e ON e.company_id = u.company_id AND e.employee_id = u.user_id
                       WHERE u.company_id = 'C01' AND u.user_id = 'C01-E0007'
-                        AND u.access_role = 'MANAGER' AND u.active
-                        AND dm.department_id = 'C01-D01') THEN
-        RAISE EXCEPTION 'A carga SUI-405 exige C01-D01, o colaborador demonstrativo C01-E0205 ativo e o gestor C01-E0007 responsável pelo departamento da cena de ranking.';
+                        AND u.access_role = 'MANAGER' AND u.active AND e.active
+                        AND dm.department_id = e.department_id) THEN
+        RAISE EXCEPTION 'A carga SUI-405 exige o colaborador demonstrativo C01-E0205 ativo e o gestor C01-E0007 responsável pelo seu próprio departamento.';
     END IF;
 END
 $$;
@@ -75,7 +75,7 @@ SET alert_period = EXCLUDED.alert_period,
     resolved_at = NULL;
 
 INSERT INTO finops_alert_evidence (alert_id, display_order, evidence_key, label, evidence_value, unit)
-VALUES ('sui405-orcamento-2026-07', 1, 'percentual_orcamento', 'Orçamento consumido', '72', '%')
+VALUES ('sui405-orcamento-2026-07', 99, 'percentual_orcamento', 'Orçamento consumido', '72', '%')
 ON CONFLICT (alert_id, evidence_key) DO UPDATE
 SET display_order = EXCLUDED.display_order,
     label = EXCLUDED.label,
