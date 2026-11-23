@@ -157,7 +157,7 @@ export function Sidebar({ items, isMobileOpen, onClose, sectionTitle, sectionDes
   return (
     <>
       {isMobileOpen && <MobileSidebar items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} collaboratorScope={collaboratorScope} managerScope={managerScope} />}
-      <aside className="hidden w-72 shrink-0 flex-col bg-maestro-navy text-white lg:flex">
+      <aside className="hidden w-72 shrink-0 flex-col border-r border-white/25 bg-maestro-navy text-white lg:flex">
         <SidebarContent items={items} onClose={onClose} sectionTitle={sectionTitle} sectionDescription={sectionDescription} analysisCompanyId={analysisCompanyId} collaboratorScope={collaboratorScope} managerScope={managerScope} showClose={false} />
       </aside>
     </>
