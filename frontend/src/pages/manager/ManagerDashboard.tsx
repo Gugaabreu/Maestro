@@ -146,7 +146,8 @@ export function ManagerDashboard() {
     {user.company?.id && dashboard && !failure && (
       <div className="mt-4" hidden={loading}>
         <MaestroMicrolearning key={user.company.id + ':' + user.id} tela="PAINEL_GESTOR"
-          from={dashboard.currentPeriod.from.slice(0, 10)} to={dashboard.currentPeriod.to.slice(0, 10)} />
+          from={dashboard.currentPeriod.from.slice(0, 10)} to={dashboard.currentPeriod.to.slice(0, 10)}
+          caminhoCatalogo="/gestor/aprendizado" />
       </div>
     )}
     {loading && <p role="status" className="mt-7 rounded-2xl bg-white p-6 text-sm">Carregando indicadores…</p>}
