@@ -54,7 +54,26 @@
   font-weight: 500;
 }
 
-.maestro-spotlight { position: relative; isolation: isolate; display: grid; place-items: center; min-height: 280px; }
+.maestro-spotlight { position: relative; isolation: isolate; display: grid; grid-template-rows: auto 1fr auto; place-items: center; min-height: 280px; }
+.maestro-ranking-highlight {
+  z-index: 1;
+  display: flex;
+  width: fit-content;
+  max-width: min(92%, 360px);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  border: 1px solid color-mix(in oklch, var(--m-sun) 68%, white);
+  border-radius: 14px;
+  background: var(--m-sun);
+  padding: 10px 14px;
+  color: var(--m-navy-deep);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 16%);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.maestro-ranking-highlight svg { flex: 0 0 auto; }
 .maestro-beam {
   position: absolute; inset: 0 8% 12%; z-index: -1;
   clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);

@@ -1,11 +1,10 @@
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarRange, CheckCircle2, Download, Info, Layers3, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
 import { MaestroMicrolearning } from '../../components/learning/MaestroMicrolearning';
 import { dashboardFailure, useDashboardQuery } from '../../hooks/useDashboardQuery';
 import { getCollaboratorDashboard, type DashboardFilters, type DashboardData, type MetricSnapshot } from '../../services/dashboards';
 import { downloadDashboardCsv } from '../../services/dashboardCsv';
-import { getMyRankingStatus } from '../../services/myRankingStatus';
 import { useAuthStore } from '../../store/authStore';
 import { collaboratorDashboardPeriod, useCollaboratorFilters } from '../../store/collaboratorFilters';
 
@@ -46,19 +45,9 @@ export function CollaboratorDashboard() {
   const referenceMonth = useCollaboratorFilters(state => state.referenceMonth);
   const months = useCollaboratorFilters(state => state.months);
   const [showDefinitions, setShowDefinitions] = useState(false);
-  const [insideRanking, setInsideRanking] = useState(false);
   const filters = { period: collaboratorDashboardPeriod(months), referenceMonth };
   const load = useCallback((requestFilters: DashboardFilters, signal?: AbortSignal) => getCollaboratorDashboard(requestFilters, signal), []);
   const { dashboard, error, loading, retry } = useDashboardQuery(load, filters);
-  useEffect(() => {
-    if (!user?.company?.id || !dashboard || loading || error) { setInsideRanking(false); return; }
-    const controller = new AbortController();
-    setInsideRanking(false);
-    void getMyRankingStatus(user.company.id, dashboard.currentPeriod.from, dashboard.currentPeriod.to, controller.signal)
-      .then((result) => { if (!controller.signal.aborted) setInsideRanking(result.dentroDoTop); })
-      .catch(() => { if (!controller.signal.aborted) setInsideRanking(false); });
-    return () => controller.abort();
-  }, [user?.company?.id, dashboard, loading, error]);
   const firstName = useMemo(() => user?.name.trim().split(/\s+/)[0] ?? '', [user?.name]);
   const failure = error ? dashboardFailure(error, true) : null;
   if (!user) return null;
@@ -69,12 +58,7 @@ export function CollaboratorDashboard() {
       <div className="flex flex-col items-start gap-2 lg:items-end">
         {user.company?.id && (
           <MaestroMicrolearning key={user.company.id + ':' + user.id}
-            tela="PAINEL_COLABORADOR" caminhoCatalogo="/colaborador/aprendizado" />
-        )}
-        {insideRanking && (
-          <p role="status" className="max-w-60 rounded-xl bg-white px-4 py-3 text-sm font-medium text-maestro-navy shadow-sm">
-            Você está entre as pessoas do ranking neste período. Parabéns!
-          </p>
+            tela="PAINEL_COLABORADOR" caminhoCatalogo="/colaborador/aprendizado" apresentacao="organica" />
         )}
       </div>
     </header>

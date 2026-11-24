@@ -142,14 +142,20 @@ export function ManagerDashboard() {
   const failure = error ? dashboardFailure(error) : null;
   if (!user) return null;
   return <AppShell user={user}><main className="mx-auto max-w-[1120px] pb-10">
-    <header><p className="text-sm font-semibold text-maestro-teal">{user.department?.name ? `O departamento ${user.department.name} em perspectiva` : 'Seu departamento em perspectiva'}</p><h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Olá, Gestor</h1><p className="mt-2 text-sm text-slate-600">Os indicadores abaixo representam o departamento, incluindo seu uso. Seus dados individuais estão em <Link to="/gestor/meu-uso" className="font-semibold text-maestro-teal underline underline-offset-4 hover:text-maestro-navy">Meu uso</Link>.</p></header>
-    {user.company?.id && dashboard && !failure && (
-      <div className="mt-4" hidden={loading}>
+    <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-maestro-teal">{user.department?.name ? `O departamento ${user.department.name} em perspectiva` : 'Seu departamento em perspectiva'}</p>
+        <h1 className="mt-2 font-poppins text-4xl font-semibold tracking-tight text-maestro-navy">Olá, Gestor</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Os indicadores abaixo representam o departamento, incluindo seu uso. Seus dados individuais estão em <Link to="/gestor/meu-uso" className="font-semibold text-maestro-teal underline underline-offset-4 hover:text-maestro-navy">Meu uso</Link>.</p>
+      </div>
+      {user.company?.id && dashboard && !failure && (
+        <div className="flex justify-end lg:shrink-0" hidden={loading}>
         <MaestroMicrolearning key={user.company.id + ':' + user.id} tela="PAINEL_GESTOR"
           from={dashboard.currentPeriod.from.slice(0, 10)} to={dashboard.currentPeriod.to.slice(0, 10)}
-          caminhoCatalogo="/gestor/aprendizado" />
-      </div>
-    )}
+          caminhoCatalogo="/gestor/aprendizado" apresentacao="organica" />
+        </div>
+      )}
+    </header>
     {loading && <p role="status" className="mt-7 rounded-2xl bg-white p-6 text-sm">Carregando indicadores…</p>}
     {!loading && failure && <div role="alert" className="mt-7 rounded-2xl bg-white p-6 text-sm"><p>{failure.message}</p>{failure.retry && <button type="button" onClick={() => void retry()} className="mt-3 font-semibold text-maestro-teal underline">Tentar novamente</button>}</div>}
     {!loading && !failure && dashboard && <><TeamIndicators data={dashboard}/><DepartmentMetricCards data={dashboard}/></>}
