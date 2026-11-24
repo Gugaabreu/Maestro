@@ -39,7 +39,7 @@ function Hero({ greeting, title, instrument, children }: {
       <h2 id="profile-summary-heading" className="maestro-title">{title}</h2>
       {children}
     </div>
-    {instrument && <figure className="maestro-spotlight" aria-hidden="true">
+    {instrument && <figure className="maestro-spotlight">
       <div className="maestro-beam" />
       <InstrumentMascot id={instrument.id} />
       <div className="maestro-floor" />
