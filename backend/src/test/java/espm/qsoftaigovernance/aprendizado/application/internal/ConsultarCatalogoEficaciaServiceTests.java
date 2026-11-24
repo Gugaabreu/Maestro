@@ -1,5 +1,6 @@
 package espm.qsoftaigovernance.aprendizado.application.internal;
 
+import espm.qsoftaigovernance.aprendizado.application.ConsultarCatalogoEficaciaUseCase;
 import espm.qsoftaigovernance.aprendizado.application.spi.CatalogoEficaciaRepository;
 import espm.qsoftaigovernance.identidade.application.EscopoEmpresaUseCase;
 import org.junit.jupiter.api.Test;
@@ -197,6 +198,58 @@ class ConsultarCatalogoEficaciaServiceTests {
     }
 
     @Test
+    void cincoConclusoesSemTentativasPermanecemSemEvidencia() {
+        when(escopo.exigirConsultaMetricas("C01"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
+        var resultado = catalogoComCincoObservacoes(4, 0, 0,
+                BigDecimal.valueOf(70), BigDecimal.valueOf(80),
+                BigDecimal.valueOf(100), BigDecimal.valueOf(90));
+
+        assertThat(resultado.classificacao()).isEqualTo("SEM_EVIDENCIA");
+        assertThat(resultado.desafio().suprimida()).isTrue();
+    }
+
+    @Test
+    void ausenciaDeUmaDasComparacoesMantemClassificacaoSemEvidencia() {
+        when(escopo.exigirConsultaMetricas("C01"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
+
+        var semSucesso = catalogoComCincoObservacoes(4, 1, 1,
+                null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(90));
+        var semTokens = catalogoComCincoObservacoes(4, 1, 1,
+                BigDecimal.valueOf(70), BigDecimal.valueOf(80), null, null);
+
+        assertThat(semSucesso.classificacao()).isEqualTo("SEM_EVIDENCIA");
+        assertThat(semSucesso.taxaSucesso().suprimida()).isTrue();
+        assertThat(semTokens.classificacao()).isEqualTo("SEM_EVIDENCIA");
+        assertThat(semTokens.tokensPorChamada().suprimida()).isTrue();
+    }
+
+    @Test
+    void reducaoDeTokensPodeClassificarAjudouMesmoSemAltaRelevanteDeSucesso() {
+        when(escopo.exigirConsultaMetricas("C01"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
+
+        var item = catalogoComCincoObservacoes(4, 1, 1,
+                BigDecimal.valueOf(80), BigDecimal.valueOf(80),
+                BigDecimal.valueOf(100), BigDecimal.valueOf(90));
+
+        assertThat(item.classificacao()).isEqualTo("AJUDOU");
+    }
+
+    @Test
+    void sinaisNaFaixaIntermediariaPermanecemSemEvidencia() {
+        when(escopo.exigirConsultaMetricas("C01"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
+
+        var item = catalogoComCincoObservacoes(3, 5, 3,
+                BigDecimal.valueOf(80), BigDecimal.valueOf(80),
+                BigDecimal.valueOf(100), BigDecimal.valueOf(100));
+
+        assertThat(item.classificacao()).isEqualTo("SEM_EVIDENCIA");
+    }
+
+    @Test
     void baseZeroMantemVariacaoPublicavelSemInventarPercentual() {
         when(escopo.exigirConsultaMetricas("C01"))
                 .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
@@ -212,6 +265,20 @@ class ConsultarCatalogoEficaciaServiceTests {
 
         assertThat(variacao.suprimida()).isFalse();
         assertThat(variacao.variacaoPercentual()).isNull();
+    }
+
+    private ConsultarCatalogoEficaciaUseCase.Item catalogoComCincoObservacoes(
+            int nota, int tentativas, int aprovadas,
+            BigDecimal sucessoAntes, BigDecimal sucessoDepois,
+            BigDecimal tokensAntes, BigDecimal tokensDepois
+    ) {
+        var licaoId = java.util.UUID.randomUUID();
+        var observacoes = java.util.stream.IntStream.range(0, 5).mapToObj(i ->
+                new CatalogoEficaciaRepository.Observacao(licaoId, "ML-P01", "Dados fictícios", "1",
+                        "MANAGER", "CURADA", false, true, true, true, nota, tentativas, aprovadas,
+                        sucessoAntes, sucessoDepois, tokensAntes, tokensDepois)).toList();
+        when(repositorio.consultar("C01", null, inicio, fim)).thenReturn(observacoes);
+        return servico.consultar("C01", inicio, fim).licoes().getFirst();
     }
 
     private static CatalogoEficaciaRepository.Observacao observacao(String versao, int nota, int tentativas, int aprovadas) {

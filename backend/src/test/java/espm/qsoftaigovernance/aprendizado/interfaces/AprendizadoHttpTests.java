@@ -273,6 +273,21 @@ class AprendizadoHttpTests {
         http.perform(get(rota + parametros + "&employee=x")
                         .header("Authorization", bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN")))
                 .andExpect(status().isBadRequest());
+        http.perform(get(rota + "?fim=2026-11-01&filtro=x")
+                        .header("Authorization", bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN")))
+                .andExpect(status().isBadRequest());
+        http.perform(get(rota + "?inicio=2026-08-01&filtro=x")
+                        .header("Authorization", bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN")))
+                .andExpect(status().isBadRequest());
+        http.perform(get(rota + "?inicio=2026-08-01&inicio=2026-09-01&fim=2026-11-01")
+                        .header("Authorization", bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN")))
+                .andExpect(status().isBadRequest());
+        http.perform(get(rota + "?inicio=2026-08-01&fim=2026-10-01&fim=2026-11-01")
+                        .header("Authorization", bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN")))
+                .andExpect(status().isBadRequest());
+        http.perform(get(rota + "?inicio=2026-08-XX&fim=2026-11-01")
+                        .header("Authorization", bearer(EMPRESA, ADMIN_EMPRESA, "TENANT_ADMIN")))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
