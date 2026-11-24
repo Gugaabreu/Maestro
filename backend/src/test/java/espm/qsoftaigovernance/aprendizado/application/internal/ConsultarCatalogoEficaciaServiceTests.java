@@ -126,6 +126,31 @@ class ConsultarCatalogoEficaciaServiceTests {
     }
 
     @Test
+    void plataformaNaoPodeConsultarCatalogoDeTenant() {
+        when(escopo.exigirConsultaMetricas("C01"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, "PLATFORM-ADMIN"));
+
+        assertThatThrownBy(() -> servico.consultar("C01", inicio, fim))
+                .isInstanceOf(espm.qsoftaigovernance.identidade.application.AcessoEmpresaNegadoException.class);
+        verifyNoInteractions(repositorio);
+    }
+
+    @Test
+    void rejeitaPeriodosAusentesInvertidosOuMaioresQueUmAno() {
+        assertThatThrownBy(() -> servico.consultar("C01", null, fim))
+                .isInstanceOf(espm.qsoftaigovernance.aprendizado.application.AprendizadoException.class);
+        assertThatThrownBy(() -> servico.consultar("C01", inicio, null))
+                .isInstanceOf(espm.qsoftaigovernance.aprendizado.application.AprendizadoException.class);
+        assertThatThrownBy(() -> servico.consultar("C01", inicio, inicio))
+                .isInstanceOf(espm.qsoftaigovernance.aprendizado.application.AprendizadoException.class);
+        assertThatThrownBy(() -> servico.consultar("C01", fim, inicio))
+                .isInstanceOf(espm.qsoftaigovernance.aprendizado.application.AprendizadoException.class);
+        assertThatThrownBy(() -> servico.consultar("C01", LocalDate.of(2025, 1, 1), LocalDate.of(2026, 1, 3)))
+                .isInstanceOf(espm.qsoftaigovernance.aprendizado.application.AprendizadoException.class);
+        verifyNoInteractions(escopo, repositorio);
+    }
+
+    @Test
     void evidenciaNegativaClassificaNaoAjudou() {
         when(escopo.exigirConsultaMetricas("C01"))
                 .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
@@ -151,6 +176,42 @@ class ConsultarCatalogoEficaciaServiceTests {
         when(repositorio.consultar("C01", null, inicio, fim)).thenReturn(negativas);
         assertThat(servico.consultar("C01", inicio, fim).licoes().getFirst().classificacao())
                 .isEqualTo("SEM_EVIDENCIA");
+    }
+
+    @Test
+    void cincoConclusoesSemAvaliacoesPermanecemSemEvidencia() {
+        when(escopo.exigirConsultaMetricas("C01"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
+        var licaoId = java.util.UUID.randomUUID();
+        var semAvaliacoes = java.util.stream.IntStream.range(0, 5).mapToObj(i ->
+                new CatalogoEficaciaRepository.Observacao(licaoId, "ML-P01", "Dados fictícios", "1",
+                        "MANAGER", "CURADA", false, true, true, true, null, 1, 1,
+                        BigDecimal.valueOf(70), BigDecimal.valueOf(80),
+                        BigDecimal.valueOf(100), BigDecimal.valueOf(90))).toList();
+        when(repositorio.consultar("C01", null, inicio, fim)).thenReturn(semAvaliacoes);
+
+        var item = servico.consultar("C01", inicio, fim).licoes().getFirst();
+
+        assertThat(item.classificacao()).isEqualTo("SEM_EVIDENCIA");
+        assertThat(item.utilidade().suprimida()).isTrue();
+    }
+
+    @Test
+    void baseZeroMantemVariacaoPublicavelSemInventarPercentual() {
+        when(escopo.exigirConsultaMetricas("C01"))
+                .thenReturn(new EscopoEmpresaUseCase.ContextoMetricas(null, null, null, null));
+        var licaoId = java.util.UUID.randomUUID();
+        var observacoes = java.util.stream.IntStream.range(0, 5).mapToObj(i ->
+                new CatalogoEficaciaRepository.Observacao(licaoId, "ML-P01", "Dados fictícios", "1",
+                        "MANAGER", "CURADA", false, true, true, true, 4, 1, 1,
+                        BigDecimal.ZERO, BigDecimal.valueOf(80), BigDecimal.valueOf(100), BigDecimal.valueOf(100)))
+                .toList();
+        when(repositorio.consultar("C01", null, inicio, fim)).thenReturn(observacoes);
+
+        var variacao = servico.consultar("C01", inicio, fim).licoes().getFirst().taxaSucesso();
+
+        assertThat(variacao.suprimida()).isFalse();
+        assertThat(variacao.variacaoPercentual()).isNull();
     }
 
     private static CatalogoEficaciaRepository.Observacao observacao(String versao, int nota, int tentativas, int aprovadas) {
