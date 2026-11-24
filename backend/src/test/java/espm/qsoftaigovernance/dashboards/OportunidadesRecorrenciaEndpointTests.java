@@ -105,19 +105,28 @@ class OportunidadesRecorrenciaEndpointTests {
                   "empresaId":"%s", "periodo":{"inicioInclusivo":"2025-06-01T00:00:00Z","fimExclusivo":"2025-07-01T00:00:00Z"},
                   "fonte":"AI_USAGE_LOGS", "versaoRegra":"recorrencia-contexto-v2", "minimoChamadas":10, "origemLimiar":"PADRAO",
                   "estado":"OPORTUNIDADE_DISPONIVEL", "cobertura":{"chamadasElegiveis":42,"chamadasContextualizadas":10},
-                  "oportunidades":[{"contextoId":"%s","titulo":"Uso frequente de IA","chamadas":10}]
+                  "oportunidades":[{"contextoId":"%s","titulo":"Uso frequente de IA","chamadas":10,
+                    "evidencias":{"registrosConsolidados":3,"ferramentaPredominante":"%s","modeloPredominante":"Modelo",
+                    "departamentos":"Operações","pessoas":{"quantidade":null,"estado":"GRUPO_PEQUENO_SUPRIMIDO"},
+                    "tokensEntradaMediosPorChamada":3.0,"tokensSaidaMediosPorChamada":1.5},
+                    "custoEstimado":{"valorUsd":0.0,"estadoEconomico":"DISPONIVEL"}}]
                 }
-                """.formatted(id("A-C"), contexto)));
+                """.formatted(id("A-C"), contexto, id("T"))));
 
         var detalhe = get(caminho + "/" + contexto + PERIODO, admin);
         assertThat(detalhe.statusCode()).isEqualTo(200);
         assertThat(detalhe.headers().firstValue("Cache-Control")).contains("no-store");
         assertThat(detalhe.body()).doesNotContain(APLICACAO, id("A-P"), id("A-E"), id("A-D"), "prompt", "external_request_id");
         var oportunidade = json.readTree(detalhe.body()).path("oportunidade");
-        assertThat(oportunidade.size()).isEqualTo(7);
+        assertThat(oportunidade.size()).isEqualTo(8);
         assertThat(oportunidade.path("contextoId").asString()).isEqualTo(contexto);
         assertThat(oportunidade.path("chamadas").asLong()).isEqualTo(10);
         assertThat(oportunidade.at("/evidencias/registrosConsolidados").asLong()).isEqualTo(3);
+        assertThat(oportunidade.at("/evidencias/pessoas/estado").asString()).isEqualTo("GRUPO_PEQUENO_SUPRIMIDO");
+        assertThat(oportunidade.at("/evidencias/pessoas/quantidade").isNull()).isTrue();
+        assertThat(oportunidade.at("/evidencias/tokensEntradaMediosPorChamada").decimalValue())
+                .isEqualByComparingTo("3.0");
+        assertThat(oportunidade.at("/custoEstimado/estadoEconomico").asString()).isEqualTo("DISPONIVEL");
         assertThat(oportunidade.at("/proposta/tipo").asString()).isEqualTo("SKILL_CORPORATIVA");
         assertThat(oportunidade.at("/proposta/acao").asString())
                 .startsWith("Confira com a equipe")

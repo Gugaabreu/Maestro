@@ -4,6 +4,16 @@ export interface RecurrenceSummary {
   contextoId: string;
   titulo: string;
   chamadas: number;
+  evidencias: {
+    registrosConsolidados: number;
+    ferramentaPredominante: string;
+    modeloPredominante: string;
+    departamentos: string;
+    pessoas: { quantidade: number | null; estado: 'DISPONIVEL' | 'GRUPO_PEQUENO_SUPRIMIDO' };
+    tokensEntradaMediosPorChamada: number;
+    tokensSaidaMediosPorChamada: number;
+  };
+  custoEstimado: { valorUsd: number | null; estadoEconomico: 'DISPONIVEL' | 'PRECOS_OU_TOKENS_INCOMPLETOS' };
 }
 
 interface RecurrenceScope {
@@ -23,7 +33,6 @@ export interface RecurrenceList extends RecurrenceScope {
 
 export interface RecurrenceDetail extends RecurrenceScope {
   oportunidade: RecurrenceSummary & {
-    evidencias: { registrosConsolidados: number };
     proposta: { tipo: 'SKILL_CORPORATIVA'; acao: string };
     justificativa: string;
     limitacoes: string[];

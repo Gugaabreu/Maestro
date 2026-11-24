@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-@RestControllerAdvice(assignableTypes = {AprendizadoController.class, GeracaoLicoesController.class})
+@RestControllerAdvice(assignableTypes = {
+        AprendizadoController.class, GeracaoLicoesController.class, CatalogoEficaciaController.class
+})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AprendizadoExceptionHandler {
 

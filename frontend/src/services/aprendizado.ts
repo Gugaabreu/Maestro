@@ -45,6 +45,19 @@ export interface AvaliacaoDesafio {
   tentativasRestantes: number;
 }
 
+export interface MedidaEficacia { valor: number | null; denominador: number | null; suprimida: boolean; significado: string }
+export interface VariacaoEficacia { valorAnterior: number | null; valorPosterior: number | null; variacaoPercentual: number | null; denominador: number | null; suprimida: boolean; significado: string }
+export interface CatalogoEficacia {
+  inicio: string; fim: string; escopo: 'EMPRESA' | 'DEPARTAMENTO'; escopoId?: string | null;
+  amostraMinima: number; ressalvaCausalidade: string;
+  licoes: Array<{
+    licaoId: string; codigo: string; titulo: string; versao: string; papel: 'MANAGER' | 'TENANT_ADMIN' | 'COLLABORATOR'; origem: 'CURADA' | 'GERADA'; demonstracao: boolean; classificacao: 'AJUDOU' | 'SEM_EVIDENCIA' | 'NAO_AJUDOU';
+    alcance: { oferecidas: number | null; iniciadas: number | null; concluidas: number | null; denominador: number | null; suprimida: boolean };
+    utilidade: MedidaEficacia; desafio: MedidaEficacia; taxaSucesso: VariacaoEficacia;
+    tokensPorChamada: VariacaoEficacia; evidencia: string; recomendacao: string;
+  }>;
+}
+
 function ofertaPath(ofertaId: string) {
   return base + '/' + encodeURIComponent(ofertaId);
 }
@@ -96,4 +109,9 @@ export function avaliarUtilidade(ofertaId: string, nota: number, signal?: AbortS
     body: JSON.stringify({ nota }),
     signal,
   });
+}
+
+export function consultarCatalogoEficacia(inicio: string, fim: string, signal?: AbortSignal) {
+  const query = new URLSearchParams({ inicio, fim });
+  return apiRequest<CatalogoEficacia>('/api/bff/aprendizado/catalogo-eficacia?' + query, { signal, cache: 'no-store' });
 }

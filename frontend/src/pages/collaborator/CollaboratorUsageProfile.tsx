@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { AiRecommendationsPanel } from '../../components/analytics/AiRecommendationsPanel';
+import { ProfileLearningGuide } from '../../components/analytics/ProfileLearningGuide';
 import { AppShell } from '../../components/layout/AppShell';
 import { MaestroMicrolearning } from '../../components/learning/MaestroMicrolearning';
 import { getAiUsageProfile, isAxesProfile, type AiUsageInference } from '../../services/aiProfiles';
@@ -215,17 +215,7 @@ function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: stri
           ? <ProfileStage firstName={firstName} profile={profile} instrument={instrument} hours={data.hours}
             lastDay={lastDayOf(data)} tools={data.tools ? summarizeTools(data.tools) : null} />
           : <TuningStage firstName={firstName} reason={unavailableReason(companyId, data)} />}
-        {companyId === 'C01' && !data.profileFailed && <div className="maestro-recommendations">
-          <AiRecommendationsPanel key={key} mode="collaborator" companyId={companyId} month={data.month} tone="dark" />
-        </div>}
-        <section aria-label="Lições curtas para praticar" className="dossier-disclosure flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold">Lições curtas para praticar</h2>
-            <p className="dossier-muted mt-1 text-sm">Veja se há uma lição disponível para este painel.</p>
-          </div>
-          <MaestroMicrolearning key={`${companyId}:${user.id}:perfil`} tela="PAINEL_COLABORADOR"
-            caminhoCatalogo="/colaborador/aprendizado" />
-        </section>
+        {!data.profileFailed && <ProfileLearningGuide key={key} companyId={companyId} month={data.month} />}
         <WindowIndicators data={data} />
         <details className="dossier-disclosure">
           <summary>Entender esta classificação</summary>

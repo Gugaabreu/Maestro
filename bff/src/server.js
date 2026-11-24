@@ -27,6 +27,7 @@ import { createLearningApiClient, learningFailure } from './infrastructure/learn
 const LEARNING_PATH = '/api/bff/aprendizado';
 const OFFER_ID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const LEARNING_OPERATIONS = [
+  { path: /^\/catalogo-eficacia$/, method: 'GET', acceptsPeriod: true },
   { path: /^\/ofertas$/, method: 'GET', acceptsScreen: true },
   { path: /^\/ofertas\/contextuais$/, method: 'POST', field: 'tela', validateBody: isLearningContext },
   { path: /^\/ofertas\/pedidos$/, method: 'POST', field: 'codigoTecnica' },
@@ -79,6 +80,77 @@ function isLearningContext(body) {
     && isLearningDate(body.from) && isLearningDate(body.to) && body.from < body.to;
 }
 
+function isFiniteNumberOrNull(value) {
+  return value === null || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function projectLearningMeasure(value, minimumSample) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || typeof value.suprimida !== 'boolean' || typeof value.significado !== 'string') throw new Error();
+  if (!isFiniteNumberOrNull(value.valor) || !isFiniteNumberOrNull(value.denominador)
+    || (value.suprimida && (value.valor !== null || value.denominador !== null))
+    || (!value.suprimida && (value.valor === null
+      || !Number.isInteger(value.denominador) || value.denominador < minimumSample))) throw new Error();
+  return { valor: value.valor, denominador: value.denominador, suprimida: value.suprimida, significado: value.significado };
+}
+
+function projectLearningVariation(value, minimumSample) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || typeof value.suprimida !== 'boolean' || typeof value.significado !== 'string') throw new Error();
+  if (![value.valorAnterior, value.valorPosterior, value.variacaoPercentual, value.denominador].every(isFiniteNumberOrNull)
+    || (value.suprimida && [value.valorAnterior, value.valorPosterior, value.variacaoPercentual, value.denominador].some(candidate => candidate !== null))
+    || (!value.suprimida && (!Number.isInteger(value.denominador) || value.denominador < minimumSample
+      || value.valorAnterior === null || value.valorPosterior === null))) throw new Error();
+  return {
+    valorAnterior: value.valorAnterior, valorPosterior: value.valorPosterior,
+    variacaoPercentual: value.variacaoPercentual, denominador: value.denominador,
+    suprimida: value.suprimida, significado: value.significado,
+  };
+}
+
+function projectEfficacyCatalog(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value.licoes)
+    || typeof value.inicio !== 'string' || typeof value.fim !== 'string'
+    || !['EMPRESA', 'DEPARTAMENTO'].includes(value.escopo)
+    || !Number.isInteger(value.amostraMinima) || value.amostraMinima < 1
+    || (value.escopoId != null && typeof value.escopoId !== 'string')
+    || typeof value.ressalvaCausalidade !== 'string') throw new Error();
+  return {
+    inicio: value.inicio, fim: value.fim, escopo: value.escopo, escopoId: value.escopoId ?? null,
+    amostraMinima: value.amostraMinima, ressalvaCausalidade: value.ressalvaCausalidade,
+    licoes: value.licoes.map((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)
+        || !['AJUDOU', 'SEM_EVIDENCIA', 'NAO_AJUDOU'].includes(item.classificacao)
+        || !['MANAGER', 'TENANT_ADMIN', 'COLLABORATOR'].includes(item.papel)
+        || !['CURADA', 'GERADA'].includes(item.origem)
+        || typeof item.demonstracao !== 'boolean'
+        || !item.alcance || typeof item.alcance.suprimida !== 'boolean') throw new Error();
+      const requiredStrings = ['licaoId', 'codigo', 'titulo', 'versao', 'papel', 'origem', 'evidencia', 'recomendacao'];
+      if (!requiredStrings.every((field) => typeof item[field] === 'string')) throw new Error();
+      const alcance = [item.alcance.oferecidas, item.alcance.iniciadas, item.alcance.concluidas, item.alcance.denominador];
+      if (!alcance.every(isFiniteNumberOrNull)
+        || (item.alcance.suprimida && alcance.some(candidate => candidate !== null))
+        || (!item.alcance.suprimida && alcance.some(candidate => !Number.isInteger(candidate) || candidate < 0))
+        || (!item.alcance.suprimida && alcance.slice(0, 3).some(candidate => candidate > 0 && candidate < value.amostraMinima))) throw new Error();
+      return {
+        licaoId: item.licaoId, codigo: item.codigo, titulo: item.titulo, versao: item.versao,
+        papel: item.papel, origem: item.origem, demonstracao: item.demonstracao,
+        classificacao: item.classificacao,
+        alcance: {
+          oferecidas: item.alcance.oferecidas, iniciadas: item.alcance.iniciadas,
+          concluidas: item.alcance.concluidas, denominador: item.alcance.denominador,
+          suprimida: item.alcance.suprimida,
+        },
+        utilidade: projectLearningMeasure(item.utilidade, value.amostraMinima),
+        desafio: projectLearningMeasure(item.desafio, value.amostraMinima),
+        taxaSucesso: projectLearningVariation(item.taxaSucesso, value.amostraMinima),
+        tokensPorChamada: projectLearningVariation(item.tokensPorChamada, value.amostraMinima),
+        evidencia: item.evidencia, recomendacao: item.recomendacao,
+      };
+    }),
+  };
+}
+
 async function requestLearningOperation(requestLearning, request, requestUrl) {
   const path = requestUrl.pathname.slice(LEARNING_PATH.length);
   const operation = LEARNING_OPERATIONS.find((candidate) => candidate.path.test(path));
@@ -90,7 +162,12 @@ async function requestLearningOperation(requestLearning, request, requestUrl) {
 
   const searchParams = requestUrl.searchParams;
   const screens = searchParams.getAll('tela');
-  const queryAllowed = operation.acceptsScreen && searchParams.size === screens.length && screens.length <= 1;
+  const periodAllowed = operation.acceptsPeriod && searchParams.size === 2
+    && searchParams.getAll('inicio').length === 1 && searchParams.getAll('fim').length === 1
+    && isLearningDate(searchParams.get('inicio')) && isLearningDate(searchParams.get('fim'))
+    && searchParams.get('inicio') < searchParams.get('fim');
+  const queryAllowed = periodAllowed
+    || (operation.acceptsScreen && searchParams.size === screens.length && screens.length <= 1);
   if (searchParams.size && !queryAllowed) return learningFailure(400, 'Filtro não permitido.');
 
   const body = operation.field ? await readJsonBody(request) : undefined;
@@ -100,10 +177,16 @@ async function requestLearningOperation(requestLearning, request, requestUrl) {
     return learningFailure(400, 'Envie os dados em formato JSON.');
   }
 
-  return requestLearning({
+  const result = await requestLearning({
     path, method: operation.method, searchParams, authorization, body,
     idempotencyKey: operation.forwardIdempotencyKey ? request.headers['idempotency-key'] : undefined,
   });
+  if (path !== '/catalogo-eficacia' || result.status < 200 || result.status >= 300) return result;
+  try {
+    return { ...result, body: projectEfficacyCatalog(result.body) };
+  } catch {
+    return learningFailure(502);
+  }
 }
 
 export function createRequestHandler({
