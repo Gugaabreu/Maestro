@@ -7,16 +7,29 @@ import { LearningLesson } from './LearningLesson';
 import { ApiError } from '../../services/api';
 import { efetivarOfertasContextuais, listarOfertas, pedirLicao, type ContextoAprendizado, type LicaoAprendizado, type OfertasAprendizado } from '../../services/aprendizado';
 import { useAuthStore } from '../../store/authStore';
+import { LearningEfficacyCatalog } from './LearningEfficacyCatalog';
 
 const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#003b37] px-4 py-2 text-sm font-semibold text-white hover:bg-maestro-teal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maestro-navy disabled:opacity-60';
 const lessonCardClass = 'flex flex-col items-start gap-3 rounded-xl border border-slate-200 p-3';
 
 type LearningCatalogProps = { contexto: ContextoAprendizado; returnTo: string; title: string; description: string };
 
+export function periodoAdministrativo(agora = new Date()) {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: 'numeric',
+  }).formatToParts(agora);
+  const ano = Number(partes.find(parte => parte.type === 'year')?.value);
+  const mes = Number(partes.find(parte => parte.type === 'month')?.value) - 1;
+  const fim = new Date(Date.UTC(ano, mes, 1));
+  const inicio = new Date(Date.UTC(fim.getUTCFullYear(), fim.getUTCMonth() - 3, 1));
+  return { inicio: inicio.toISOString().slice(0, 10), fim: fim.toISOString().slice(0, 10) };
+}
+
 export function LearningCatalog({ contexto, returnTo, title, description }: LearningCatalogProps) {
   const user = useAuthStore(state => state.user);
   const [search, setSearch] = useSearchParams();
   const context = useMemo<ContextoAprendizado>(() => contexto, [contexto]);
+  const periodoAdmin = useMemo(periodoAdministrativo, []);
   const [lista, setLista] = useState<OfertasAprendizado>();
   const [licao, setLicao] = useState<LicaoAprendizado>();
   const [ocupado, setOcupado] = useState(false);
@@ -91,6 +104,9 @@ export function LearningCatalog({ contexto, returnTo, title, description }: Lear
           {lista.catalogo.length ? <ul className="mt-4 space-y-3">{lista.catalogo.map(item => <li key={item.codigoTecnica} className={lessonCardClass}><p className="min-w-0 w-full font-semibold text-maestro-navy">{item.titulo}</p><button type="button" className={actionClass} aria-label={'Pedir lição: ' + item.titulo} disabled={ocupado} onClick={() => void abrirLicao(async signal => (await pedirLicao(item.codigoTecnica, signal)).ofertaId)}>Pedir lição <ArrowRight size={16} aria-hidden="true" /></button></li>)}</ul> : <p className="mt-2 flex gap-2 text-sm leading-6 text-slate-600"><Clock3 className="mt-1 shrink-0" size={16} aria-hidden="true" /> Nenhuma lição publicada para seu perfil agora.</p>}
         </section>
       </div>}
+      {lista && context.tela !== 'PAINEL_COLABORADOR' && <LearningEfficacyCatalog
+        inicio={context.tela === 'PAINEL_GESTOR' ? context.from : periodoAdmin.inicio}
+        fim={context.tela === 'PAINEL_GESTOR' ? context.to : periodoAdmin.fim} />}
     </>}
   </main></AppShell>;
 }
