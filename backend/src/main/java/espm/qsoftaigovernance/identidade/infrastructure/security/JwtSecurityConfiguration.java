@@ -78,6 +78,8 @@ public class JwtSecurityConfiguration {
                                 "/api/v1/empresas/*/aprendizado/ofertas/**")
                         .hasAnyRole(PapelAcesso.COLLABORATOR.name(), PapelAcesso.MANAGER.name(),
                                 PapelAcesso.TENANT_ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/aprendizado/catalogo-eficacia")
+                        .hasAnyRole(PapelAcesso.MANAGER.name(), PapelAcesso.TENANT_ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/metricas")
                         .hasAnyRole(PapelAcesso.PLATFORM_ADMIN.name(), PapelAcesso.TENANT_ADMIN.name(),
                                 PapelAcesso.MANAGER.name(), PapelAcesso.COLLABORATOR.name())
@@ -85,6 +87,8 @@ public class JwtSecurityConfiguration {
                         .hasAnyRole(PapelAcesso.MANAGER.name(), PapelAcesso.COLLABORATOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/perfis-ia/me",
                                 "/api/v1/empresas/*/recomendacoes-ia/me")
+                        .hasRole(PapelAcesso.COLLABORATOR.name())
+                        .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/perfil-uso/guia")
                         .hasRole(PapelAcesso.COLLABORATOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/v1/empresas/*/perfis-ia/distribuicao",
                                 "/api/v1/empresas/*/recomendacoes-ia/agregadas")

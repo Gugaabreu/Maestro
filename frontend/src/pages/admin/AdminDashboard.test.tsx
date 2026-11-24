@@ -82,7 +82,8 @@ describe('AdminDashboard', () => {
     expect(await screen.findByText('75%')).toBeInTheDocument();
     expect(efetivarOfertasContextuais).toHaveBeenCalledWith({ tela: 'PAINEL_ADMIN' }, expect.any(AbortSignal));
     fireEvent.click(screen.getByRole('button', { name: 'Aprender com o Maestro' }));
-    expect(screen.queryByRole('link', { name: 'Ver catálogo e histórico' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver catálogo e histórico' }))
+      .toHaveAttribute('href', '/admin/aprendizado');
     expect(screen.getByText('Adoção de IA')).toBeInTheDocument();
     expect(screen.getByText(/· empresa inteira/)).toBeInTheDocument();
     expect(screen.queryByText('Custo sem modelo')).not.toBeInTheDocument();
