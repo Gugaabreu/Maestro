@@ -61,22 +61,34 @@ public class ConsultarCatalogoEficaciaService implements ConsultarCatalogoEficac
         var sucesso = variacao(concluidas, true);
         var tokens = variacao(concluidas, false);
         var classificacao = classificar(concluidas.size(), utilidade, desafio, sucesso, tokens);
-        var evidencia = concluidas.size() < AMOSTRA_MINIMA
-                ? "A amostra de conclusões está abaixo do mínimo; medidas e contagens de grupos pequenos permanecem protegidas."
-                : "Foram observadas " + concluidas.size() + " conclusões nesta versão e período.";
-        var recomendacao = switch (classificacao) {
-            case "AJUDOU" -> "Manter a lição e acompanhar novas janelas.";
-            case "NAO_AJUDOU" -> "Revisar conteúdo, desafio e gatilho antes de ampliar a oferta.";
-            default -> "Coletar mais observações antes de manter, ajustar ou retirar.";
-        };
-        boolean alcanceSuprimido = grupoPequeno(oferecidas) || grupoPequeno(iniciadas)
-                || grupoPequeno(concluidas.size());
+        var evidencia = evidencia(concluidas.size());
+        var recomendacao = recomendacao(classificacao);
+        boolean alcanceSuprimido = suprimirAlcance(oferecidas, iniciadas, concluidas.size());
         return new Item(primeira.licaoId().toString(), primeira.codigo(), primeira.titulo(), primeira.versao(),
                 primeira.papel(), primeira.origem(), primeira.demonstracao(), classificacao,
                 new Alcance(alcanceSuprimido ? null : oferecidas, alcanceSuprimido ? null : iniciadas,
                         alcanceSuprimido ? null : concluidas.size(), alcanceSuprimido ? null : linhas.size(),
                         alcanceSuprimido), utilidade, desafio,
                 sucesso, tokens, evidencia, recomendacao);
+    }
+
+    private static String evidencia(int conclusoes) {
+        if (conclusoes < AMOSTRA_MINIMA) {
+            return "A amostra de conclusões está abaixo do mínimo; medidas e contagens de grupos pequenos permanecem protegidas.";
+        }
+        return "Foram observadas " + conclusoes + " conclusões nesta versão e período.";
+    }
+
+    private static String recomendacao(String classificacao) {
+        return switch (classificacao) {
+            case "AJUDOU" -> "Manter a lição e acompanhar novas janelas.";
+            case "NAO_AJUDOU" -> "Revisar conteúdo, desafio e gatilho antes de ampliar a oferta.";
+            default -> "Coletar mais observações antes de manter, ajustar ou retirar.";
+        };
+    }
+
+    private static boolean suprimirAlcance(int oferecidas, int iniciadas, int concluidas) {
+        return grupoPequeno(oferecidas) || grupoPequeno(iniciadas) || grupoPequeno(concluidas);
     }
 
     private static boolean grupoPequeno(int quantidade) {
@@ -123,16 +135,32 @@ public class ConsultarCatalogoEficaciaService implements ConsultarCatalogoEficac
     }
 
     static String classificar(int concluintes, Medida utilidade, Medida desafio, Variacao sucesso, Variacao tokens) {
-        if (concluintes < AMOSTRA_MINIMA || utilidade.suprimida() || desafio.suprimida()
-                || sucesso.suprimida() || tokens.suprimida()) return "SEM_EVIDENCIA";
-        boolean variacaoFavoravel = (!sucesso.suprimida() && sucesso.variacaoPercentual() != null
-                && sucesso.variacaoPercentual().compareTo(BigDecimal.valueOf(5)) >= 0)
-                || (!tokens.suprimida() && tokens.variacaoPercentual() != null
-                && tokens.variacaoPercentual().compareTo(BigDecimal.valueOf(-5)) <= 0);
+        if (semCobertura(concluintes, utilidade, desafio, sucesso, tokens)) return "SEM_EVIDENCIA";
+        boolean variacaoFavoravel = variacaoFavoravel(sucesso, tokens);
         if (utilidade.valor().compareTo(BigDecimal.valueOf(4)) >= 0
                 && desafio.valor().compareTo(BigDecimal.valueOf(70)) >= 0 && variacaoFavoravel) return "AJUDOU";
-        boolean negativa = utilidade.valor().compareTo(BigDecimal.valueOf(3)) < 0
+        return evidenciaNegativa(utilidade, desafio) ? "NAO_AJUDOU" : "SEM_EVIDENCIA";
+    }
+
+    private static boolean semCobertura(int concluintes, Medida utilidade, Medida desafio,
+                                        Variacao sucesso, Variacao tokens) {
+        if (concluintes < AMOSTRA_MINIMA) return true;
+        return utilidade.suprimida() || desafio.suprimida() || sucesso.suprimida() || tokens.suprimida();
+    }
+
+    private static boolean variacaoFavoravel(Variacao sucesso, Variacao tokens) {
+        return atingiuLimite(sucesso.variacaoPercentual(), BigDecimal.valueOf(5), true)
+                || atingiuLimite(tokens.variacaoPercentual(), BigDecimal.valueOf(-5), false);
+    }
+
+    private static boolean atingiuLimite(BigDecimal valor, BigDecimal limite, boolean crescente) {
+        if (valor == null) return false;
+        int comparacao = valor.compareTo(limite);
+        return crescente ? comparacao >= 0 : comparacao <= 0;
+    }
+
+    private static boolean evidenciaNegativa(Medida utilidade, Medida desafio) {
+        return utilidade.valor().compareTo(BigDecimal.valueOf(3)) < 0
                 || desafio.valor().compareTo(BigDecimal.valueOf(50)) < 0;
-        return negativa ? "NAO_AJUDOU" : "SEM_EVIDENCIA";
     }
 }
