@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
+import { Trophy } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { AiRecommendationsPanel } from '../../components/analytics/AiRecommendationsPanel';
 import { AppShell } from '../../components/layout/AppShell';
+import { MaestroMicrolearning } from '../../components/learning/MaestroMicrolearning';
 import { getAiUsageProfile, isAxesProfile, type AiUsageInference } from '../../services/aiProfiles';
 import { getCollaboratorHourlyTokens } from '../../services/collaboratorHourlyTokens';
 import { getCollaboratorMonthlyCalls } from '../../services/collaboratorMonthlyCalls';
 import { getCollaboratorToolModelUsage } from '../../services/collaboratorToolModelUsage';
 import { getPersonalMetrics } from '../../services/personalMetrics';
 import { getMyProfile, type MyProfile } from '../../services/profile';
+import { getMyRankingStatus } from '../../services/myRankingStatus';
 import { useAuthStore } from '../../store/authStore';
 import { useCollaboratorFilters } from '../../store/collaboratorFilters';
 import type { AuthenticatedUser } from '../../types/auth';
@@ -135,6 +138,12 @@ function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: stri
   const latestMonth = monthShift(new Date().toISOString().slice(0, 7), -1);
   const requestedMonth = search.get('mes');
   const selectedMonth = validMonth(requestedMonth, latestMonth) ? requestedMonth : referenceMonth;
+  // O aviso deve se referir à mesma janela fixa de três meses mostrada no dossiê,
+  // independentemente da duração selecionada para o dashboard global.
+  const rankingStart = `${monthShift(selectedMonth, -2)}-01T00:00:00`;
+  const rankingEnd = `${monthShift(selectedMonth, 1)}-01T00:00:00`;
+  const rankingKey = `${companyId}:${rankingStart}:${rankingEnd}`;
+  const [ranking, setRanking] = useState<{ key: string; dentroDoTop: boolean } | null>(null);
   const key = `${selectedMonth}:${latestMonth}:${attempt}`;
   const result = loaded?.key === key ? loaded : undefined;
   const data = result?.data;
@@ -164,6 +173,15 @@ function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: stri
     return () => controller.abort();
   }, [companyId, key, latestMonth, selectedMonth]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    setRanking(null);
+    void getMyRankingStatus(companyId, rankingStart, rankingEnd, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setRanking({ key: rankingKey, dentroDoTop: result.dentroDoTop }); })
+      .catch(() => { if (!controller.signal.aborted) setRanking(null); });
+    return () => controller.abort();
+  }, [companyId, rankingEnd, rankingKey, rankingStart]);
+
   const firstName = (identity?.nomePreferencia?.trim() || user.name).split(/\s+/)[0];
   const instrument = instrumentFor(profile?.profile_id);
 
@@ -177,7 +195,13 @@ function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: stri
           </p>
           {data && <p className="dossier-muted mt-0.5 text-sm">{windowLabel(data)}</p>}
         </div>
-        <p className="dossier-muted max-w-xs text-xs">Mês final: {month} · janela fixa de três meses completos. Altere o mês na barra lateral.</p>
+        <div className="flex max-w-sm flex-col items-start gap-3 sm:items-end">
+          {ranking?.key === rankingKey && ranking.dentroDoTop && <div className="maestro-ranking-highlight" role="status">
+            <Trophy size={18} aria-hidden="true" />
+            <span>Você está entre os destaques do ranking neste período. Parabéns!</span>
+          </div>}
+          <p className="dossier-muted text-xs">Mês final: {month} · janela fixa de três meses completos. Altere o mês na barra lateral.</p>
+        </div>
       </header>
 
       {!result && <p role="status" className="dossier-muted text-sm">Carregando dados da janela…</p>}
@@ -194,6 +218,14 @@ function Dossier({ user, companyId }: { user: AuthenticatedUser; companyId: stri
         {companyId === 'C01' && !data.profileFailed && <div className="maestro-recommendations">
           <AiRecommendationsPanel key={key} mode="collaborator" companyId={companyId} month={data.month} tone="dark" />
         </div>}
+        <section aria-label="Lições curtas para praticar" className="dossier-disclosure flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">Lições curtas para praticar</h2>
+            <p className="dossier-muted mt-1 text-sm">Veja se há uma lição disponível para este painel.</p>
+          </div>
+          <MaestroMicrolearning key={`${companyId}:${user.id}:perfil`} tela="PAINEL_COLABORADOR"
+            caminhoCatalogo="/colaborador/aprendizado" />
+        </section>
         <WindowIndicators data={data} />
         <details className="dossier-disclosure">
           <summary>Entender esta classificação</summary>
